@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ClassMap Slides — make slides for free, privately</title>
+<meta name="description" content="Make slides, cards and handouts in your browser. Free, no account, works offline, and your decks stay on your device.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://classmap.dev/slides/">
+<meta name="theme-color" content="#0E8A9E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Slides">
+<link rel="manifest" href="/slides-manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<script>try { if (localStorage.getItem('classmap_theme') !== 'dark') document.documentElement.className = 'pre-light'; } catch (e) {}</script>
+</head>
+<body class="sl-body">
+
+<header class="sl-top">
+  <a class="sl-brand" href="/" aria-label="ClassMap home"><img src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em>Slides</em><b class="sl-beta">beta</b></a>
+
+  <div class="sl-top-gallery">
+    <div class="sl-top-spacer"></div>
+    <nav class="sl-top-links" aria-label="ClassMap apps">
+      <a href="/notes/">Notes</a>
+      <a href="/app/">Seating charts</a>
+      <a href="/pixel/">Pixel</a>
+    </nav>
+    <select class="sl-lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option></select>
+  </div>
+
+  <div class="sl-top-editor">
+    <button type="button" class="sl-top-btn sl-back" aria-label="Back to your decks" title="Back to your decks"></button>
+    <input type="text" class="sl-deck-title" aria-label="Deck name" maxlength="120" spellcheck="false" data-no-i18n>
+    <span class="sl-saved" aria-live="polite"></span>
+    <div class="sl-top-spacer"></div>
+    <button type="button" class="sl-top-btn sl-undo" aria-label="Undo" title="Undo"></button>
+    <button type="button" class="sl-top-btn sl-redo" aria-label="Redo" title="Redo"></button>
+    <button type="button" class="sl-top-btn sl-deck-more" aria-label="Deck options" title="Deck options"></button>
+    <button type="button" class="sl-btn sl-btn-primary sl-present-btn-top"><span class="sl-pr-ico"></span><span class="sl-pr-label">Present</span></button>
+  </div>
+
+  <button class="theme-switch" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
+</header>
+
+<main id="gallery" class="sl-gallery"></main>
+<main id="editor" class="sl-editor" hidden></main>
+
+<noscript><p style="padding:24px;font-family:system-ui">ClassMap Slides needs JavaScript to run.</p></noscript>
+<script type="module" src="/src/slides/main.js"></script>
+</body>
+</html>
