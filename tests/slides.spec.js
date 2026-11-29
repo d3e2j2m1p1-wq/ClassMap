@@ -1,9 +1,11 @@
-// ClassMap Slides (classmap.dev/slides) — browser tests (Phase 1 and Phase 2)
+// ClassMap Slides (classmap.dev/slides) — browser tests (Phases 1–4)
 import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'url';
 import { readFileSync } from 'fs';
 import { THEMES, textPairs, contrast, buildTheme } from '../src/slides/themes.js';
 import { LAYOUTS } from '../src/slides/layouts.js';
+import JSZip from 'jszip';
+import { TYPES } from '../src/slides/wizard-data.js';
 
 const URL = '/slides/';
 const PPTX = fileURLToPath(new globalThis.URL('./fixtures/water-cycle.pptx', import.meta.url));
@@ -176,6 +178,7 @@ test('slides: a PowerPoint opens with its text, lists, pictures, table and speak
   const errors = watch(page);
   await page.goto(URL);
   await pickWith(page, () => page.click('.sl-gal-actions .sl-import'), PPTX);
+  await page.click('.sl-way[data-mode="restyle"]');
   await expect(page.locator('#editor')).toBeVisible();
   await expect(page.locator('.sl-toast')).toContainText('Opened 4 slides');
   await expect(page.locator('.sl-toast')).toContainText('1 chart');
@@ -334,11 +337,27 @@ test('slides: the Spanish interface has no English left', async ({ page }) => {
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
   }
+  // Phase 4: text in, copies, the wizard
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Añadir diapositivas desde un texto…' }).click();
+  await expect(page.locator('.sl-dialog')).toContainText('Mantener el texto');
+  await page.keyboard.press('Escape');
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Hacer una copia como…' }).click();
+  await expect(page.locator('.sl-dialog')).toContainText('Versión para estudiantes');
+  await page.keyboard.press('Escape');
   await page.click('.sl-present-btn-top');
   await expect(page.locator('.sl-present-count')).toHaveText('2 de 2');
   await page.keyboard.press('Escape');
   await page.click('.sl-back');
   await page.locator('.sl-card-more').click();
+  await page.keyboard.press('Escape');
+  await page.click('.sl-gal-actions .sl-wizard');
+  await expect(page.locator('.sl-dialog')).toContainText('Para la clase');
+  await page.click('[data-type="topic"]');
+  await expect(page.locator('.sl-dialog')).toContainText('Decide por mí');
+  await page.click('.wz-decide');
+  await expect(page.locator('.wz-outline')).toHaveValue(/^Nuestro tema/);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => [...window.__slidesMissing])).toEqual([]);
   expect(errors).toEqual([]);
@@ -388,6 +407,7 @@ const words = page => page.evaluate(() => [...document.querySelectorAll('.sl-sta
   .map(e => e.innerText).join(' ').split(/\s+/).filter(Boolean).sort().join(' '));
 async function openPptx(page) {
   await pickWith(page, () => page.click('.sl-gal-actions .sl-import'), PPTX);
+  await page.click('.sl-way[data-mode="restyle"]');
   await expect(page.locator('#editor')).toBeVisible();
   await expect(strip(page)).toHaveCount(4);
 }
@@ -901,5 +921,299 @@ test('slides: Sources slide, reading level, Graphic format', async ({ page }) =>
   await page.click('.sl-dialog .sl-btn-primary');
   await expect(stage(page)).toHaveClass(/fmt-graphic/);
   await expect(page.locator('[data-a="add-slide"]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// ═══════════════ Phase 4: getting content in fast ═══════════════
+const FX = f => fileURLToPath(new globalThis.URL('./fixtures/' + f, import.meta.url));
+// every word and picture a PowerPoint holds, read straight from its files
+async function pptxContent(file) {
+  const zip = await JSZip.loadAsync(readFileSync(FX(file)));
+  const words = [], unxml = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  let pictures = 0;
+  const slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+  for (const n of slides) {
+    const x = await zip.file(n).async('string');
+    for (const m of x.matchAll(/<a:t(?:\s[^>]*)?>([^<]*)<\/a:t>/g)) words.push(...unxml(m[1]).split(/\s+/).filter(Boolean));
+    pictures += (x.match(/<p:pic>/g) || []).length;
+  }
+  for (const n of Object.keys(zip.files).filter(n => /^ppt\/diagrams\/data\d+\.xml$/.test(n))) {
+    const x = await zip.file(n).async('string');
+    for (const m of x.matchAll(/<a:t>([^<]*)<\/a:t>/g)) words.push(...unxml(m[1]).split(/\s+/).filter(Boolean));
+  }
+  return { words, pictures, slides: slides.length };
+}
+const deckContent = page => page.evaluate(async () => {
+  const { deckText } = await import('/src/slides/model.js');
+  const db = await new Promise(res => { const r = indexedDB.open('slides:decks'); r.onsuccess = () => res(r.result); });
+  const all = await new Promise(res => { const q = db.transaction('decks').objectStore('decks').getAll(); q.onsuccess = () => res(q.result); });
+  db.close();
+  const d = all.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  return { words: deckText({ ...d, slides: d.slides.map(s => ({ ...s, notes: '' })) }).split(/\s+/).filter(Boolean), pictures: d.slides.flatMap(s => s.blocks).filter(b => b.type === 'image').length, slides: d.slides.length, theme: d.theme, free: d.slides.every(s => s.free) };
+});
+async function importAs(page, file, mode) {
+  await pickWith(page, () => page.click('.sl-gal-actions .sl-import'), FX(file));
+  if (mode) await page.click(`.sl-way[data-mode="${mode}"]`);
+}
+
+test('slides: 5 classroom PowerPoints come in with all their text and pictures, kept as laid out or restyled', async ({ page }) => {
+  const errors = watch(page);
+  for (const file of ['water-cycle.pptx', 'fractions-lesson.pptx', 'solar-system.pptx', 'spanish-vocab.pptx', 'gold-rush.pptx']) {
+    const want = await pptxContent(file);
+    for (const mode of ['keep', 'restyle']) {
+      await page.goto(URL);
+      await importAs(page, file, mode);
+      await expect(page.locator('#editor')).toBeVisible();
+      await expect(strip(page)).toHaveCount(want.slides);
+      await page.waitForTimeout(300);
+      const got = await deckContent(page);
+      // every word (as many times as it appears) and every picture
+      const bag = new Map();
+      for (const w of got.words) bag.set(w, (bag.get(w) || 0) + 1);
+      const missing = want.words.filter(w => { const n = bag.get(w) || 0; if (!n) return true; bag.set(w, n - 1); return false; });
+      expect(missing, `${file} (${mode})`).toEqual([]);
+      expect(got.pictures, `${file} (${mode}) pictures`).toBe(want.pictures);
+      if (mode === 'keep') { expect(got.free).toBe(true); expect(got.theme).toBe('custom'); }
+    }
+  }
+  // what came in as what: a table, a chart, a SmartArt diagram, shapes where they were
+  await page.goto(URL);
+  await importAs(page, 'fractions-lesson.pptx', 'keep');
+  await strip(page).nth(2).click();
+  await expect(stage(page).locator('.sl-shape')).toHaveCount(5);
+  await expect(stage(page).locator('.sl-shape').first()).toContainText('One whole');
+  await strip(page).nth(3).click();
+  await expect(stage(page).locator('.sl-chart svg rect')).not.toHaveCount(0);
+  await strip(page).nth(4).click();
+  await expect(stage(page).locator('.sl-table td').first()).toHaveText('1/2');
+  await strip(page).nth(5).click();
+  await expect(stage(page).locator('.sl-diagram svg')).toHaveAttribute('aria-label', /Compare the numerators/);
+  await expect(page.locator('.sl-toast')).toContainText('1 SmartArt diagram');
+  expect(errors).toEqual([]);
+});
+
+test('slides: paste in text (keep wording or short points); text, Word and PDF files', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  // paste: headings start slides, every word kept
+  await page.click('.sl-gal-actions .sl-new');
+  await page.click('.sl-way[data-way="paste"]');
+  const text = '# Volcanoes\n\nWhy mountains blow their top\n\n## How they form\n\nHot rock called magma rises from deep inside the earth. It collects in a chamber under the mountain, and the pressure slowly builds up over many years until it basically has to escape.\n\n## Famous volcanoes\n\n- Mount St. Helens\n- Kilauea\n- Vesuvius\n- Fuji\n- Etna\n- Krakatoa\n';
+  await page.fill('.ps-text', text);
+  await expect(page.locator('.ps-count')).toHaveText('Makes 3 slides');
+  await page.click('[data-mode="short"]');
+  await expect(page.locator('.ps-count')).toHaveText('Makes 4 slides');   // at most 5 points a slide
+  await page.click('[data-mode="keep"]');
+  await done(page);
+  await expect(strip(page)).toHaveCount(3);
+  await expect(stage(page).locator('h1')).toHaveText('Volcanoes');
+  await strip(page).nth(1).click();
+  await expect(stage(page)).toContainText('until it basically has to escape.');
+  await strip(page).nth(2).click();
+  await expect(stage(page).locator('li')).toHaveCount(6);
+  // short points: first sentence, filler out
+  await page.goto(URL);
+  await page.click('.sl-gal-actions .sl-new');
+  await page.click('.sl-way[data-way="paste"]');
+  await page.fill('.ps-text', text);
+  await page.click('[data-mode="short"]');
+  await done(page);
+  await strip(page).nth(1).click();
+  await expect(stage(page).locator('li')).toHaveText(['Hot rock called magma rises from deep inside the earth']);
+  // a text file
+  await page.goto(URL);
+  await importAs(page, 'story.txt');
+  await done(page);
+  await expect(stage(page).locator('h1')).toHaveText('Our class trip');
+  await expect(strip(page)).toHaveCount(3);
+  // a Word file: headings, a list, a table and a picture
+  await page.goto(URL);
+  await importAs(page, 'plants.docx');
+  await expect(page.locator('.sl-paste-from')).toContainText('plants.docx');
+  await done(page);
+  await expect(stage(page).locator('h1')).toHaveText('Plants and sunlight');
+  await strip(page).nth(1).click();
+  await expect(stage(page).locator('li')).toHaveCount(3);
+  await strip(page).nth(2).click();
+  await expect(stage(page).locator('.sl-table td').first()).toHaveText('Roots');
+  await expect(stage(page).locator('.sl-img img')).toHaveAttribute('src', /^blob:/);
+  // a PDF, both ways
+  await page.goto(URL);
+  await importAs(page, 'weather.pdf', 'keep');
+  await expect(strip(page)).toHaveCount(2);
+  await expect(stage(page).locator('.sl-img img')).toHaveAttribute('alt', /Weather Watch/);
+  await page.goto(URL);
+  await importAs(page, 'weather.pdf', 'restyle');
+  await expect(stage(page).locator('h1')).toHaveText('Weather Watch');
+  await strip(page).nth(1).click();
+  await expect(stage(page).locator('h2')).toHaveText('Types of clouds');
+  await expect(stage(page).locator('li')).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test('slides: a ClassMap Notes lesson plan becomes a deck with one slide per heading', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  // what the Notes button leaves for Slides on this device…
+  const zip = readFileSync(FX('notes-lesson-plan.zip')).toString('base64');
+  await page.evaluate(async b64 => {
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'application/zip' });
+    const db = await new Promise(res => { const r = indexedDB.open('classmap-handoff', 1); r.onupgradeneeded = () => r.result.createObjectStore('items'); r.onsuccess = () => res(r.result); });
+    await new Promise(res => { const tx = db.transaction('items', 'readwrite'); tx.objectStore('items').put({ zip: blob, title: 'Water cycle lesson plan', at: Date.now() }, 'notes-page'); tx.oncomplete = res; });
+    db.close();
+  }, zip);
+  // …and the address it opens
+  await page.goto(URL + '?from=notes');
+  await expect(page.locator('.sl-paste-from')).toContainText('Water cycle lesson plan');
+  await done(page);
+  const headings = ['Water cycle lesson plan', 'Learning goal', 'Success criteria', 'Materials', 'Lesson steps', 'Differentiation', 'Check for understanding', 'Reflection'];
+  await expect(strip(page)).toHaveCount(headings.length);
+  for (let i = 0; i < headings.length; i++) {
+    await strip(page).nth(i).click();
+    await expect(stage(page).locator(i ? 'h2' : 'h1')).toHaveText(headings[i]);
+  }
+  await strip(page).nth(4).click();
+  await expect(stage(page).locator('.sl-table tr')).toHaveCount(5);
+  await strip(page).nth(3).click();
+  await expect(stage(page).locator('li')).toHaveText(['☐ A clear cup', '☐ Ice cubes']);
+  // the real thing: the Lesson plan template, exported by ClassMap Notes's own button
+  await page.evaluate(async b64 => {
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'application/zip' });
+    const db = await new Promise(res => { const r = indexedDB.open('classmap-handoff', 1); r.onsuccess = () => res(r.result); });
+    await new Promise(res => { const tx = db.transaction('items', 'readwrite'); tx.objectStore('items').put({ zip: blob, title: 'Lesson plan', at: Date.now() }, 'notes-page'); tx.oncomplete = res; });
+    db.close();
+  }, readFileSync(FX('notes-lesson-plan-real.zip')).toString('base64'));
+  await page.goto(URL + '?from=notes');
+  await done(page);
+  const real = ['Lesson plan', 'Learning goal', 'Success criteria', 'Standards', 'Materials', 'Lesson steps', 'Differentiation', 'Check for understanding', 'Reflection'];
+  await expect(strip(page)).toHaveCount(real.length);
+  for (let i = 0; i < real.length; i++) {
+    await strip(page).nth(i).click();
+    await expect(stage(page).locator(i ? 'h2' : 'h1')).toHaveText(real[i]);
+  }
+  // the handoff is used once, then gone
+  expect(await page.evaluate(async () => {
+    const db = await new Promise(res => { const r = indexedDB.open('classmap-handoff', 1); r.onsuccess = () => res(r.result); });
+    const v = await new Promise(res => { const q = db.transaction('items').objectStore('items').get('notes-page'); q.onsuccess = () => res(q.result); });
+    db.close(); return v ?? null;
+  })).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('slides: the starter wizard builds every one of its 14 kinds of deck, in English and Spanish, in seconds', async ({ page }) => {
+  const errors = watch(page);
+  expect(TYPES.length).toBe(14);
+  await page.goto(URL);
+  // one full run, timed: pick a type, a few taps, check the outline, build
+  const t0 = Date.now();
+  await page.click('.sl-gal-actions .sl-wizard');
+  await page.click('[data-type="topic"]');
+  await page.fill('.wz-topic', 'The water cycle');
+  await page.click('[data-k="grade"][data-v="3-5"]');
+  await page.click('[data-k="length"][data-v="short"]');
+  await page.click('[data-k="pictures"][data-v="library"]');
+  await page.click('.wz-next');
+  await expect(page.locator('.wz-outline')).toHaveValue(/^The water cycle\n  Grade 3–5/);
+  await page.locator('.wz-outline').press('ControlOrMeta+End');
+  await page.locator('.wz-outline').type('\nMy own slide\n  My own point');
+  await page.click('.wz-next');
+  await expect(page.locator('#editor')).toBeVisible();
+  await expect(stage(page).locator('h1')).toHaveText('The water cycle');
+  expect(Date.now() - t0).toBeLessThan(30000);
+  await expect(stage(page).locator('.sl-img img')).toHaveAttribute('src', /^blob:/);   // a ClassMap picture
+  await strip(page).last().click();
+  await expect(stage(page).locator('h2')).toHaveText('My own slide');
+  // every type, with "Decide for me"
+  for (const ty of TYPES) {
+    await page.goto(URL);
+    await page.click('.sl-gal-actions .sl-wizard');
+    await page.click(`[data-type="${ty.id}"]`);
+    if (ty.needsPhotos) await pickWith(page, () => page.click('[data-k="pictures"][data-v="photos"]'), [{ name: 'a.png', mimeType: 'image/png', buffer: PNG }, { name: 'b.png', mimeType: 'image/png', buffer: PNG }]);
+    await page.click('.wz-decide');
+    await expect(page.locator('.wz-outline')).not.toHaveValue('');
+    await page.click('.wz-next');
+    await expect(page.locator('#editor')).toBeVisible();
+    expect(await strip(page).count(), ty.id).toBeGreaterThanOrEqual(3);
+  }
+  // the slides in Spanish
+  await page.goto(URL);
+  await page.click('.sl-gal-actions .sl-wizard');
+  await page.click('[data-type="exit"]');
+  await page.fill('.wz-topic', 'Las fracciones');
+  await page.click('[data-k="lang"][data-v="es"]');
+  await page.click('.wz-next');
+  await expect(page.locator('.wz-outline')).toHaveValue(/^Boleto de salida/);
+  await page.click('.wz-next');
+  await strip(page).nth(1).click();
+  await expect(stage(page).locator('h2')).toHaveText('3 cosas que aprendí');
+  expect(errors).toEqual([]);
+});
+
+test('slides: make a copy as a student version, handout or social size; My templates; ready-made links', async ({ page }) => {
+  const errors = watch(page);
+  // a ready-made link builds straight away
+  await page.goto(URL + '?new=review&topic=Fractions&questions=' + encodeURIComponent('What is 1/2 of 10? | 5\nWhich is bigger, 1/3 or 1/4? | 1/3') + '&build=1');
+  await expect(page.locator('#editor')).toBeVisible();
+  await expect(stage(page).locator('h1')).toHaveText('Fractions: review game');
+  await expect(strip(page)).toHaveCount(5);
+  await page.click('[data-a="notes"]');
+  await strip(page).nth(2).click();
+  await page.fill('.sl-notes-text', 'The answer is 5.');
+  await stage(page).locator('.ProseMirror').first().click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Answer: five halves');
+  await page.waitForTimeout(900);
+  // student version: notes out, answers hidden
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Make a copy as…' }).click();
+  await page.click('[data-r="student"]');
+  await expect(page.locator('.sl-deck-title')).toHaveValue('Fractions: review game (student version)');
+  await strip(page).nth(2).click();
+  await expect(page.locator('.sl-notes-text')).toHaveValue('');
+  await expect(stage(page)).toContainText('Answer: ________');
+  await expect(stage(page)).not.toContainText('five halves');
+  await page.click('.sl-present-btn-top');
+  await page.locator('.sl-present summary').click();
+  await expect(page.locator('.sl-present .sl-toggle-body')).toHaveText('Write your answer here.');
+  await page.keyboard.press('Escape');
+  // the original is unchanged
+  await page.click('.sl-back');
+  await expect(page.locator('.sl-card')).toHaveCount(2);
+  await page.locator('.sl-card').filter({ has: page.locator('.sl-card-name', { hasText: /^Fractions: review game$/ }) }).locator('.sl-card-open').click();
+  await strip(page).nth(2).click();
+  await expect(stage(page)).toContainText('five halves');
+  // a handout: a page with the notes and room to write
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Make a copy as…' }).click();
+  await page.click('[data-r="handout"]');
+  await expect(stage(page)).toHaveClass(/fmt-page/);
+  await strip(page).nth(2).click();
+  await expect(stage(page)).toContainText('The answer is 5.');
+  await expect(stage(page).locator('.sl-cardblock')).toContainText('My notes');
+  // a square post
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Make a copy as…' }).click();
+  await page.click('[data-r="square"]');
+  await expect(stage(page)).toHaveClass(/fmt-square/);
+  // My templates: save, then start a new deck from it
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Save as a template' }).click();
+  await expect(page.locator('.sl-toast')).toContainText('My templates');
+  await page.click('.sl-back');
+  await expect(page.locator('.sl-tpl-open .sl-folder-n')).toHaveText('1');
+  await page.click('.sl-gal-actions .sl-new');
+  await page.click('.sl-way[data-way="tpl"]');
+  await expect(page.locator('.sl-gal-head h1')).toHaveText('My templates');
+  await page.locator('.sl-card.tpl .sl-card-open').click();
+  await expect(page.locator('#editor')).toBeVisible();
+  await expect(stage(page)).toHaveClass(/fmt-square/);
+  await page.click('.sl-back');
+  await page.locator('.sl-folder-open').first().click();
+  await expect(page.locator('.sl-card:not(.tpl)')).toHaveCount(5);
+  // a blank deck from a link
+  await page.goto(URL + '?new=blank&format=page&title=Field%20trip');
+  await expect(page.locator('.sl-deck-title')).toHaveValue('Field trip');
+  await expect(stage(page)).toHaveClass(/fmt-page/);
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Slides — start-up. Your decks ⇄ the editor (the address keeps which deck is open,
 //  so reloading stays put), language, light and dark, and the offline worker.
-//  Phase 1: decks, slides, text and pictures, PowerPoint import, backups, present mode.
+//  Also: ready-made links (?new=…) and pages sent over from ClassMap Notes (?from=notes).
 // ═══════════════════════════════════════════════
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-600.css';
@@ -31,8 +31,12 @@ import './slides.css';
 import { t, getLang, setLang } from './i18n.js';
 import { $, ICONS, toast } from './ui.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
-import { loadDeck, persist } from './store.js';
-import { initGallery, render as renderGallery } from './gallery.js';
+import { loadDeck, saveDeck, persist } from './store.js';
+import { initGallery, render as renderGallery, paste as galleryPaste, wizard as wizardFromGallery } from './gallery.js';
+import { newDeck, FORMATS } from './model.js';
+import { takeHandoff, notesItems } from './textimport.js';
+import { buildDeck, outlineFor } from './wizard.js';
+import { TYPES, DEFAULTS } from './wizard-data.js';
 import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle } from './editor.js';
 
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
@@ -111,6 +115,38 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initThemeSwitch();
 route();
+startFromLink();
+// Ready-made links: /slides/?new=blank|paste|wizard|<type>[&topic=…&grade=…&lang=…&build=1], and
+// ?from=notes (a page sent from ClassMap Notes on this device)
+async function startFromLink() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('new') && !q.has('from')) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  const kind = q.get('new');
+  if (q.get('from') === 'notes') {
+    toast(t('Opening your page from ClassMap Notes…'), 6000);
+    const h = await takeHandoff();
+    if (!h?.zip) { toast(t('Nothing arrived from ClassMap Notes. Try the button in Notes again.'), 6000); return; }
+    try { const { items, title } = await notesItems(h.zip); await galleryPaste({ items, from: title || h.title, title: title || h.title }); } catch { toast(t("Couldn't read that page from ClassMap Notes.")); }
+    return;
+  }
+  if (kind === 'blank') {
+    const d = newDeck({ title: q.get('title') || '', format: FORMATS[q.get('format')] ? q.get('format') : 'slides16' });
+    try { await saveDeck(d); openRoute(d.id, { fresh: true }); } catch { toast(t("Couldn't save: this browser is blocking storage")); }
+    return;
+  }
+  if (kind === 'paste') return galleryPaste({});
+  const answers = {};
+  for (const k of ['topic', 'grade', 'length', 'text', 'tone', 'lang', 'pictures', 'format', 'words', 'questions', 'items', 'author', 'when', 'periods']) if (q.has(k)) answers[k] = q.get(k);
+  const type = TYPES.find(x => x.id === kind);
+  if (type && q.get('build') === '1') {
+    const a = { ...DEFAULTS, lang: getLang() === 'es' ? 'es' : 'en', format: 'slides16', tone: type.tone, ...answers, topic: answers.topic || t(type.name) };
+    const d = await buildDeck(type, a, outlineFor(type, a).text);
+    await saveDeck(d); openRoute(d.id);
+    return;
+  }
+  wizardFromGallery(type ? { type: type.id, answers, step: 'ask' } : {});
+}
 persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.__slides = { t };

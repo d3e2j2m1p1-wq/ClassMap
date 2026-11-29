@@ -15,7 +15,7 @@ import { slideShell, imageEl, hydrate, thumb, fillSlide, placeFree, fitText, ove
 import { LAYOUTS, LIST_LAYOUTS, layoutOf, slotFor, applyLayout } from './layouts.js';
 import { getTheme } from './themes.js';
 import { enterFree, backToGrid, newBox, drawFrame } from './freeform.js';
-import { renderBlock } from './blocks.js';
+import { renderBlock, shapeEl } from './blocks.js';
 import { isVisual, newTable, newToggle, newTabs, newCard, proseWords } from './blockdata.js';
 import { providerName } from './embeds.js';
 import { sampleChart } from './charts.js';
@@ -28,6 +28,8 @@ import { docText } from './model.js';
 import { layoutPicker, themePicker, themeBuilder, pageSetup } from './design.js';
 import { createEditor, setStyle, currentStyle, toggleList, listState, markActive, toggle, setAlign, currentAlign, setColor, setLink, linkAt, replaceDoc, COLORS, focusEnd, focusStart } from './pm.js';
 import { present } from './present.js';
+import { pasteDialog } from './textimport.js';
+import { remixDialog, remixDeck, asTemplate } from './remix.js';
 
 const CLIP = 'slides:clipboard';
 let root, onClose;
@@ -510,7 +512,7 @@ function paintSwatches() {
 function blockEl(b) {
   if (b.type === 'text') return textEl(b);
   if (b.type === 'table') return tableEl(b);
-  if (b.type === 'card' || b.type === 'toggle' || b.type === 'tabs') return boxEl(b);
+  if (b.type === 'card' || b.type === 'toggle' || b.type === 'tabs' || (b.type === 'shape' && b.shape !== 'line')) return boxEl(b);
   // pictures and the other things you place (charts, diagrams, drawings, icons, video, embeds, buttons, sources)
   const kind = b.type === 'image' ? 'image' : 'obj';
   const fig = b.type === 'image' ? imageEl(b) : renderBlock(b, { imageEl });
@@ -540,7 +542,7 @@ function blockEl(b) {
   });
   return fig;
 }
-const TYPE_NAMES = { image: 'Picture', video: 'Video', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button', sources: 'Sources', table: 'Table', card: 'Box', toggle: 'Toggle', tabs: 'Tabs' };
+const TYPE_NAMES = { shape: 'Shape', image: 'Picture', video: 'Video', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button', sources: 'Sources', table: 'Table', card: 'Box', toggle: 'Toggle', tabs: 'Tabs' };
 
 // A ProseMirror editor for some text inside a block. `key` names it in `views` (the block id for
 // the main text, so focusing and the / menu work the same everywhere).
@@ -571,6 +573,15 @@ function textEl(b) {
 // Boxes (nested cards), toggles and tabs: text you edit in place, inside a frame
 const tabAt = new Map();          // which tab each tabs block shows while editing
 function boxEl(b) {
+  if (b.type === 'shape') {
+    const sh = shapeEl(b);
+    sh.classList.add('sl-block', 'sl-boxblock');
+    sh.dataset.id = b.id;
+    const mount = el('div', { class: 'sl-shape-text' });
+    sh.append(mount);
+    editorIn(mount, b, b.id, () => b.doc || { type: 'doc', content: [{ type: 'paragraph', attrs: { align: 'center' } }] }, d => { b.doc = d; }, { placeholder: t('Text') });
+    return sh;
+  }
   const box = el('div', { class: 'sl-block sl-boxblock', 'data-id': b.id });
   if (b.type === 'card') {
     box.classList.add('sl-cardblock', 'tone-' + (b.tone || 'plain'));
@@ -708,7 +719,7 @@ function checkOverflow() {
   $('.sl-overflow', root).hidden = !over;
   if (!fmt().fixed) fitStage();
 }
-const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed']);
+const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape']);
 const EDITABLE = new Set(['chart', 'diagram', 'drawing', 'icon', 'embed', 'button', 'sources']);
 function select(s) {
   selected = s;
@@ -856,7 +867,8 @@ async function blockMenu(btn) {
     { label: blk.open ? t('Starts closed when presenting') : t('Starts open when presenting'), value: 'open', hidden: blk.type !== 'toggle' },
     { label: t('Delete this tab'), value: 'deltab', hidden: blk.type !== 'tabs' || blk.tabs.length < 2 },
     { label: t('Alt text'), value: 'alt', hidden: !['video', 'drawing', 'icon', 'chart'].includes(blk.type) },
-    { label: t('Colour…'), value: 'color', hidden: blk.type !== 'icon' },
+    { label: t('Colour…'), value: 'color', hidden: blk.type !== 'icon' && blk.type !== 'shape' },
+    { label: t('Size…'), value: 'size', hidden: blk.type !== 'shape' || isFree() },
     { sep: true },
     { label: blk.type === 'image' ? t('Delete picture') : blk.type === 'text' ? t('Delete text box') : t('Delete'), value: 'del', danger: true },
   ]);
@@ -866,7 +878,11 @@ async function blockMenu(btn) {
   if (v === 'alt') editAlt();
   if (v === 'color') {
     const c = await menu(btn, [['accent', 'Accent'], ['ink', 'Main text colour'], ['teal', 'Accent 1'], ['coral', 'Accent 2'], ['amber', 'Accent 3'], ['green', 'Accent 4']].map(([value, l]) => ({ label: t(l), value })));
-    if (c) { touch(false); blk.color = c; renderSlide(); changed(); }
+    if (c) { touch(false); if (blk.type === 'shape') { if (blk.shape === 'line') blk.line = c; else blk.fill = c; } else blk.color = c; renderSlide(); changed(); }
+  }
+  if (v === 'size') {
+    const z = await menu(btn, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['full', 'Full width']].map(([value, l]) => ({ label: t(l), value })));
+    if (z) { touch(false); blk.size = z; renderSlide(); changed(); }
   }
   if (v === 'up') moveBlock(id, -1);
   if (v === 'down') moveBlock(id, 1);
@@ -1029,6 +1045,7 @@ const INSERT = [
   ['Pictures', [['picture', 'Picture'], ['camera', 'Camera'], ['video', 'Video'], ['illustration', 'ClassMap pictures'], ['pixel', 'Pixel art'], ['icon', 'Icon'], ['drawing', 'Drawing']]],
   ['Data', [['table', 'Table'], ['chart', 'Chart']]],
   ['Diagrams', DIAGRAM_KINDS.map(([k, l]) => ['diagram:' + k, l])],
+  ['Shapes', [['shape:rect', 'Rectangle'], ['shape:roundRect', 'Rounded rectangle'], ['shape:ellipse', 'Circle'], ['shape:triangle', 'Triangle'], ['shape:rightArrow', 'Arrow'], ['shape:star5', 'Star'], ['shape:line', 'Line']]],
   ['Interactive', [['button', 'Button'], ['embed', 'Embed'], ['toggle', 'Toggle'], ['tabs', 'Tabs'], ['card', 'Box']]],
   ['More', [['sources', 'Sources'], ['text', 'Text']]],
 ];
@@ -1083,6 +1100,10 @@ async function runInsert(v, { after, slot } = {}) {
     return;
   }
   if (v === 'table') return insertBlock(newTable(), at);
+  if (v.startsWith('shape:')) {
+    const k = v.slice(6);
+    return insertBlock({ type: 'shape', shape: k, fill: k === 'line' ? null : 'accent', line: k === 'line' ? 'ink' : null, lw: 4, ar: k === 'line' ? 40 : ['ellipse', 'star5', 'triangle'].includes(k) ? 1 : 1.6, ...(k === 'line' ? { flat: 'h' } : {}), size: k === 'line' ? 'l' : 's' }, at);
+  }
   if (v === 'chart') { const r = await editChart(deck, sampleChart()); if (r) insertBlock({ type: 'chart', ...r, size: 'l' }, at); return; }
   if (v.startsWith('diagram:')) {
     const k = v.slice(8);
@@ -1184,6 +1205,10 @@ export async function deckMenu(btn) {
     { label: t('Page setup…'), value: 'setup' },
     { label: t('Theme…'), value: 'theme' },
     { label: t('Make a Sources slide'), value: 'sources' },
+    { label: t('Add slides from text…'), value: 'paste' },
+    { sep: true },
+    { label: t('Make a copy as…'), value: 'remix' },
+    { label: t('Save as a template'), value: 'template', hidden: !!deck.template },
     { label: t('Copy all slides'), value: 'copy-all' },
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
@@ -1192,6 +1217,31 @@ export async function deckMenu(btn) {
   if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
   if (v === 'sources') sourcesSlide();
+  if (v === 'paste') {
+    const r = await pasteDialog();
+    if (r?.slides.length) {
+      touch(false);
+      if (fmt().single) { toast(t('A graphic is one card. Change the size in Page setup to add slides.')); return; }
+      deck.slides.splice(cur + 1, 0, ...r.slides);
+      cur += 1;
+      renderStrip(); renderSlide(); changed();
+      toast(tn(r.slides.length, 'Added {} slide', 'Added {} slides'));
+    }
+  }
+  if (v === 'remix') {
+    const kind = await remixDialog();
+    if (!kind) return;
+    flush();
+    const copy = remixDeck(deck, kind);
+    try { await saveDeck(copy); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+    toast(t('Made “{}”', copy.title));
+    history.pushState(null, '', '#/deck/' + copy.id);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }
+  if (v === 'template') {
+    flush();
+    try { await saveDeck(asTemplate(deck)); toast(t('Saved to My templates. Find it in Your decks.')); } catch { toast(t("Couldn't save: this browser is blocking storage")); }
+  }
   if (v === 'delete' && await confirmBox(t('Delete this deck?'), t('“{}” will be deleted from this device. This can\'t be undone.', deck.title || t('Untitled deck')), { ok: t('Delete'), danger: true })) {
     const id = deck.id;
     clearTimeout(saveT);
@@ -1207,6 +1257,8 @@ export const FORMAT_CHOICES = [
   ['cards', 'Cards', 'Scroll on any screen; grow with the content'],
   ['page', 'Page', 'A document: handouts, one-pagers'],
   ['graphic', 'Graphic', 'One card: a poster, a sign, an infographic'],
+  ['square', 'Square (social)', 'A square post'],
+  ['story', 'Story (social)', 'A tall phone story'],
 ];
 export function formatPicker(value) {
   const wrap = el('div', { class: 'sl-formats', role: 'radiogroup', 'aria-label': t('Slide size') });

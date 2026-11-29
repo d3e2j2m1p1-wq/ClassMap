@@ -23,7 +23,7 @@ export function openDialog({ title, body = '', actions = [{ label: t('OK'), kind
     const close = v => { ov.remove(); removeEventListener('keydown', key, true); before?.focus?.(); resolve(v); };
     const acts = $('.sl-dialog-actions', ov);
     for (const a of actions) {
-      const b = el('button', { type: 'button', class: 'sl-btn ' + (a.kind === 'primary' ? 'sl-btn-primary' : a.kind === 'danger' ? 'sl-btn-danger' : 'sl-btn-ghost') });
+      const b = el('button', { type: 'button', class: 'sl-btn ' + (a.kind === 'primary' ? 'sl-btn-primary' : a.kind === 'danger' ? 'sl-btn-danger' : 'sl-btn-ghost') + (a.className ? ' ' + a.className : '') });
       b.textContent = a.label;
       b.addEventListener('click', async () => { if (a.onClick) { const keep = await a.onClick(ov); if (keep === false) return; } close(a.value); });
       acts.append(b);

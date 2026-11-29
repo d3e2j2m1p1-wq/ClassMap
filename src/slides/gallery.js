@@ -10,6 +10,9 @@ import { newDeck, cloneSlide, uid } from './model.js';
 import { thumb, ensureFonts } from './render.js';
 import { formatPicker } from './editor.js';
 import { importPptx } from './pptx.js';
+import { pasteDialog, docxItems, importPdf, parseText, notesItems } from './textimport.js';
+import { starterWizard } from './wizard.js';
+import { fromTemplate } from './remix.js';
 
 let root, openDeckId;
 let folder = '';          // '' = all decks
@@ -27,6 +30,8 @@ export function initGallery(el0, onOpen) {
         <div class="sl-side-label">${esc(t('Folders'))}</div>
         <nav class="sl-folders"></nav>
         <button type="button" class="sl-link-btn sl-new-folder">${ICONS.plus}<span>${esc(t('New folder'))}</span></button>
+        <div class="sl-side-label">${esc(t('Templates'))}</div>
+        <nav class="sl-tpl-nav"></nav>
         <div class="sl-tags-wrap" hidden><div class="sl-side-label">${esc(t('Tags'))}</div><div class="sl-tags"></div></div>
       </aside>
       <section class="sl-gal-main">
@@ -36,7 +41,8 @@ export function initGallery(el0, onOpen) {
             <p class="sl-gal-sub">${esc(t('Saved on this device only.'))} <a href="/privacy/">${esc(t('Nothing is uploaded.'))}</a></p>
           </div>
           <div class="sl-gal-actions">
-            <button type="button" class="sl-btn sl-btn-ghost sl-import">${ICONS.upload}<span>${esc(t('Import PowerPoint'))}</span></button>
+            <button type="button" class="sl-btn sl-btn-ghost sl-import">${ICONS.upload}<span>${esc(t('Import a file'))}</span></button>
+            <button type="button" class="sl-btn sl-btn-ghost sl-wizard">${ICONS.list}<span>${esc(t('Starter wizard'))}</span></button>
             <button type="button" class="sl-btn sl-btn-primary sl-new">${ICONS.plus}<span>${esc(t('New deck'))}</span></button>
           </div>
         </div>
@@ -60,7 +66,9 @@ export function initGallery(el0, onOpen) {
   sort.addEventListener('change', () => { store.set(SORT, sort.value); render(); });
   $('.sl-search input', root).addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); render(); });
   $('.sl-new', root).addEventListener('click', newDeckDialog);
-  $('.sl-import', root).addEventListener('click', async () => { const [f] = await pickFile({ accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation' }); if (f) importFile(f); });
+  $('.sl-import', root).addEventListener('click', pickImport);
+  $('.sl-wizard', root).addEventListener('click', () => wizard());
+  $('.sl-tpl-nav', root).addEventListener('click', e => { if (e.target.closest('.sl-folder-open')) { folder = TPL; render(); } });
   $('.sl-backup', root).addEventListener('click', () => backup());
   $('.sl-restore', root).addEventListener('click', async () => { const [f] = await pickFile({ accept: '.cmslides' }); if (f) restore(f); });
   $('.sl-new-folder', root).addEventListener('click', newFolder);
@@ -76,9 +84,8 @@ export function initGallery(el0, onOpen) {
     const f = e.dataTransfer?.files?.[0];
     if (!f) return;
     e.preventDefault();
-    if (/\.pptx$/i.test(f.name)) importFile(f);
-    else if (/\.cmslides$/i.test(f.name)) restore(f);
-    else toast(t('Drop a PowerPoint (.pptx) or a ClassMap Slides backup (.cmslides)'));
+    if (/\.cmslides$/i.test(f.name)) restore(f);
+    else importFile(f);
   });
 }
 
@@ -93,16 +100,19 @@ const ago = ms => {
 const savedFolders = () => { try { return JSON.parse(store.get(FOLDERS, '[]')).filter(x => typeof x === 'string'); } catch { return []; } };
 const saveFolders = list => store.set(FOLDERS, JSON.stringify([...new Set(list)].sort((a, b) => a.localeCompare(b))));
 
-let metas = [];
+let metas = [], templates = [];
+const TPL = '\u0000templates';
 export async function render() {
   const grid = $('.sl-grid', root);
-  try { metas = await listDecks(); } catch {
+  try { const all = await listDecks(); metas = all.filter(m => !m.template); templates = all.filter(m => m.template); } catch {
     grid.innerHTML = `<p class="sl-empty-msg">${esc(t("This browser is blocking storage (private mode?), so decks can't be saved here."))}</p>`;
     return;
   }
   // folders: the ones made here plus any a deck is in
   const folders = [...new Set([...savedFolders(), ...metas.map(m => m.folder).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
-  if (folder && !folders.includes(folder)) folder = '';
+  if (folder && folder !== TPL && !folders.includes(folder)) folder = '';
+  if (folder === TPL && !templates.length) folder = '';
+  $('.sl-tpl-nav', root).innerHTML = `<div class="sl-folder${folder === TPL ? ' on' : ''}"><button type="button" class="sl-folder-open sl-tpl-open" aria-current="${folder === TPL}">${ICONS.grid}<span class="sl-folder-name">${esc(t('My templates'))}</span><span class="sl-folder-n">${templates.length}</span></button></div>`;
   $('.sl-folders', root).innerHTML = [['', t('All decks'), metas.length], ...folders.map(f => [f, f, metas.filter(m => m.folder === f).length])]
     .map(([v, label, n]) => `<div class="sl-folder${v === folder ? ' on' : ''}"><button type="button" class="sl-folder-open" data-folder="${esc(v)}" aria-current="${v === folder}">${ICONS.folder}<span class="sl-folder-name" ${v ? 'data-no-i18n' : ''}>${esc(label)}</span><span class="sl-folder-n">${n}</span></button>${v ? `<button type="button" class="sl-icon-btn sl-folder-more" data-folder="${esc(v)}" aria-label="${esc(t('Options for folder {}', v))}">${ICONS.more}</button>` : ''}</div>`).join('');
   const tags = [...new Set(metas.flatMap(m => m.tags))].sort((a, b) => a.localeCompare(b));
@@ -111,22 +121,25 @@ export async function render() {
   $('.sl-tags', root).innerHTML = tags.map(x => `<button type="button" class="sl-tag${x === tag ? ' on' : ''}" data-tag="${esc(x)}" aria-pressed="${x === tag}">${esc(x)}</button>`).join('');
 
   const k = $('.sl-sort', root).value;
-  let items = metas.filter(m => (!folder || m.folder === folder) && (!tag || m.tags.includes(tag)));
+  const inTpl = folder === TPL;
+  $('.sl-gal-head h1', root).textContent = inTpl ? t('My templates') : t('Your decks');
+  let items = inTpl ? templates.slice() : metas.filter(m => (!folder || m.folder === folder) && (!tag || m.tags.includes(tag)));
   if (query) items = items.filter(m => (m.title || '').toLowerCase().includes(query) || m.tags.some(x => x.toLowerCase().includes(query)) || (m.text || '').includes(query));
   items.sort((a, b) => (k === 'title' ? (a.title || '').localeCompare(b.title || '') : b[k] - a[k]));
 
-  if (!metas.length) {
+  if (!metas.length && !inTpl) {
     grid.innerHTML = `<div class="sl-empty">
       <img src="/art/teacher-wave.webp" alt="" width="200">
       <p class="sl-empty-hand">${esc(t('Your first deck starts here.'))}</p>
       <div class="sl-empty-actions"><button type="button" class="sl-btn sl-btn-primary" data-act="new">${ICONS.plus}<span>${esc(t('New deck'))}</span></button>
-      <button type="button" class="sl-btn sl-btn-ghost" data-act="import">${ICONS.upload}<span>${esc(t('Import PowerPoint'))}</span></button></div></div>`;
+      <button type="button" class="sl-btn sl-btn-ghost" data-act="wizard">${ICONS.list}<span>${esc(t('Starter wizard'))}</span></button>
+      <button type="button" class="sl-btn sl-btn-ghost" data-act="import">${ICONS.upload}<span>${esc(t('Import a file'))}</span></button></div></div>`;
   } else if (!items.length) {
     grid.innerHTML = `<p class="sl-empty-msg">${esc(query ? t('No decks match “{}”.', query) : t('No decks here yet.'))}</p>`;
   } else {
     grid.innerHTML = '';
     for (const m of items) {
-      const card = el('article', { class: 'sl-card', 'data-id': m.id });
+      const card = el('article', { class: 'sl-card' + (m.template ? ' tpl' : ''), 'data-id': m.id });
       const name = m.title || t('Untitled deck');
       card.innerHTML = `<button type="button" class="sl-card-open" aria-label="${esc(t('Open {}', name))}"><span class="sl-card-pic"></span>
         <span class="sl-card-name">${esc(name)}</span>
@@ -147,7 +160,7 @@ function drawThumbs() {
   if (!pics.length) return;
   thumbW = pics[0].clientWidth;
   for (const pic of pics) {
-    const m = metas.find(x => x.id === pic.closest('.sl-card').dataset.id);
+    const m = [...metas, ...templates].find(x => x.id === pic.closest('.sl-card').dataset.id);
     pic.innerHTML = '';
     if (m?.theme === 'custom') ensureFonts(m);
     if (m?.first && pic.clientWidth) pic.append(thumb({ format: m.format, theme: m.theme || 'paper', customTheme: m.customTheme, setup: m.setup }, m.first, pic.clientWidth, pic.clientHeight));
@@ -161,10 +174,12 @@ const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
 async function onGrid(e) {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'new') return newDeckDialog();
-  if (act === 'import') { const [f] = await pickFile({ accept: '.pptx' }); if (f) importFile(f); return; }
+  if (act === 'import') return pickImport();
+  if (act === 'wizard') return wizard();
   const card = e.target.closest('.sl-card');
   if (!card) return;
   const id = card.dataset.id;
+  if (card.classList.contains('tpl')) return templateCard(e, id);
   if (e.target.closest('.sl-card-open')) { openDeckId(id); return; }
   const more = e.target.closest('.sl-card-more');
   if (!more) return;
@@ -265,6 +280,15 @@ export async function newDeckDialog() {
     <div class="sl-mini-label">${esc(t('Slide size'))}</div>`;
   const picker = formatPicker('slides16');
   body.append(picker);
+  const ways = el('div', { class: 'sl-ways' });
+  ways.innerHTML = `<div class="sl-mini-label">${esc(t('Or start from'))}</div>
+    <button type="button" class="sl-way" data-way="wizard"><b>${esc(t('Starter wizard'))}</b><small>${esc(t('14 kinds of deck, built from a few answers'))}</small></button>
+    <button type="button" class="sl-way" data-way="paste"><b>${esc(t('Paste in text'))}</b><small>${esc(t('An outline, notes or an essay'))}</small></button>
+    <button type="button" class="sl-way" data-way="import"><b>${esc(t('Import a file'))}</b><small>${esc(t('PowerPoint, PDF, Word or text'))}</small></button>
+    ${templates.length ? `<button type="button" class="sl-way" data-way="tpl"><b>${esc(t('My templates'))}</b><small>${esc(tn(templates.length, '{} template', '{} templates'))}</small></button>` : ''}`;
+  body.append(ways);
+  let way = null;
+  ways.addEventListener('click', e => { const b = e.target.closest('[data-way]'); if (b) { way = b.dataset.way; $('.sl-dialog-x', body.closest('.sl-overlay')).click(); } });
   let made = null;
   await openDialog({
     title: t('New deck'), body, className: 'sl-new-dialog',
@@ -276,26 +300,109 @@ export async function newDeckDialog() {
     } }],
   });
   if (made) openDeckId(made.id, { fresh: true });
+  if (way === 'wizard') wizard();
+  if (way === 'paste') paste();
+  if (way === 'import') pickImport();
+  if (way === 'tpl') { folder = TPL; render(); }
 }
 
-// ── PowerPoint ──
-export async function importFile(file) {
-  if (!/\.pptx$/i.test(file.name)) { toast(t('That isn\'t a PowerPoint (.pptx) file. Older .ppt files need saving as .pptx first.'), 5000); return; }
-  toast(t('Opening “{}”…', file.name), 8000);
+// ── Other ways to start: the wizard, pasted text, a template ──
+async function save(deck, fresh) {
+  if (folder && folder !== TPL) deck.folder = folder;
+  try { await saveDeck(deck); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+  openDeckId(deck.id, fresh ? { fresh: true } : {});
+}
+export async function wizard(opts) {
+  const deck = await starterWizard(opts);
+  if (deck) save(deck);
+}
+export async function paste(opts = {}) {
+  const r = await pasteDialog(opts);
+  if (!r) return;
+  const deck = newDeck({ title: r.title || opts.title || '' });
+  deck.slides = r.slides;
+  save(deck);
+}
+async function templateCard(e, id) {
+  const more = e.target.closest('.sl-card-more');
+  const v = more ? await menu(more, [{ label: t('Use this template'), value: 'use' }, { label: t('Edit the template'), value: 'edit' }, { label: t('Rename'), value: 'rename' }, { sep: true }, { label: t('Delete'), value: 'del', danger: true }]) : 'use';
+  if (!v) return;
+  const tpl = await loadDeck(id);
+  if (v === 'use') { const d = fromTemplate(tpl); d.title = tpl.title; folder = ''; save(d); }
+  if (v === 'edit') openDeckId(id);
+  if (v === 'rename') { const name = await promptBox(t('Rename template'), tpl.title); if (name !== null) { tpl.title = name; await saveDeck(tpl); render(); } }
+  if (v === 'del' && await confirmBox(t('Delete this template?'), t('Decks made from it stay.'), { ok: t('Delete'), danger: true })) { await deleteDeck(id); render(); }
+}
+
+// ── Importing: PowerPoint, PDF, Word, text, a Notes page ──
+const IMPORT_ACCEPT = '.pptx,.pdf,.docx,.txt,.md,.markdown,.zip,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown';
+async function pickImport() { const [f] = await pickFile({ accept: IMPORT_ACCEPT }); if (f) importFile(f); }
+// Keep layout or Restyle (PowerPoint), Keep pages or Use its text (PDF)
+async function chooseMode(file, kind) {
+  const opts = kind === 'pdf'
+    ? [['keep', 'Keep the pages', 'Each page as a picture, exactly as it looks. Its words go in the alt text.'], ['restyle', 'Use its text', 'The words become slides you can edit, in your theme.']]
+    : [['keep', 'Keep layout', 'Everything where it was: text, pictures, shapes, tables and charts, in the file’s own colours.'], ['restyle', 'Restyle', 'The same content in ClassMap’s layouts and your theme.']];
+  const body = el('div', { class: 'sl-ways' });
+  body.innerHTML = `<p class="sl-hint-line">${esc(file.name)}</p>` + opts.map(([v, l, d]) => `<button type="button" class="sl-way" data-mode="${v}"><b>${esc(t(l))}</b><small>${esc(t(d))}</small></button>`).join('');
+  let mode = null;
+  body.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { mode = b.dataset.mode; $('.sl-dialog-x', body.closest('.sl-overlay')).click(); } });
+  await openDialog({ title: t('How should it come in?'), body, className: 'sl-new-dialog', actions: [{ label: t('Cancel'), value: null }] });
+  return mode;
+}
+export async function importFile(file, { mode } = {}) {
+  const name = file.name || '';
+  const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+  const base = name.replace(/\.[^.]+$/, '');
   try {
-    const { deck, report } = await importPptx(file);
-    if (folder) deck.folder = folder;
-    await saveDeck(deck);
-    const left = [
-      report.charts && tn(report.charts, '{} chart', '{} charts'),
-      report.diagrams && tn(report.diagrams, '{} SmartArt diagram', '{} SmartArt diagrams'),
-      report.media && tn(report.media, '{} video or picture in a format browsers can\'t show', '{} videos or pictures in formats browsers can\'t show'),
-    ].filter(Boolean);
-    toast(tn(report.slides, 'Opened {} slide.', 'Opened {} slides.') + (left.length ? ' ' + t('Not brought in yet: {}.', left.join(', ')) : ''), left.length ? 9000 : 3500);
-    openDeckId(deck.id);
+    if (ext === 'pptx') {
+      mode ||= await chooseMode(file, 'pptx');
+      if (!mode) return;
+      toast(t('Opening “{}”…', name), 8000);
+      const { deck, report } = await importPptx(file, { mode });
+      if (folder && folder !== TPL) deck.folder = folder;
+      await saveDeck(deck);
+      toast(importReport(report), 9000);
+      openDeckId(deck.id);
+      return;
+    }
+    if (ext === 'pdf') {
+      mode ||= await chooseMode(file, 'pdf');
+      if (!mode) return;
+      toast(t('Opening “{}”…', name), 20000);
+      const { slides, format, pages } = await importPdf(file, { mode: mode === 'keep' ? 'keep' : 'restyle' });
+      const deck = newDeck({ title: base, format: mode === 'keep' ? format : 'slides16' });
+      deck.slides = slides;
+      await save(deck);
+      toast(tn(pages, 'Opened {} page.', 'Opened {} pages.'), 3500);
+      return;
+    }
+    if (ext === 'docx') {
+      toast(t('Opening “{}”…', name), 8000);
+      const items = await docxItems(file);
+      return paste({ items, from: name, title: base });
+    }
+    if (['txt', 'md', 'markdown'].includes(ext) || file.type === 'text/plain') return paste({ text: await file.text(), title: base });
+    if (ext === 'zip') {
+      const { items, title } = await notesItems(file);
+      return paste({ items, from: title || name, title: title || base });
+    }
+    if (ext === 'ppt') { toast(t('Older .ppt files need saving as .pptx first (File → Save As in PowerPoint).'), 6000); return; }
+    toast(t('ClassMap Slides opens PowerPoint (.pptx), PDF, Word (.docx), text files and ClassMap backups (.cmslides).'), 6000);
   } catch (err) {
-    toast(err.message === 'empty' ? t('That PowerPoint has no slides.') : t('Couldn\'t open that file. Is it a PowerPoint (.pptx)?'), 5000);
+    toast(err.message === 'empty' ? t('That file has no slides.') : err.message === 'not-notes' ? t("That .zip isn't a page from ClassMap Notes.") : t('Couldn’t open that file. Is it a {}?', ext ? ext.toUpperCase() : t('supported file')), 6000);
   }
+}
+export function importReport(r) {
+  const got = [
+    r.pictures && tn(r.pictures, '{} picture', '{} pictures'), r.tables && tn(r.tables, '{} table', '{} tables'),
+    r.charts && tn(r.charts, '{} chart', '{} charts'), r.diagrams && tn(r.diagrams, '{} SmartArt diagram', '{} SmartArt diagrams'), r.shapes && tn(r.shapes, '{} shape', '{} shapes'),
+  ].filter(Boolean);
+  const L = r.left || {};
+  const left = [
+    L.animations && tn(L.animations, 'animations on {} slide', 'animations on {} slides'), L.media && tn(L.media, '{} video, sound or picture browsers can’t show', '{} videos, sounds or pictures browsers can’t show'),
+    L.objects && tn(L.objects, '{} embedded object', '{} embedded objects'), L.backgrounds && tn(L.backgrounds, '{} background picture', '{} background pictures'), L.ink && tn(L.ink, '{} ink drawing', '{} ink drawings'),
+  ].filter(Boolean);
+  return tn(r.slides, 'Opened {} slide.', 'Opened {} slides.') + (got.length ? ' ' + t('With {}.', got.join(', ')) : '') + (left.length ? ' ' + t('Left out: {}.', left.join(', ')) : '');
 }
 
 // ── Backup and restore ──

@@ -7,12 +7,14 @@
 //    embed    { url, provider, src, host, size }       button  { label, href | slide, look }
 //    sources  { items: [{ url, title }] }              toggle  { title, doc, open }
 //    tabs     { tabs: [{ label, doc }] }               card    { doc, tone }
+//    shape    { shape, fill, line, lw, ar, flip, flat, doc? }   (ar = width ÷ height)
+//  Text and shapes from a PowerPoint kept as laid out also carry fs: their text size (1 = ClassMap's own).
 //  Pictures, video, charts, diagrams, drawings, icons and embeds are "visual": layouts put them
 //  in picture spaces. The rest sit with the text.
 // ═══════════════════════════════════════════════
 import { outlineWords } from './diagrams.js';
 
-export const VISUAL = new Set(['image', 'video', 'chart', 'diagram', 'drawing', 'icon', 'embed']);
+export const VISUAL = new Set(['image', 'video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape']);
 export const isVisual = b => VISUAL.has(b?.type);
 export const SIZES = ['s', 'm', 'l', 'full'];
 const str = (x, max = 4000) => String(x ?? '').slice(0, max);
@@ -39,6 +41,7 @@ export function fixBlock(b) {
     case 'toggle': return { ...b, title: str(b.title, 300), doc: isDoc(b.doc) ? b.doc : emptyDoc(), open: !!b.open };
     case 'tabs': { const tabs = (Array.isArray(b.tabs) ? b.tabs : []).filter(Boolean).slice(0, 8).map(x => ({ label: str(x.label, 60), doc: isDoc(x.doc) ? x.doc : emptyDoc() })); return tabs.length ? { ...b, tabs } : null; }
     case 'card': return { ...b, doc: isDoc(b.doc) ? b.doc : emptyDoc(), tone: b.tone === 'accent' ? 'accent' : 'plain' };
+    case 'shape': return { ...b, shape: str(b.shape || 'rect', 20), fill: b.fill ? str(b.fill, 20) : null, line: b.line ? str(b.line, 20) : null, lw: Math.max(0, +b.lw || 2), ar: Math.min(200, Math.max(0.005, +b.ar || 1.6)), ...(b.doc && !isDoc(b.doc) ? { doc: undefined } : {}), size: size(b.size, 'm') };
     default: return null;
   }
 }
@@ -47,6 +50,7 @@ export function fixBlock(b) {
 export function blockWords(b, docText) {
   switch (b.type) {
     case 'text': case 'card': return docText(b.doc);
+    case 'shape': return b.doc ? docText(b.doc) : '';
     case 'table': return b.rows.map(r => r.join(' ')).join('\n');
     case 'chart': return [b.head.join(' '), ...b.rows.map(r => r.join(' '))].join('\n');
     case 'diagram': return outlineWords(b.text).join('\n');
@@ -60,7 +64,7 @@ export function blockWords(b, docText) {
 }
 // Words a teacher wrote as sentences (for the reading level: not table cells or labels)
 export function proseWords(b, docText) {
-  return ['text', 'card', 'toggle', 'tabs'].includes(b.type) ? blockWords(b, docText) : '';
+  return ['text', 'card', 'toggle', 'tabs', 'shape'].includes(b.type) ? blockWords(b, docText) : '';
 }
 export const blockAssets = b => (b.type === 'image' || b.type === 'video') && b.asset ? [b.asset] : [];
 

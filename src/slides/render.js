@@ -81,6 +81,8 @@ export function placeFree(e, b, i = 0) {
   e.style.width = box.w + 'px';
   e.style.transform = box.r ? `rotate(${box.r}deg)` : '';
   e.style.zIndex = String(i + 1);
+  // text sized as in the PowerPoint it came from
+  if (b.fs) [e, ...e.querySelectorAll('.sl-text')].forEach(t => { if (t.classList.contains('sl-text') || t === e) t.style.fontSize = 30 * b.fs + 'px'; });
 }
 
 // Header, footer, slide number and logo (from Page setup and the theme)

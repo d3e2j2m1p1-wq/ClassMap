@@ -19,6 +19,8 @@ export const FORMATS = {
   cards: { w: 960, h: 540, fixed: false },
   page: { w: 816, h: 1056, fixed: false },      // Letter at 96 px per inch
   graphic: { w: 1080, h: 1350, fixed: true, single: true },   // one card: a poster, a sign, an infographic
+  square: { w: 1080, h: 1080, fixed: true },     // social posts
+  story: { w: 1080, h: 1920, fixed: true },      // phone-shaped stories
 };
 export const IMAGE_SIZES = ['s', 'm', 'l', 'full'];
 
@@ -83,7 +85,7 @@ export const deckAssets = deck => [...new Set([
 // What the gallery lists (kept apart from the slides so the list loads fast)
 export function metaOf(deck) {
   return {
-    id: deck.id, title: deck.title, format: deck.format, theme: deck.theme, customTheme: deck.customTheme, setup: deck.setup, folder: deck.folder || '', tags: deck.tags || [],
+    id: deck.id, title: deck.title, format: deck.format, template: !!deck.template, theme: deck.theme, customTheme: deck.customTheme, setup: deck.setup, folder: deck.folder || '', tags: deck.tags || [],
     createdAt: deck.createdAt, updatedAt: deck.updatedAt, slides: deck.slides.length,
     first: deck.slides[0] || null,                                     // drawn as the deck's picture
     text: deckText(deck).slice(0, 4000).toLowerCase(),                 // for search

@@ -9,6 +9,7 @@ import { renderDoc } from './pm.js';
 import { chartSVG } from './charts.js';
 import { diagramSVG } from './diagrams.js';
 import { providerName, embedKind } from './embeds.js';
+import { luminance } from './themes.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mk = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
@@ -122,6 +123,7 @@ export function renderBlock(b, { imageEl }) {
       break;
     }
     case 'card': e = mk('div', `sl-cardblock tone-${b.tone || 'plain'}`); e.append(renderDoc(b.doc)); break;
+    case 'shape': e = shapeEl(b); if (b.doc) { const tx = renderDoc(b.doc); tx.classList.add('sl-shape-text'); e.append(tx); } break;
     default: e = mk('div');
   }
   e.dataset.id = b.id;
@@ -155,4 +157,55 @@ export function loadEmbed(fig, b) {
   f.loading = 'eager';
   fig.querySelector('.sl-embed-cover')?.replaceWith(f);
   fig.classList.add('loaded');
+}
+
+// ── Shapes (from PowerPoint, or Insert → Shape). Drawn to the block's own proportions. ──
+const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
+const paint = c => (!c ? 'none' : isHex(c) ? c : colorVar(c));
+export function shapeEl(b) {
+  const e = mk('div', `sl-shape size-${b.size || 'm'}`);
+  e.style.aspectRatio = String(b.ar || 1.6);
+  // text on the shape: light or dark, whichever reads on the fill
+  e.style.color = !b.fill ? '' : isHex(b.fill) ? (luminance(b.fill) < 0.4 ? '#FFFFFF' : '#111111') : 'var(--s-bg)';
+  e.innerHTML = shapeSVG(b);
+  return e;
+}
+export function shapeSVG(b) {
+  const W = Math.round(100 * (b.ar || 1.6) * 100) / 100, H = 100;
+  const px = b.box?.w ? W / b.box.w : 0.25;               // viewBox units per design pixel
+  const sw = b.line ? Math.max(0.5, (b.lw || 2) * px) : 0;
+  const i = sw / 2;
+  const fill = paint(b.fill), stroke = b.line ? paint(b.line) : 'none';
+  const at = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"`;
+  const n = Math.min(W * 0.3, 50), hw = Math.min(W * 0.45, 55), hh = Math.min(45, W * 0.5);
+  let d;
+  switch (b.shape) {
+    case 'ellipse': d = `<ellipse cx="${W / 2}" cy="50" rx="${W / 2 - i}" ry="${50 - i}" ${at}/>`; break;
+    case 'roundRect': d = `<rect x="${i}" y="${i}" width="${W - sw}" height="${H - sw}" rx="${Math.min(W, H) * 0.16}" ${at}/>`; break;
+    case 'triangle': d = `<path d="M${W / 2},${i} L${W - i},${H - i} L${i},${H - i} Z" ${at}/>`; break;
+    case 'rtTriangle': d = `<path d="M${i},${i} L${W - i},${H - i} L${i},${H - i} Z" ${at}/>`; break;
+    case 'diamond': d = `<path d="M${W / 2},${i} L${W - i},50 L${W / 2},${H - i} L${i},50 Z" ${at}/>`; break;
+    case 'rightArrow': d = `<path d="M${i},25 H${W - hw} V${i} L${W - i},50 L${W - hw},${H - i} V75 H${i} Z" ${at}/>`; break;
+    case 'leftArrow': d = `<path d="M${W - i},25 H${hw} V${i} L${i},50 L${hw},${H - i} V75 H${W - i} Z" ${at}/>`; break;
+    case 'upArrow': d = `<path d="M${W * 0.25},${H - i} V${hh} H${i} L${W / 2},${i} L${W - i},${hh} H${W * 0.75} V${H - i} Z" ${at}/>`; break;
+    case 'downArrow': d = `<path d="M${W * 0.25},${i} V${H - hh} H${i} L${W / 2},${H - i} L${W - i},${H - hh} H${W * 0.75} V${i} Z" ${at}/>`; break;
+    case 'chevron': d = `<path d="M${i},${i} H${W - n} L${W - i},50 L${W - n},${H - i} H${i} L${n},50 Z" ${at}/>`; break;
+    case 'homePlate': d = `<path d="M${i},${i} H${W - n} L${W - i},50 L${W - n},${H - i} H${i} Z" ${at}/>`; break;
+    case 'hexagon': d = `<path d="M${n / 2},${i} H${W - n / 2} L${W - i},50 L${W - n / 2},${H - i} H${n / 2} L${i},50 Z" ${at}/>`; break;
+    case 'star5': {
+      const pts = [];
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 0.4 : 1; pts.push(`${(W / 2 + (W / 2 - i) * r * Math.cos(a)).toFixed(1)},${(52 + (50 - i) * r * Math.sin(a)).toFixed(1)}`); }
+      d = `<polygon points="${pts.join(' ')}" ${at}/>`;
+      break;
+    }
+    case 'line': {
+      const lw = Math.max(1, (b.lw || 3) * px), s = paint(b.line || b.fill || 'ink');
+      const [x1, y1, x2, y2] = b.flat === 'h' ? [0, 50, W, 50] : b.flat === 'v' ? [W / 2, 0, W / 2, H] : (b.flip || '').includes('h') !== (b.flip || '').includes('v') ? [W, 0, 0, H] : [0, 0, W, H];
+      d = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${lw}" stroke-linecap="round"/>`;
+      break;
+    }
+    default: d = `<rect x="${i}" y="${i}" width="${W - sw}" height="${H - sw}" ${at}/>`;
+  }
+  const flip = b.shape !== 'line' && b.flip ? ` style="transform:scale(${b.flip.includes('h') ? -1 : 1},${b.flip.includes('v') ? -1 : 1})"` : '';
+  return `<svg class="sl-shape-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"${flip}>${d}</svg>`;
 }
