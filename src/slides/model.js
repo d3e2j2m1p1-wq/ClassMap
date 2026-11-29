@@ -4,8 +4,9 @@
 //    slide { id, blocks, notes }
 //    block { id, type: 'text', doc }                 doc = the text as ProseMirror JSON
 //          { id, type: 'image', asset, alt, size }   asset = a picture's fingerprint in the asset store
-//  Phase 1 stacks a slide's blocks top to bottom; later phases add grids and freeform blocks
-//  without changing these shapes.
+//  Phase 2 adds: slide.layout (a layout id) and slide.free (freeform), block.slot (which part of
+//  the layout it sits in) and block.box {x, y, w, r} (where it sits on a freeform slide),
+//  deck.setup {margins, header, footer, numbers, onTitle} and deck.customTheme (when theme = 'custom').
 // ═══════════════════════════════════════════════
 export const VERSION = 1;
 
@@ -36,7 +37,8 @@ export function contentSlide() {
 
 export function newDeck({ title = '', format = 'slides16' } = {}) {
   const now = Date.now();
-  return { id: uid(), v: VERSION, title: title || '', format: FORMATS[format] ? format : 'slides16', theme: 'paper', folder: '', tags: [], createdAt: now, updatedAt: now, slides: [titleSlide(title)] };
+  return { id: uid(), v: VERSION, title: title || '', format: FORMATS[format] ? format : 'slides16', theme: 'paper', folder: '', tags: [], createdAt: now, updatedAt: now, slides: [titleSlide(title)],
+    setup: { margins: 'normal', header: '', footer: '', numbers: false, onTitle: false } };
 }
 
 // A copy with new ids (duplicating, pasting from another deck)
@@ -69,12 +71,15 @@ export function slideTitle(slide) {
   return '';
 }
 export const deckText = deck => deck.slides.map(s => s.blocks.filter(b => b.type === 'text').map(b => docText(b.doc)).join('\n') + '\n' + (s.notes || '')).join('\n');
-export const deckAssets = deck => [...new Set(deck.slides.flatMap(s => s.blocks.filter(b => b.type === 'image' && b.asset).map(b => b.asset)))];
+export const deckAssets = deck => [...new Set([
+  ...deck.slides.flatMap(s => s.blocks.filter(b => b.type === 'image' && b.asset).map(b => b.asset)),
+  ...(deck.theme === 'custom' && deck.customTheme ? [deck.customTheme.logo, ...(deck.customTheme.fonts || []).map(f => f.asset)].filter(Boolean) : []),
+])];
 
 // What the gallery lists (kept apart from the slides so the list loads fast)
 export function metaOf(deck) {
   return {
-    id: deck.id, title: deck.title, format: deck.format, folder: deck.folder || '', tags: deck.tags || [],
+    id: deck.id, title: deck.title, format: deck.format, theme: deck.theme, customTheme: deck.customTheme, setup: deck.setup, folder: deck.folder || '', tags: deck.tags || [],
     createdAt: deck.createdAt, updatedAt: deck.updatedAt, slides: deck.slides.length,
     first: deck.slides[0] || null,                                     // drawn as the deck's picture
     text: deckText(deck).slice(0, 4000).toLowerCase(),                 // for search
@@ -93,10 +98,29 @@ export function fixDeck(d) {
   d.tags = Array.isArray(d.tags) ? d.tags.map(String).filter(Boolean) : [];
   d.createdAt ||= Date.now();
   d.updatedAt ||= d.createdAt;
-  d.slides = d.slides.filter(s => s && Array.isArray(s.blocks)).map(s => ({
-    id: s.id || uid(), notes: String(s.notes || ''),
-    blocks: s.blocks.filter(b => b && (b.type === 'text' ? b.doc?.type === 'doc' : b.type === 'image')).map(b => ({ ...b, id: b.id || uid() })),
-  }));
+  const num = (x, dflt) => (Number.isFinite(+x) ? +x : dflt);
+  d.slides = d.slides.filter(s => s && Array.isArray(s.blocks)).map(s => {
+    const out = {
+      id: s.id || uid(), notes: String(s.notes || ''),
+      blocks: s.blocks.filter(b => b && (b.type === 'text' ? b.doc?.type === 'doc' : b.type === 'image')).map(b => {
+        const nb = { ...b, id: b.id || uid() };
+        if (nb.slot != null) nb.slot = String(nb.slot); else delete nb.slot;
+        if (nb.box && typeof nb.box === 'object') nb.box = { x: num(nb.box.x, 80), y: num(nb.box.y, 80), w: Math.max(40, num(nb.box.w, 500)), r: num(nb.box.r, 0) };
+        else delete nb.box;
+        return nb;
+      }),
+    };
+    if (typeof s.layout === 'string' && s.layout) out.layout = s.layout;
+    if (s.free) out.free = true;
+    return out;
+  });
+  const st = d.setup && typeof d.setup === 'object' ? d.setup : {};
+  d.setup = {
+    margins: ['narrow', 'normal', 'wide'].includes(st.margins) ? st.margins : 'normal',
+    header: String(st.header || ''), footer: String(st.footer || ''), numbers: !!st.numbers, onTitle: !!st.onTitle,
+  };
+  if (d.customTheme && typeof d.customTheme !== 'object') delete d.customTheme;
+  if (d.theme === 'custom' && !d.customTheme) d.theme = 'paper';
   if (!d.slides.length) d.slides.push(titleSlide(d.title));
   return d;
 }

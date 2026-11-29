@@ -1,21 +1,36 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Slides: drawing a slide (read-only) for the slide strip, Your decks and present mode.
-//  A slide is laid out at its format's design size (1280 × 720 for 16:9…) and scaled to fit,
-//  so text wraps the same way everywhere.
+//  ClassMap Slides: drawing a slide. Used by the editor (with editable blocks), the slide strip,
+//  Your decks and present mode (read-only). A slide is laid out at its format's design size
+//  (1280 × 720 for 16:9…) and scaled to fit, so text wraps the same way everywhere.
+//  The theme arrives as CSS variables; the layout as a grid of slots; freeform slides place
+//  each block where it was put. Text on fixed slides shrinks a little (to 72%) before it would
+//  run off the slide.
 // ═══════════════════════════════════════════════
 import { FORMATS } from './model.js';
 import { renderDoc } from './pm.js';
-import { assetURL } from './store.js';
+import { assetURL, getAsset } from './store.js';
+import { getTheme, themeVars } from './themes.js';
+import { layoutOf, slotFor } from './layouts.js';
 
 export const isTitleSlide = slide => {
+  const L = layoutOf(slide).id;
+  if (L === 'title' || L === 'section') return true;
+  if (L !== 'stack') return false;
   const first = slide.blocks[0];
   return first?.type === 'text' && first.doc.content?.[0]?.type === 'heading' && first.doc.content[0].attrs?.level === 1;
 };
 
 export function slideShell(deck, slide) {
-  const f = FORMATS[deck.format];
+  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const th = getTheme(deck);
+  const L = layoutOf(slide);
+  const free = !!slide.free && f.fixed;
   const s = document.createElement('div');
-  s.className = `sl-slide theme-${deck.theme || 'paper'} fmt-${deck.format}${f.fixed ? ' fixed' : ' fluid'}${isTitleSlide(slide) ? ' is-title' : ''}`;
+  s.className = [
+    'sl-slide', `fmt-${deck.format}`, f.fixed ? 'fixed' : 'fluid', `lay-${L.id}`, free ? 'free' : '',
+    isTitleSlide(slide) ? 'is-title' : '', `m-${deck.setup?.margins || 'normal'}`, th.rule ? 'ruled' : '', `theme-${th.id}`,
+  ].filter(Boolean).join(' ');
+  s.setAttribute('style', themeVars(th));
   s.style.width = f.w + 'px';
   if (f.fixed) s.style.height = f.h + 'px'; else s.style.minHeight = f.h + 'px';
   return s;
@@ -31,13 +46,71 @@ export function imageEl(block) {
   fig.append(img);
   return fig;
 }
+const staticBlock = b => {
+  const e = b.type === 'image' ? imageEl(b) : renderDoc(b.doc);
+  e.dataset.id = b.id;
+  return e;
+};
+
+// Put a slide's blocks into its shell: into the layout's slots, or where they were placed (freeform).
+// `make` draws one block; `empty(slotEl, slot)` can fill an empty slot (the editor's "add" buttons).
+export function fillSlide(shell, deck, slide, make = staticBlock, empty = null) {
+  const f = FORMATS[deck.format] || FORMATS.slides16;
+  if (slide.free && f.fixed) {
+    slide.blocks.forEach((b, i) => {
+      const e = make(b);
+      placeFree(e, b, i);
+      shell.append(e);
+    });
+  } else {
+    const L = layoutOf(slide);
+    const slots = new Map();
+    for (const s of L.slots) {
+      const d = document.createElement('div');
+      d.className = `sl-slot slot-${s.id}`;
+      d.dataset.slot = s.id;
+      shell.append(d);
+      slots.set(s.id, d);
+    }
+    for (const b of slide.blocks) slots.get(slotFor(L, b)).append(make(b));
+    if (empty) for (const s of L.slots) if (!slots.get(s.id).childElementCount) empty(slots.get(s.id), s);
+  }
+  chrome(shell, deck, slide);
+}
+export function placeFree(e, b, i = 0) {
+  const box = b.box || { x: 100, y: 100, w: 600, r: 0 };
+  e.classList.add('sl-free');
+  e.style.left = box.x + 'px';
+  e.style.top = box.y + 'px';
+  e.style.width = box.w + 'px';
+  e.style.transform = box.r ? `rotate(${box.r}deg)` : '';
+  e.style.zIndex = String(i + 1);
+}
+
+// Header, footer, slide number and logo (from Page setup and the theme)
+function chrome(shell, deck, slide) {
+  const st = deck.setup || {};
+  const th = getTheme(deck);
+  const onTitle = st.onTitle || !isTitleSlide(slide);
+  const add = (cls, text) => { const d = document.createElement('div'); d.className = 'sl-chrome ' + cls; d.textContent = text; shell.append(d); };
+  if (onTitle && st.header) add('ch-header', st.header);
+  if (onTitle && st.footer) add('ch-footer', st.footer);
+  if (onTitle && st.numbers) {
+    const i = deck.slides ? deck.slides.indexOf(slide) : -1;
+    if (i >= 0) add('ch-number', String(i + 1));
+  }
+  if (th.logo && th.logoPos && th.logoPos !== 'none') {
+    const img = document.createElement('img');
+    img.className = 'sl-logo pos-' + th.logoPos;
+    img.alt = '';
+    img.dataset.asset = th.logo;
+    shell.append(img);
+  }
+}
 
 export function renderSlide(deck, slide) {
   const s = slideShell(deck, slide);
-  for (const b of slide.blocks) {
-    if (b.type === 'text') s.append(renderDoc(b.doc));
-    else if (b.type === 'image') s.append(imageEl(b));
-  }
+  fillSlide(s, deck, slide);
   hydrate(s);
   return s;
 }
@@ -47,14 +120,30 @@ export function hydrate(root) {
   root.querySelectorAll('img[data-asset]').forEach(async img => {
     if (img.getAttribute('src') || !img.dataset.asset) return;
     const u = await assetURL(img.dataset.asset);
-    if (u) img.src = u;
+    if (u) {
+      img.src = u;
+      img.addEventListener('load', () => { const s = img.closest('.sl-slide'); if (s) fitText(s); }, { once: true });
+    }
   });
 }
+
+// Shrink the text a little, in steps, when a fixed slide is too full (never below 72%).
+// Slots that grow with their content (title, caption) can't run over, so only the others count.
+const tooFull = (shell, slack) => shell.scrollHeight > shell.clientHeight + slack
+  || [...shell.querySelectorAll('.sl-slot:not(.slot-title):not(.slot-cap)')].some(s => s.scrollHeight > s.clientHeight + slack);
+export function fitText(shell) {
+  if (!shell.classList.contains('fixed') || shell.classList.contains('free') || !shell.isConnected) return 1;
+  let fit = 1;
+  shell.style.setProperty('--fit', '1');
+  while (fit > 0.72 && tooFull(shell, 2)) { fit = Math.round((fit - 0.04) * 100) / 100; shell.style.setProperty('--fit', String(fit)); }
+  return fit;
+}
+export const overflowing = shell => shell.classList.contains('fixed') && !shell.classList.contains('free') && tooFull(shell, 4);
 
 // A slide shrunk to `width` pixels wide (fluid formats are cut at their design height).
 // With `height` too, the slide fits inside that box, centred (Your decks shows every format alike).
 export function thumb(deck, slide, width, height) {
-  const f = FORMATS[deck.format];
+  const f = FORMATS[deck.format] || FORMATS.slides16;
   const k = height ? Math.min(width / f.w, height / f.h) : width / f.w;
   const box = document.createElement('div');
   box.className = 'sl-thumb';
@@ -66,5 +155,24 @@ export function thumb(deck, slide, width, height) {
   s.setAttribute('aria-hidden', 'true');
   s.inert = true;
   box.append(s);
+  requestAnimationFrame(() => fitText(s));
   return box;
+}
+
+// Custom fonts a deck's theme uses: loaded from this device into the page
+const loaded = new Set();
+export async function ensureFonts(deck) {
+  const fonts = deck?.theme === 'custom' ? deck.customTheme?.fonts || [] : [];
+  for (const f of fonts) {
+    const key = f.family + ':' + f.asset;
+    if (loaded.has(key) || !f.asset) continue;
+    loaded.add(key);
+    try {
+      const a = await getAsset(f.asset);
+      if (!a) continue;
+      const face = new FontFace(f.family, await a.blob.arrayBuffer());
+      await face.load();
+      document.fonts.add(face);
+    } catch { loaded.delete(key); }
+  }
 }

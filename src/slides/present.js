@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Slides: present mode (Phase 1). Full screen, one slide at a time, scaled to fit.
+//  ClassMap Slides: present mode. Full screen, one slide at a time, scaled to fit.
 //  Next: → ↓ Space Page Down, a click or tap on the right, a swipe left.
 //  Back: ← ↑ Page Up, a click or tap on the left, a swipe right.   Home / End. Esc leaves.
 //  Clickers send Page Up/Page Down, so they work too.
@@ -7,7 +7,7 @@
 import { t } from './i18n.js';
 import { esc, ICONS } from './ui.js';
 import { FORMATS } from './model.js';
-import { renderSlide } from './render.js';
+import { renderSlide, fitText, ensureFonts } from './render.js';
 
 export function present(deck, start = 0, onExit = () => {}) {
   const f = FORMATS[deck.format];
@@ -32,6 +32,7 @@ export function present(deck, start = 0, onExit = () => {}) {
     stage.innerHTML = '';
     const s = renderSlide(deck, deck.slides[i]);
     stage.append(s);
+    fitText(s);
     fit();
     ov.querySelector('.sl-present-count').textContent = t('{} of {}', i + 1, deck.slides.length);
     // the next slide's pictures, so moving on is instant
@@ -87,6 +88,7 @@ export function present(deck, start = 0, onExit = () => {}) {
     if (Date.now() - st < 500 && Math.hypot(dx, dy) < 10 && f.fixed) go(e.clientX < innerWidth / 3 ? -1 : 1);
   });
   draw();
+  ensureFonts(deck).then(() => { const s = stage.firstChild; if (s) { fitText(s); fit(); } });
   ov.focus();
   ov.requestFullscreen?.().catch(() => {});
   return { exit, get index() { return i; } };

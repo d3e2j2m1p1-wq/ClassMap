@@ -1,7 +1,9 @@
-// ClassMap Slides (classmap.dev/slides) — Phase 1 browser tests
+// ClassMap Slides (classmap.dev/slides) — browser tests (Phase 1 and Phase 2)
 import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'url';
 import { readFileSync } from 'fs';
+import { THEMES, textPairs, contrast, buildTheme } from '../src/slides/themes.js';
+import { LAYOUTS } from '../src/slides/layouts.js';
 
 const URL = '/slides/';
 const PPTX = fileURLToPath(new globalThis.URL('./fixtures/water-cycle.pptx', import.meta.url));
@@ -72,7 +74,10 @@ test('slides: text styles, lists, the / menu, colours, links; Undo and Redo', as
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/');
-  await page.getByRole('menuitem', { name: 'Subheading' }).click();
+  await expect(page.locator('.sl-palette-q')).toBeFocused();
+  await page.keyboard.type('subhead');
+  await expect(page.locator('.sl-palette-list button')).toHaveCount(1);
+  await page.keyboard.press('Enter');
   await page.keyboard.type('Why it matters');
   await expect(stage(page).locator('h3')).toHaveText('Why it matters');
   // a colour and centring from the toolbar
@@ -295,6 +300,28 @@ test('slides: the Spanish interface has no English left', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.click('.sl-deck-more');
   await page.keyboard.press('Escape');
+  // Phase 2: layout, theme, theme builder, page setup, freeform, the / menu
+  await page.click('[data-a="layout"]');
+  await expect(page.locator('.sl-dialog')).toContainText('Todos los diseños');
+  await page.locator('.sl-layouts:not(.sl-suggested) [data-layout="two"]').click();
+  await page.click('[data-a="theme"]');
+  await expect(page.locator('.sl-dialog')).toContainText('Ambiente');
+  await page.click('[data-act="build"]');
+  await expect(page.locator('.sl-dialog')).toContainText('Crea tu propio tema');
+  await page.keyboard.press('Escape');
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Configurar página…' }).click();
+  await expect(page.locator('.sl-dialog')).toContainText('Márgenes');
+  await page.keyboard.press('Escape');
+  await page.click('[data-a="free"]');
+  await stage(page).locator('.ProseMirror').first().click();
+  await expect(page.locator('.sl-grip')).toContainText('Mover');
+  await page.click('[data-a="free"]');
+  await stage(page).locator('.ProseMirror').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('/');
+  await expect(page.locator('.sl-palette')).toContainText('Línea de tiempo');
+  await page.keyboard.press('Escape');
   await page.click('.sl-present-btn-top');
   await expect(page.locator('.sl-present-count')).toHaveText('2 de 2');
   await page.keyboard.press('Escape');
@@ -340,4 +367,267 @@ test('slides: opens offline after a first visit (built site)', async ({ browser 
   await expect(page.locator('#editor')).toBeVisible();
   await ctx.setOffline(false);
   await ctx.close();
+});
+
+// ═══════════════ Phase 2: layouts, themes, freeform, page setup ═══════════════
+const SUNSET = fileURLToPath(new globalThis.URL('./fixtures/sunset.png', import.meta.url));
+// every word on the slide being edited, in order of appearance, sorted (so moving text around doesn't matter)
+const words = page => page.evaluate(() => [...document.querySelectorAll('.sl-stage .sl-slide .ProseMirror')]
+  .map(e => e.innerText).join(' ').split(/\s+/).filter(Boolean).sort().join(' '));
+async function openPptx(page) {
+  await pickWith(page, () => page.click('.sl-gal-actions .sl-import'), PPTX);
+  await expect(page.locator('#editor')).toBeVisible();
+  await expect(strip(page)).toHaveCount(4);
+}
+
+test('slides: every built-in theme has 4.5:1 contrast for all text, and the theme builder always does too', () => {
+  expect(THEMES.length).toBeGreaterThanOrEqual(12);
+  for (const th of THEMES) for (const [what, fg, bg] of textPairs(th)) {
+    expect(contrast(fg, bg), `${th.id}: ${what} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  }
+  // any colours someone might pick in the builder still give readable text
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const hex = () => '#' + Math.floor(rnd() * 0xFFFFFF).toString(16).padStart(6, '0');
+  for (let i = 0; i < 300; i++) {
+    const th = buildTheme({ bg: hex(), fg: hex(), h: hex(), accent: hex() });
+    for (const [what, fg, bg] of textPairs(th)) expect(contrast(fg, bg), `built ${i}: ${what} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('slides: every layout keeps every word and picture; suggestions, the / menu, empty parts to fill', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await openPptx(page);
+  await strip(page).nth(1).click();
+  const before = await words(page);
+  expect(before).toContain('Evaporation');
+  // the slide has a list of four: Steps is suggested
+  await page.click('[data-a="layout"]');
+  await expect(page.locator('.sl-suggested [data-layout="steps"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // every layout, there and back again, twice: never a word lost or changed
+  for (const L of [...LAYOUTS, ...LAYOUTS.slice().reverse()]) {
+    await page.click('[data-a="layout"]');
+    await page.locator(`.sl-layouts:not(.sl-suggested) [data-layout="${L.id}"]`).click();
+    await expect(stage(page)).toHaveClass(new RegExp('lay-' + L.id + '\\b'));
+    expect(await words(page), L.id).toBe(before);
+  }
+  // a picture moves between layouts too
+  await strip(page).nth(2).click();
+  const pic = await words(page);
+  for (const id of ['image-left', 'gallery', 'three', 'quote', 'stack']) {
+    await page.click('[data-a="layout"]');
+    await page.locator(`.sl-layouts:not(.sl-suggested) [data-layout="${id}"]`).click();
+    await expect(stage(page).locator('.sl-img')).toHaveCount(1);
+    expect(await words(page)).toBe(pic);
+  }
+  // the / menu, typed into: "timeline"
+  await strip(page).nth(1).click();
+  await stage(page).locator('.ProseMirror').first().click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');   // an empty line, where / opens the menu
+  await page.keyboard.type('/');
+  await page.keyboard.type('timeline');
+  await page.keyboard.press('Enter');
+  await expect(stage(page)).toHaveClass(/lay-timeline/);
+  expect(await words(page)).toBe(before);
+  // layouts are saved
+  await page.waitForTimeout(800);
+  await page.reload();
+  await strip(page).nth(1).click();
+  await expect(stage(page)).toHaveClass(/lay-timeline/);
+  expect(await words(page)).toBe(before);
+  // an empty part of a layout has buttons to fill it
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Then and now');
+  await page.click('[data-a="layout"]');
+  await page.locator('.sl-layouts:not(.sl-suggested) [data-layout="comparison"]').click();
+  await expect(stage(page).locator('.slot-title')).toContainText('Then and now');
+  await stage(page).locator('.slot-b .sl-add-text').click();
+  await page.keyboard.type('Today we use phones');
+  await expect(stage(page).locator('.slot-b')).toContainText('Today we use phones');
+  // and a text box can move to another part
+  await page.click('.sl-tb-text [data-a="block-menu"]');
+  await page.getByRole('menuitem', { name: 'Move to: Left box' }).click();
+  await expect(stage(page).locator('.slot-a')).toContainText('Today we use phones');
+  expect(errors).toEqual([]);
+});
+
+test('slides: themes — all of them keep every word, moods, the builder, Match a picture, saved after a reload', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await openPptx(page);
+  await strip(page).nth(1).click();
+  const before = await words(page);
+  for (const th of THEMES) {
+    await page.click('[data-a="theme"]');
+    await page.locator(`.sl-theme[data-key="${th.id}"]`).click();
+    await page.click('.sl-dialog .sl-btn-primary');
+    await expect(stage(page)).toHaveClass(new RegExp('theme-' + th.id + '\\b'));
+    expect(await words(page), th.id).toBe(before);
+    // what's drawn really reads at 4.5:1 (heading and list text against the slide)
+    const ratios = await stage(page).evaluate(s => {
+      const rgb = c => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const bg = getComputedStyle(s).backgroundColor;
+      return [...s.querySelectorAll('h2, li p')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(bg); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); });
+    });
+    for (const r of ratios) expect(r, th.id).toBeGreaterThanOrEqual(4.5);
+  }
+  // mood chips pick a theme
+  await page.click('[data-a="theme"]');
+  await page.click('.sl-mood[data-mood="calm"]');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/theme-calm/);
+  // the builder: pale text on white is made readable, with a note saying so
+  await page.click('[data-a="theme"]');
+  await page.click('[data-act="build"]');
+  await page.fill('.tb-name', 'Pale test');
+  for (const [k, v] of [['bg', '#ffffff'], ['fg', '#eeeeee']]) {
+    await page.locator('.tb-' + k).evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  }
+  await expect(page.locator('.tb-warn .sl-warn').first()).not.toHaveClass(/ok/);
+  await page.locator('.tb-fontH').selectOption({ label: 'Lexend' });
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/theme-custom/);
+  expect(await words(page)).toBe(before);
+  const c = await stage(page).locator('li p').first().evaluate(e => getComputedStyle(e).color);
+  expect(c).not.toBe('rgb(238, 238, 238)');
+  await expect(stage(page).locator('h2')).toHaveCSS('font-family', /Lexend/);
+  // Match a picture: colours come from the picture, on this device
+  await page.click('[data-a="theme"]');
+  await expect(page.locator('.sl-mine .sl-theme')).toContainText(['Pale test']);
+  await pickWith(page, () => page.click('[data-act="match"]'), SUNSET);
+  await expect(page.locator('.tb-name')).toHaveValue('From your picture');
+  await expect(page.locator('.tb-accent')).not.toHaveValue('#f25f6b');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/theme-custom/);
+  expect(await words(page)).toBe(before);
+  // saved with the deck
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(stage(page)).toHaveClass(/theme-custom/);
+  await page.click('.sl-back');
+  await expect(page.locator('.sl-card .sl-slide')).toHaveClass(/theme-custom/);
+  expect(errors).toEqual([]);
+});
+
+test('slides: freeform — drag, resize, rotate, nudge; Undo; Back to grid keeps every block', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Plants');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('What plants need');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Sun, water and air');
+  await pickWith(page, () => page.click('[data-a="add-image"]'), { name: 'leaf.png', mimeType: 'image/png', buffer: PNG });
+  await page.click('[data-a="add-text"]');
+  await page.keyboard.type('Roots drink');
+  const before = await words(page);
+  const blocks = () => stage(page).locator('.sl-block');
+  await expect(blocks()).toHaveCount(3);
+  await page.click('[data-a="free"]');
+  await expect(stage(page)).toHaveClass(/\bfree\b/);
+  await expect(page.locator('[data-a="free"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(blocks()).toHaveCount(3);
+  const box = sel => stage(page).locator(sel).evaluate(e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), t: e.style.transform }));
+  // move with the Move tab
+  await stage(page).locator('.ProseMirror').first().click();
+  const start = await box('.sl-textbox >> nth=0');
+  const g = await page.locator('.sl-grip').boundingBox();
+  await page.mouse.move(g.x + 10, g.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 110, g.y + 90, { steps: 6 });
+  await page.mouse.up();
+  const moved = await box('.sl-textbox >> nth=0');
+  expect(moved.x).toBeGreaterThan(start.x + 50);
+  expect(moved.y).toBeGreaterThan(start.y + 40);
+  // wider from the right handle
+  const e = await page.locator('.sl-h-e').boundingBox();
+  await page.mouse.move(e.x + 11, e.y + 11);
+  await page.mouse.down();
+  await page.mouse.move(e.x + 91, e.y + 11, { steps: 5 });
+  await page.mouse.up();
+  expect((await box('.sl-textbox >> nth=0')).w).toBeGreaterThan(moved.w + 40);
+  // rotate from the round handle (snaps to 15°)
+  const r = await page.locator('.sl-h-r').boundingBox();
+  await page.mouse.move(r.x + 11, r.y + 11);
+  await page.mouse.down();
+  await page.mouse.move(r.x + 200, r.y + 60, { steps: 8 });
+  await page.mouse.up();
+  const rot = (await box('.sl-textbox >> nth=0')).t;
+  expect(rot).toMatch(/rotate\((-?\d+)deg\)/);
+  expect(Number(rot.match(/-?\d+/)[0]) % 15).toBe(0);
+  // arrow keys on the Move tab nudge it; Shift moves 10
+  const at = await box('.sl-textbox >> nth=0');
+  await page.locator('.sl-grip').focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  expect((await box('.sl-textbox >> nth=0')).x).toBe(at.x + 10);
+  // pictures move by dragging them
+  const img = await stage(page).locator('.sl-img').boundingBox();
+  const p0 = await box('.sl-img');
+  await page.mouse.move(img.x + img.width / 2, img.y + img.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(img.x + img.width / 2 - 80, img.y + img.height / 2 + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await box('.sl-img')).x).toBeLessThan(p0.x - 40);
+  // Undo puts the picture back
+  await page.click('.sl-undo');
+  expect((await box('.sl-img')).x).toBe(p0.x);
+  expect(await words(page)).toBe(before);
+  // saved
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(stage(page)).toHaveClass(/\bfree\b/);
+  await expect(blocks()).toHaveCount(3);
+  // back to the grid: every block, every word
+  await page.click('[data-a="free"]');
+  await expect(stage(page)).not.toHaveClass(/\bfree\b/);
+  await expect(blocks()).toHaveCount(3);
+  await expect(stage(page).locator('.sl-img')).toHaveCount(1);
+  expect(await words(page)).toBe(before);
+  await expect(page.locator('[data-a="free"]')).toHaveAttribute('aria-pressed', 'false');
+  // freeform is for fixed-size slides; Cards and Page grow, so it isn't offered there
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Page setup…' }).click();
+  await page.click('.sl-format[data-f="cards"]');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(page.locator('[data-a="free"]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('slides: Page setup — header, footer, slide numbers and margins, on the slide and when presenting', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Weather');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Clouds');
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Page setup…' }).click();
+  await page.fill('.ps-header', 'Science, grade 4');
+  await page.fill('.ps-footer', 'Room 12');
+  await page.check('.ps-numbers');
+  await page.locator('.ps-margins').selectOption('wide');
+  await page.click('.sl-format[data-f="slides4"]');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/fmt-slides4/);
+  await expect(stage(page)).toHaveClass(/m-wide/);
+  await expect(stage(page).locator('.ch-header')).toHaveText('Science, grade 4');
+  await expect(stage(page).locator('.ch-footer')).toHaveText('Room 12');
+  await expect(stage(page).locator('.ch-number')).toHaveText('2');
+  // not on the title slide unless asked
+  await strip(page).first().click();
+  await expect(stage(page).locator('.sl-chrome')).toHaveCount(0);
+  // in present mode too
+  await strip(page).nth(1).click();
+  await page.click('.sl-present-btn-top');
+  await expect(page.locator('.sl-present .ch-footer')).toHaveText('Room 12');
+  await expect(page.locator('.sl-present .ch-number')).toHaveText('2');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(stage(page).locator('.ch-number')).toHaveText('2');
+  expect(errors).toEqual([]);
 });

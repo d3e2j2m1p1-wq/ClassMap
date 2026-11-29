@@ -7,7 +7,7 @@ import { t, tn } from './i18n.js';
 import { $, $$, el, esc, ICONS, menu, openDialog, confirmBox, promptBox, toast, pickFile, download } from './ui.js';
 import { listDecks, loadDeck, saveDeck, deleteDeck, allDecks, encodeDecks, decodeDecks, putAssetsFromBackup } from './store.js';
 import { newDeck, cloneSlide, uid } from './model.js';
-import { thumb } from './render.js';
+import { thumb, ensureFonts } from './render.js';
 import { formatPicker } from './editor.js';
 import { importPptx } from './pptx.js';
 
@@ -149,7 +149,8 @@ function drawThumbs() {
   for (const pic of pics) {
     const m = metas.find(x => x.id === pic.closest('.sl-card').dataset.id);
     pic.innerHTML = '';
-    if (m?.first && pic.clientWidth) pic.append(thumb({ format: m.format, theme: 'paper' }, m.first, pic.clientWidth, pic.clientHeight));
+    if (m?.theme === 'custom') ensureFonts(m);
+    if (m?.first && pic.clientWidth) pic.append(thumb({ format: m.format, theme: m.theme || 'paper', customTheme: m.customTheme, setup: m.setup }, m.first, pic.clientWidth, pic.clientHeight));
   }
 }
 const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {

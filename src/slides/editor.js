@@ -1,15 +1,20 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Slides: the editor. Slide strip (or list) on the left, the slide in the middle,
 //  speaker notes underneath, and one toolbar that changes with what's selected:
-//  text formatting for a text box, size and alt text for a picture.
+//  text formatting for a text box, size and alt text for a picture. Layout, Theme and Freeform
+//  sit at the right of the toolbar (and in the / menu).
 //  Undo and redo cover the whole deck; everything saves itself on this device.
 // ═══════════════════════════════════════════════
 import { TextSelection } from 'prosemirror-state';
 import { t, tn } from './i18n.js';
-import { $, $$, el, esc, ICONS, menu, openDialog, pickFile, toast, isTouch, confirmBox, promptBox } from './ui.js';
+import { $, $$, el, esc, ICONS, menu, palette, openDialog, pickFile, toast, isTouch, confirmBox, promptBox } from './ui.js';
 import { FORMATS, contentSlide, textBlock, imageBlock, cloneSlide, slideTitle, textDoc, uid } from './model.js';
 import { saveDeck, putAsset, deleteDeck } from './store.js';
-import { slideShell, imageEl, hydrate, thumb } from './render.js';
+import { slideShell, imageEl, hydrate, thumb, fillSlide, placeFree, fitText, overflowing, ensureFonts } from './render.js';
+import { LAYOUTS, LIST_LAYOUTS, layoutOf, slotFor, applyLayout } from './layouts.js';
+import { getTheme } from './themes.js';
+import { enterFree, backToGrid, newBox, drawFrame } from './freeform.js';
+import { layoutPicker, themePicker, themeBuilder, pageSetup } from './design.js';
 import { createEditor, setStyle, currentStyle, toggleList, listState, markActive, toggle, setAlign, currentAlign, setColor, setLink, linkAt, replaceDoc, COLORS, focusEnd, focusStart } from './pm.js';
 import { present } from './present.js';
 
@@ -67,8 +72,14 @@ export function initEditor(el0, close) {
         <button type="button" class="sl-tb-btn" data-a="up" aria-label="${esc(t('Move up'))}" title="${esc(t('Move up'))}">${ICONS.up}</button>
         <button type="button" class="sl-tb-btn" data-a="down" aria-label="${esc(t('Move down'))}" title="${esc(t('Move down'))}">${ICONS.down}</button>
         <button type="button" class="sl-tb-btn" data-a="delete-block" aria-label="${esc(t('Delete picture'))}" title="${esc(t('Delete picture'))}">${ICONS.trash}</button>
+        <button type="button" class="sl-tb-btn" data-a="block-menu" aria-label="${esc(t('Picture options'))}" title="${esc(t('Picture options'))}">${ICONS.more}</button>
       </div>
       <div class="sl-tb-spacer"></div>
+      <div class="sl-tb-group sl-tb-design">
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="layout" title="${esc(t('Layout'))}">${ICONS.layout}<span>${esc(t('Layout'))}</span></button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="theme" title="${esc(t('Theme'))}">${ICONS.palette}<span>${esc(t('Theme'))}</span></button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="free" aria-pressed="false">${ICONS.free}<span class="sl-free-label">${esc(t('Freeform'))}</span></button>
+      </div>
       <div class="sl-tb-group">
         <button type="button" class="sl-tb-btn" data-a="strip-mode" aria-label="${esc(t('Switch between slides and list'))}" title="${esc(t('Switch between slides and list'))}"></button>
         <button type="button" class="sl-tb-btn" data-a="notes" aria-label="${esc(t('Speaker notes'))}" title="${esc(t('Speaker notes'))}" aria-pressed="false">${ICONS.notes}</button>
@@ -106,7 +117,7 @@ export function initEditor(el0, close) {
   const stage = $('.sl-stage', root);
   new ResizeObserver(() => fitStage()).observe(stage);
   stage.addEventListener('pointerdown', e => {
-    if (e.target === stage || e.target.classList.contains('sl-stage-inner')) select(null);
+    if (e.target === stage || e.target.classList.contains('sl-stage-inner') || e.target.classList.contains('sl-slide')) select(null);
   });
   stage.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
   stage.addEventListener('drop', e => {
@@ -117,7 +128,8 @@ export function initEditor(el0, close) {
   });
   addEventListener('keydown', onKey);
 }
-const COLOR_NAMES = { default: 'Default colour', ink: 'Ink', teal: 'Teal', coral: 'Coral', amber: 'Amber', green: 'Green' };
+// Text colours are stored by name; each theme has its own five shades (so the names describe the role)
+const COLOR_NAMES = { default: 'Default colour', ink: 'Main text colour', teal: 'Accent 1', coral: 'Accent 2', amber: 'Accent 3', green: 'Accent 4' };
 
 // ── Opening and closing a deck ──
 const AT = id => 'slides:at:' + id;
@@ -133,7 +145,9 @@ export function openDeck(d, at = null) {
   renderSlide();
   updatePaste();
   paintStripMode();
+  ensureFonts(deck).then(() => { if (deck === d) { renderStrip(); refit(); } });
 }
+const refit = () => { checkOverflow(); fitStage(); drawFree(); };
 export async function closeDeck() {
   if (!deck) return;
   clearTimeout(thumbT);
@@ -415,23 +429,47 @@ addEventListener('storage', e => { if (e.key === CLIP && deck) updatePaste(); })
 function destroyViews() { views.forEach(v => v.destroy()); views.clear(); activeView = null; }
 function renderSlide() {
   destroyViews();
+  frame = null;
   const inner = $('.sl-stage-inner', root);
   inner.innerHTML = '';
   const s = slide();
   const shell = slideShell(deck, s);
   shell.classList.add('editing');
-  for (const b of s.blocks) shell.append(blockEl(b));
-  if (!s.blocks.length) {
-    const hint = el('button', { type: 'button', class: 'sl-empty-slide' }, esc(t('Empty slide. Tap to add text.')));
-    hint.addEventListener('click', () => addText());
-    shell.append(hint);
+  fillSlide(shell, deck, s, blockEl, emptySlot);
+  const L = layoutOf(s);
+  if (LIST_LAYOUTS.includes(L.id) && !isFree()) {
+    const body = $('.slot-body', shell);
+    if (body) body.dataset.hint = t('Make a bulleted or numbered list to show it as {}', t(L.name).toLowerCase());
   }
-  inner.append(shell);
+  inner.append(shell, el('div', { class: 'sl-free-layer' }));
   hydrate(shell);
+  paintSwatches();
   fitStage();
   $('.sl-notes-text', root).value = s.notes || '';
   paintToolbar();
   checkOverflow();
+}
+const isFree = () => !!(slide()?.free && fmt().fixed);
+// An empty part of the layout: buttons to fill it
+function emptySlot(slotEl, def) {
+  const wrap = el('div', { class: 'sl-slot-add' });
+  if (def.kind !== 'media') {
+    const b = el('button', { type: 'button', class: 'sl-add-text' }, ICONS.plus + esc(def.kind === 'title' ? t('Add a title') : t('Text')));
+    b.addEventListener('click', () => addText({ slot: def.id, title: def.kind === 'title' }));
+    wrap.append(b);
+  }
+  if (def.kind !== 'title') {
+    const b = el('button', { type: 'button', class: 'sl-add-pic' }, ICONS.image + esc(t('Picture')));
+    b.addEventListener('click', async () => addImages(await pickFile({ accept: 'image/*', multiple: true }), null, def.id));
+    wrap.append(b);
+  }
+  slotEl.append(wrap);
+}
+// The toolbar's colour dots show this theme's colours
+function paintSwatches() {
+  const th = getTheme(deck), tb = $('.sl-toolbar', root);
+  tb.style.setProperty('--sw-fg', th.fg); tb.style.setProperty('--sw-bg', th.bg);
+  for (const [k, v] of Object.entries(th.palette)) tb.style.setProperty('--sw-' + k, v);
 }
 function blockEl(b) {
   if (b.type === 'image') {
@@ -443,6 +481,13 @@ function blockEl(b) {
     fig.setAttribute('aria-label', t('Picture') + (b.alt ? ': ' + b.alt : ''));
     if (selected?.id === b.id) fig.classList.add('selected');
     fig.addEventListener('click', () => select({ kind: 'image', id: b.id }));
+    // freeform: press on a picture and drag to move it
+    fig.addEventListener('pointerdown', e => {
+      if (!isFree() || e.button > 0) return;
+      e.preventDefault();
+      select({ kind: 'image', id: b.id });
+      frame?.drag?.(e, 'move');
+    });
     fig.addEventListener('keydown', e => {
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteBlock(b.id); }
       if (e.key === 'Enter') select({ kind: 'image', id: b.id });
@@ -479,11 +524,13 @@ function fitStage() {
   shell.style.transform = `scale(${k})`;
   inner.style.width = f.w * k + 'px';
   inner.style.height = (f.fixed ? f.h : shell.offsetHeight) * k + 'px';
+  if (frame) drawFree();
 }
 function checkOverflow() {
   const shell = $('.sl-stage .sl-slide', root);
   if (!shell || !deck) return;
-  const over = fmt().fixed && shell.scrollHeight > shell.clientHeight + 4;
+  fitText(shell);
+  const over = overflowing(shell);
   $('.sl-overflow', root).hidden = !over;
   if (!fmt().fixed) fitStage();
 }
@@ -495,7 +542,19 @@ function select(s) {
   if (s?.kind === 'image') $(`.sl-block[data-id="${s.id}"]`, root)?.focus();
 }
 function markSelected() {
-  $$('.sl-stage .sl-block', root).forEach(e => e.classList.toggle('selected', selected?.kind === 'image' && e.dataset.id === selected.id));
+  $$('.sl-stage .sl-block', root).forEach(e => e.classList.toggle('selected', (selected?.kind === 'image' || isFree()) && e.dataset.id === selected?.id));
+}
+// Freeform: the frame and handles around the chosen block
+let frame = null;
+function drawFree() {
+  const layer = $('.sl-free-layer', root);
+  if (!layer || !deck) return;
+  const s = slide(), b = isFree() && selected && s.blocks.find(x => x.id === selected.id);
+  if (!b) { layer.innerHTML = ''; frame = null; return; }
+  const shell = $('.sl-stage .sl-slide', root);
+  const k = shell.getBoundingClientRect().width / shell.offsetWidth || 1;
+  const others = s.blocks.filter(x => x !== b && x.box).map(x => ({ box: x.box, h: $(`[data-id="${x.id}"]`, shell)?.offsetHeight || 0 }));
+  frame = drawFrame({ layer, shell, k, block: b, others, onBegin: () => touch(false), onEnd: () => changed() });
 }
 function paintToolbar() {
   const tbText = $('.sl-tb-text', root), tbImg = $('.sl-tb-image', root);
@@ -518,6 +577,19 @@ function paintToolbar() {
     $$('[data-size]', root).forEach(x => x.setAttribute('aria-pressed', String(b?.size === x.dataset.size)));
   }
   $('[data-a="notes"]', root).setAttribute('aria-pressed', String(!$('.sl-notes', root).hidden));
+  const fb = $('[data-a="free"]', root);
+  fb.hidden = !fmt().fixed;
+  fb.setAttribute('aria-pressed', String(isFree()));
+  $('.sl-free-label', fb).textContent = isFree() ? t('Back to grid') : t('Freeform');
+  fb.title = isFree() ? t('Put the blocks back into the layout') : t('Move, resize and rotate blocks anywhere');
+  if (selected?.kind === 'image') {
+    const b = slide().blocks.find(x => x.id === selected.id);
+    const L = layoutOf(slide());
+    const inMedia = b && !isFree() && L.slots.find(x => x.id === slotFor(L, b))?.kind === 'media';
+    $('.sl-tb-image .sl-seg', root).hidden = !!inMedia;
+    $('.sl-tb-image .sl-tb-label', root).hidden = !!inMedia;
+  }
+  drawFree();
 }
 
 // ── Toolbar ──
@@ -549,6 +621,9 @@ async function toolbarAction(b) {
       else v.focus();
     } break;
     case 'block-menu': blockMenu(b); break;
+    case 'layout': chooseLayout(); break;
+    case 'theme': chooseTheme(); break;
+    case 'free': toggleFree(); break;
     case 'alt': editAlt(); break;
     case 'replace': replaceImage(); break;
     case 'up': moveBlock(selected?.id, -1); break;
@@ -570,25 +645,89 @@ async function toolbarAction(b) {
 async function blockMenu(btn) {
   const id = selected?.id;
   if (!id) return;
-  const i = slide().blocks.findIndex(x => x.id === id);
+  const s = slide(), i = s.blocks.findIndex(x => x.id === id), blk = s.blocks[i];
+  if (!blk) return;
+  const L = layoutOf(s), free = isFree();
+  const here = slotFor(L, blk);
+  const slots = free ? [] : L.slots.filter(x => x.id !== here && x.label && (blk.type === 'image' ? x.kind !== 'title' : x.kind !== 'media'));
   const v = await menu(btn, [
-    { label: t('Move up'), value: 'up', hidden: i < 1 },
-    { label: t('Move down'), value: 'down', hidden: i >= slide().blocks.length - 1 },
+    { label: t('Move up'), value: 'up', hidden: free || i < 1 },
+    { label: t('Move down'), value: 'down', hidden: free || i >= s.blocks.length - 1 },
+    ...slots.map(x => ({ label: t('Move to: {}', t(x.label)), value: 'slot:' + x.id })),
+    { label: t('Bring to front'), value: 'front', hidden: !free || i === s.blocks.length - 1 },
+    { label: t('Send to back'), value: 'back', hidden: !free || i === 0 },
     { label: t('Move to a new slide'), value: 'split' },
     { sep: true },
-    { label: t('Delete text box'), value: 'del', danger: true },
+    { label: blk.type === 'image' ? t('Delete picture') : t('Delete text box'), value: 'del', danger: true },
   ]);
   if (v === 'up') moveBlock(id, -1);
   if (v === 'down') moveBlock(id, 1);
   if (v === 'del') deleteBlock(id);
+  if (v?.startsWith('slot:')) { touch(false); blk.slot = v.slice(5); renderSlide(); changed(); }
+  if (v === 'front' || v === 'back') {
+    touch(false);
+    s.blocks.splice(i, 1);
+    if (v === 'front') s.blocks.push(blk); else s.blocks.unshift(blk);
+    renderSlide(); changed(); select({ kind: blk.type === 'image' ? 'image' : 'text', id });
+  }
   if (v === 'split') {
     touch(false);
-    const s = slide(), [blk] = s.blocks.splice(i, 1);
-    const ns = { id: uid(), notes: '', blocks: [blk] };
+    const [one] = s.blocks.splice(i, 1);
+    delete one.slot; delete one.box; delete one.from;
+    const ns = { id: uid(), notes: '', blocks: [one] };
     deck.slides.splice(cur + 1, 0, ns);
     cur += 1;
     renderStrip(); renderSlide(); changed();
   }
+}
+// ── Layout, theme, freeform ──
+async function chooseLayout() {
+  const id = await layoutPicker(slide());
+  if (id) setLayout(id);
+}
+function setLayout(id) {
+  touch(false);
+  const s = slide();
+  if (s.free) backToGrid(s);
+  applyLayout(s, id);
+  selected = null;
+  renderSlide(); changed();
+  toast(t('Layout: {}', t(LAYOUTS.find(l => l.id === id)?.name || '')));
+}
+async function chooseTheme() {
+  const r = await themePicker(deck, slide());
+  if (!r) return;
+  if ('build' in r) {
+    const th = await themeBuilder(deck, slide(), r.build, { match: r.match });
+    if (th && th !== 'deleted') setTheme('custom', th);
+    else if (th === 'deleted' && deck.theme === 'custom' && deck.customTheme?.key === r.build?.key) toast(t('Theme deleted from your list. This deck keeps it until you pick another.'));
+    return;
+  }
+  setTheme(r.theme, r.customTheme);
+}
+async function setTheme(id, custom) {
+  touch(false);
+  deck.theme = id;
+  if (id === 'custom') deck.customTheme = custom; else delete deck.customTheme;
+  await ensureFonts(deck);
+  renderStrip(); renderSlide(); changed();
+}
+function toggleFree() {
+  if (!fmt().fixed) return;
+  touch(false);
+  const s = slide();
+  if (s.free) { backToGrid(s); toast(t('Back to the grid. Every block is still here.')); }
+  else { enterFree(s, $('.sl-stage .sl-slide', root)); toast(t('Freeform: drag the Move tab, the side handles or the round arrow.')); }
+  selected = null;
+  renderSlide(); changed();
+}
+async function setupPage() {
+  const r = await pageSetup(deck);
+  if (!r) return;
+  touch(false);
+  deck.format = r.format;
+  deck.setup = r.setup;
+  renderStrip(); renderSlide(); changed();
 }
 function insertAt() {
   const s = slide();
@@ -596,15 +735,21 @@ function insertAt() {
   const i = s.blocks.findIndex(b => b.id === selected.id);
   return i < 0 ? s.blocks.length : i + 1;
 }
-function addText() {
+function addText({ slot, title } = {}) {
   touch(false);
-  const b = textBlock(textDoc());
-  slide().blocks.splice(insertAt(), 0, b);
+  const b = textBlock(title ? { type: 'doc', content: [{ type: 'heading', attrs: { level: 2, align: null } }] } : textDoc());
+  const s = slide();
+  const sel = selected && s.blocks.find(x => x.id === selected.id);
+  if (slot) b.slot = slot;
+  else if (sel?.slot && sel.type === 'text' && layoutOf(s).slots.find(x => x.id === sel.slot)?.kind === 'any') b.slot = sel.slot;
+  if (isFree()) b.box = newBox(s, false);
+  s.blocks.splice(isFree() ? s.blocks.length : insertAt(), 0, b);
+  selected = { kind: 'text', id: b.id };
   renderSlide(); changed();
   const v = views.get(b.id);
   if (v) focusEnd(v);
 }
-async function addImages(files, afterId) {
+async function addImages(files, afterId, slot) {
   files = (files || []).filter(f => f && f.type.startsWith('image/'));
   if (!files.length) return;
   const hashes = [];
@@ -617,6 +762,16 @@ async function addImages(files, afterId) {
   if (at <= 0) at = s.blocks.length;
   const onlyPictures = s.blocks.every(b => b.type === 'image' || !b.doc.content?.some(n => n.content?.length));
   const blocks = hashes.map(h => imageBlock(h, '', files.length > 1 ? 's' : onlyPictures ? 'l' : 'm'));
+  const L = layoutOf(s);
+  blocks.forEach((b, n) => {
+    if (slot) b.slot = slot;
+    if (isFree()) { b.box = newBox(s, true); b.box.x += n * 30; b.box.y += n * 30; }
+  });
+  if (!slot && !L.slots.some(x => x.kind === 'media')) {
+    const near = s.blocks[at - 1];
+    if (near?.slot && L.slots.find(x => x.id === near.slot)?.kind === 'any') blocks.forEach(b => { b.slot = near.slot; });
+  }
+  if (isFree()) at = s.blocks.length;
   s.blocks.splice(at, 0, ...blocks);
   selected = { kind: 'image', id: blocks.at(-1).id };
   renderSlide(); changed();
@@ -661,38 +816,49 @@ function deleteBlock(id) {
   if (prev?.type === 'text') { const v = views.get(prev.id); if (v) focusEnd(v); }
 }
 
-// ── The / menu ──
+// ── The / menu: type to narrow it down ──
 async function slashMenu(view, b) {
   const pos = view.coordsAtPos(view.state.selection.from);
   const anchor = el('span', { class: 'sl-caret-anchor' });
   anchor.style.left = pos.left + 'px'; anchor.style.top = pos.top + 'px'; anchor.style.height = (pos.bottom - pos.top) + 'px';
   document.body.append(anchor);
-  const v = await menu(anchor, [
-    { label: t('Title'), value: 'title' }, { label: t('Heading'), value: 'heading' }, { label: t('Subheading'), value: 'subheading' }, { label: t('Text'), value: 'text' },
-    { label: t('Bulleted list'), value: 'bullets' }, { label: t('Numbered list'), value: 'numbers' },
-    { sep: true },
-    { label: t('Picture'), value: 'image' }, { label: t('Camera'), value: 'camera', hidden: !isTouch() },
-    { label: t('New slide'), value: 'slide' },
-  ], { side: 'right' });
+  const gT = t('Text'), gI = t('Insert'), gL = t('Layout'), gD = t('Design');
+  const v = await palette(anchor, [
+    { label: t('Title'), value: 'title', group: gT }, { label: t('Heading'), value: 'heading', group: gT },
+    { label: t('Subheading'), value: 'subheading', group: gT }, { label: t('Text'), value: 'text', group: gT },
+    { label: t('Bulleted list'), value: 'bullets', group: gT }, { label: t('Numbered list'), value: 'numbers', group: gT },
+    { label: t('Picture'), value: 'image', group: gI }, { label: t('Camera'), value: 'camera', group: gI, hidden: !isTouch() },
+    { label: t('New slide'), value: 'slide', group: gI },
+    ...LAYOUTS.map(L => ({ label: t(L.name), value: 'layout:' + L.id, group: gL, keys: 'layout ' + L.id })),
+    { label: t('Theme…'), value: 'theme', group: gD }, { label: t('Page setup…'), value: 'setup', group: gD },
+    { label: isFree() ? t('Back to grid') : t('Freeform'), value: 'free', group: gD, hidden: !fmt().fixed },
+  ], { placeholder: t('Type to search') });
   anchor.remove();
-  if (v === null) { view.dispatch(view.state.tr.insertText('/')); view.focus(); return; }
-  if (['title', 'heading', 'subheading', 'text'].includes(v)) setStyle(view, v);
-  if (v === 'bullets') toggleList(view, false);
-  if (v === 'numbers') toggleList(view, true);
+  if (v === false) { view.focus(); return; }
+  if (v === null) { view.focus(); view.dispatch(view.state.tr.insertText('/')); return; }
+  if (['title', 'heading', 'subheading', 'text'].includes(v)) { view.focus(); setStyle(view, v); }
+  if (v === 'bullets') { view.focus(); toggleList(view, false); }
+  if (v === 'numbers') { view.focus(); toggleList(view, true); }
   if (v === 'image') addImages(await pickFile({ accept: 'image/*', multiple: true }), b.id);
   if (v === 'camera') addImages(await pickFile({ accept: 'image/*', capture: 'environment' }), b.id);
   if (v === 'slide') addSlide();
+  if (v.startsWith?.('layout:')) setLayout(v.slice(7));
+  if (v === 'theme') chooseTheme();
+  if (v === 'setup') setupPage();
+  if (v === 'free') toggleFree();
 }
 
 // ── Deck-level actions from the top bar ──
 export async function deckMenu(btn) {
   const v = await menu(btn, [
-    { label: t('Slide size…'), value: 'format' },
+    { label: t('Page setup…'), value: 'setup' },
+    { label: t('Theme…'), value: 'theme' },
     { label: t('Copy all slides'), value: 'copy-all' },
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
   ]);
-  if (v === 'format') chooseFormat();
+  if (v === 'setup') setupPage();
+  if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
   if (v === 'delete' && await confirmBox(t('Delete this deck?'), t('“{}” will be deleted from this device. This can\'t be undone.', deck.title || t('Untitled deck')), { ok: t('Delete'), danger: true })) {
     const id = deck.id;
@@ -719,16 +885,6 @@ export function formatPicker(value) {
     $$('[data-f]', wrap).forEach(x => x.setAttribute('aria-checked', String(x === b)));
   });
   return wrap;
-}
-async function chooseFormat() {
-  const body = formatPicker(deck.format);
-  let chosen = null;
-  const ok = await openDialog({
-    title: t('Slide size'), body,
-    actions: [{ label: t('Cancel'), value: false }, { label: t('Apply'), kind: 'primary', value: true, onClick: () => { chosen = $('[aria-checked="true"]', body)?.dataset.f; } }],
-  });
-  if (!ok || !chosen || chosen === deck.format) return;
-  touch(false); deck.format = chosen; renderStrip(); renderSlide(); changed();
 }
 export function startPresenting() {
   if (!deck) return;
