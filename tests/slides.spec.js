@@ -322,6 +322,18 @@ test('slides: the Spanish interface has no English left', async ({ page }) => {
   await page.keyboard.type('/');
   await expect(page.locator('.sl-palette')).toContainText('Línea de tiempo');
   await page.keyboard.press('Escape');
+  // Phase 3: the Insert menu and a few block dialogs
+  await page.click('[data-a="insert"]');
+  await expect(page.locator('.sl-palette')).toContainText('Diagrama de flujo');
+  await page.keyboard.type('tabla');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sl-tb-table')).toContainText('Fila');
+  for (const w of ['grafico', 'ciclo', 'incrustar', 'boton']) {
+    await page.click('[data-a="insert"]');
+    await page.keyboard.type(w);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+  }
   await page.click('.sl-present-btn-top');
   await expect(page.locator('.sl-present-count')).toHaveText('2 de 2');
   await page.keyboard.press('Escape');
@@ -629,5 +641,265 @@ test('slides: Page setup — header, footer, slide numbers and margins, on the s
   await page.waitForTimeout(800);
   await page.reload();
   await expect(stage(page).locator('.ch-number')).toHaveText('2');
+  expect(errors).toEqual([]);
+});
+
+// ═══════════════ Phase 3: content blocks and media ═══════════════
+const VIDEO = { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('00000018667479706d703432000000006d703432', 'hex') };
+// the deck as saved on this device
+const savedDeck = page => page.evaluate(async () => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('slides:decks'); r.onsuccess = () => res(r.result); r.onerror = rej; });
+  const all = await new Promise(res => { const q = db.transaction('decks').objectStore('decks').getAll(); q.onsuccess = () => res(q.result); });
+  db.close();
+  return all.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+});
+async function insert(page, what) {
+  await page.click('[data-a="insert"]');
+  await page.keyboard.type(what);
+  await page.keyboard.press('Enter');
+}
+const done = page => page.click('.sl-dialog .sl-btn-primary');
+
+test('slides: every kind of block survives save and reload', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  // a piece of Pixel art on this device, to bring in
+  await page.evaluate(async () => {
+    const { createSprite } = await import('/src/pixel/core/sprite.js');
+    const { saveArtwork } = await import('/src/pixel/storage/db.js');
+    const sp = createSprite({ name: 'Frog', width: 8, height: 8 });
+    for (let i = 0; i < 64; i++) sp.cels[0].pixels.set([46, 133, 64, 255], i * 4);
+    await saveArtwork(sp, '');
+  });
+  await newDeck(page, 'Blocks');
+  // slide 2: a table, a chart from it, a diagram, an icon
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Data');
+  await insert(page, 'table');
+  await page.keyboard.type('Weather');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Days');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Sun');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('12');
+  await stage(page).locator('.sl-table [data-r="0"][data-c="2"]').click();
+  await page.click('[data-a="col-del"]');
+  await expect(stage(page).locator('.sl-table tr').first().locator('th')).toHaveCount(2);
+  await page.click('[data-a="table-chart"]');
+  await expect(stage(page).locator('.sl-chart svg rect')).not.toHaveCount(0);
+  await insert(page, 'cycle');
+  await expect(page.locator('.sl-dialog textarea')).not.toHaveValue('');
+  await done(page);
+  await expect(stage(page).locator('.sl-diagram svg')).toHaveCount(1);
+  await insert(page, 'icon');
+  await page.fill('.sl-iconpick-q', 'apple');
+  await page.locator('.sl-iconpick-i').first().click();
+  await expect(stage(page).locator('.sl-icon svg')).toHaveCount(1);
+  // slide 3: pictures of every kind
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Pictures');
+  await insert(page, 'classmap pictures');
+  await page.locator('.sl-libpick-i[data-f="apple.webp"]').click();
+  await expect(stage(page).locator('.sl-img img')).toHaveAttribute('src', /^blob:/);
+  await insert(page, 'pixel');
+  await page.locator('.sl-libpick-i', { hasText: 'Frog' }).click();
+  await expect(stage(page).locator('.sl-img.pixel img')).toHaveAttribute('src', /^blob:/);
+  await pickWith(page, () => insert(page, 'video'), VIDEO);
+  await expect(stage(page).locator('.sl-video video')).toHaveAttribute('src', /^blob:/);
+  await insert(page, 'drawing');
+  const c = await page.locator('.sl-draw-canvas').boundingBox();
+  await page.mouse.move(c.x + 40, c.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 200, c.y + 120, { steps: 10 });
+  await page.mouse.up();
+  await done(page);
+  await expect(stage(page).locator('.sl-drawing svg path')).toHaveCount(1);
+  // slide 4: things to tap
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Explore');
+  await insert(page, 'embed');
+  await page.fill('.sl-emb-url', 'https://youtu.be/dQw4w9WgXcQ?t=42');
+  await expect(page.locator('.sl-emb-who')).toContainText('YouTube');
+  await done(page);
+  await insert(page, 'button');
+  await page.fill('.bt-label', 'Back to the start');
+  await page.locator('.bt-to').selectOption({ index: 1 });
+  await done(page);
+  await insert(page, 'toggle');
+  await page.keyboard.type('Answer');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Forty-two');
+  await insert(page, 'tabs');
+  await page.keyboard.type('Tab one text');
+  await insert(page, 'box');
+  await page.keyboard.type('A box of text');
+  await insert(page, 'sources');
+  await page.fill('.sl-dialog textarea', 'NASA Climate Kids | https://climatekids.nasa.gov\nhttps://www.noaa.gov');
+  await done(page);
+  await expect(stage(page).locator('.sl-sources li')).toHaveCount(2);
+  await page.waitForTimeout(900);
+  const before = await savedDeck(page);
+  const types = before.slides.flatMap(s => s.blocks.map(b => b.type));
+  for (const ty of ['table', 'chart', 'diagram', 'icon', 'image', 'video', 'drawing', 'embed', 'button', 'toggle', 'tabs', 'card', 'sources']) expect(types, ty).toContain(ty);
+  await page.reload();
+  await expect(strip(page)).toHaveCount(4);
+  expect(await savedDeck(page)).toEqual(before);
+  // and they draw again
+  await strip(page).nth(1).click();
+  await expect(stage(page).locator('.sl-table th').first()).toHaveText('Weather');
+  await expect(stage(page).locator('.sl-chart svg')).toHaveCount(1);
+  await strip(page).nth(2).click();
+  await expect(stage(page).locator('.sl-img img')).toHaveCount(2);
+  await expect(stage(page).locator('.sl-video video')).toHaveAttribute('src', /^blob:/);
+  await strip(page).nth(3).click();
+  await expect(stage(page).locator('.sl-toggle-title')).toHaveValue('Answer');
+  await expect(stage(page).locator('.sl-cardblock')).toContainText('A box of text');
+  expect(errors).toEqual([]);
+});
+
+test('slides: an embed asks nothing of another site until its cover is tapped', async ({ page }) => {
+  const errors = watch(page);
+  const outside = [];
+  page.on('request', r => { const h = new globalThis.URL(r.url()).hostname; if (!['localhost', '127.0.0.1'].includes(h)) outside.push(h); });
+  await page.route(/youtube-nocookie\.com/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>video</p>' }));
+  await page.goto(URL);
+  await newDeck(page, 'Video day');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Watch this');
+  await insert(page, 'embed');
+  await page.fill('.sl-emb-url', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await done(page);
+  await expect(stage(page).locator('.sl-embed-cover')).toContainText('YouTube');
+  await page.waitForTimeout(900);
+  await page.reload();
+  await page.click('.sl-back');
+  await expect(page.locator('.sl-card')).toHaveCount(1);
+  await page.locator('.sl-card-open').click();
+  await page.click('.sl-present-btn-top');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.sl-present .sl-embed-cover')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(outside).toEqual([]);
+  // the tap loads it, from the privacy-enhanced player
+  await page.locator('.sl-present .sl-embed-load').click();
+  await expect(page.locator('.sl-present iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+  await expect.poll(() => outside).toContain('www.youtube-nocookie.com');
+  expect(errors).toEqual([]);
+});
+
+test('slides: diagrams stay editable — change the words, change the kind, after a reload too', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Life cycle');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Frogs');
+  await insert(page, 'cycle');
+  await page.fill('.sl-dialog textarea', 'Egg\nTadpole\nFroglet\nFrog');
+  await expect(page.locator('.sl-preview svg')).toContainText('Tadpole');
+  await done(page);
+  const svg = stage(page).locator('.sl-diagram svg');
+  await expect(svg).toContainText('Froglet');
+  // edit the words and turn it into a flowchart
+  await stage(page).locator('.sl-diagram').dblclick();
+  await expect(page.locator('.sl-dialog textarea')).toHaveValue('Egg\nTadpole\nFroglet\nFrog');
+  await page.fill('.sl-dialog textarea', 'Egg\nTadpole\n  grows legs\nFroglet\nFrog');
+  await page.locator('.sl-dialog [data-kind="flow"]').click();
+  await done(page);
+  await expect(svg).toHaveAttribute('aria-label', /grows legs/);   // its words, however they wrap
+  // every kind draws the same words
+  for (const k of ['steps', 'org', 'mind', 'venn', 'cycle']) {
+    await page.click('[data-a="obj-edit"]');
+    await page.locator(`.sl-dialog [data-kind="${k}"]`).click();
+    await done(page);
+    await expect(svg).toContainText('Tadpole');
+  }
+  await page.waitForTimeout(900);
+  await page.reload();
+  await stage(page).locator('.sl-diagram').dblclick();
+  await expect(page.locator('.sl-dialog textarea')).toHaveValue('Egg\nTadpole\n  grows legs\nFroglet\nFrog');
+  await expect(page.locator('.sl-dialog [data-kind="cycle"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('slides: present mode — toggles open, tabs switch, buttons and slide links jump', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Quiz');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Question');
+  await insert(page, 'toggle');
+  await page.keyboard.type('Show the answer');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Photosynthesis');
+  await insert(page, 'tabs');
+  await page.keyboard.type('First tab words');
+  await page.locator('.sl-stage .sl-tab-add').click();
+  await page.keyboard.type('Second');
+  await page.locator('.sl-stage .sl-tabpanel .ProseMirror').click();
+  await page.keyboard.type('Second tab words');
+  await insert(page, 'button');
+  await page.fill('.bt-label', 'Start again');
+  await page.locator('.bt-to').selectOption({ index: 1 });
+  await done(page);
+  // a link to slide 1 inside the text
+  await stage(page).locator('.sl-textbox .ProseMirror').first().click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.click('[data-a="link"]');
+  await page.locator('.ln-slide').selectOption({ index: 1 });
+  await done(page);
+  await expect(stage(page).locator('a.sl-slidelink')).toHaveText('Quiz');
+  await page.click('.sl-present-btn-top');
+  const pr = page.locator('.sl-present');
+  await expect(pr.locator('.sl-present-count')).toHaveText('2 of 2');
+  await expect(pr.locator('.sl-toggle-body')).toBeHidden();
+  await pr.locator('summary').click();
+  await expect(pr.locator('.sl-toggle-body')).toBeVisible();
+  await expect(pr.locator('.sl-present-count')).toHaveText('2 of 2');
+  // a new tabs block has two tabs; the one added makes three
+  await expect(pr.locator('.sl-tab')).toHaveCount(3);
+  await expect(pr.locator('.sl-tabpanel').nth(2)).toBeHidden();
+  await pr.locator('.sl-tab', { hasText: 'Second' }).click();
+  await expect(pr.locator('.sl-tabpanel').nth(2)).toContainText('Second tab words');
+  await expect(pr.locator('.sl-tabpanel').first()).toBeHidden();
+  await pr.locator('.sl-btnblock').click();
+  await expect(pr.locator('.sl-present-count')).toHaveText('1 of 2');
+  await page.keyboard.press('ArrowRight');
+  await pr.locator('a.sl-slidelink').click();
+  await expect(pr.locator('.sl-present-count')).toHaveText('1 of 2');
+  expect(errors).toEqual([]);
+});
+
+test('slides: Sources slide, reading level, Graphic format', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Volcanoes');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Why volcanoes erupt');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Hot rock called magma rises up from deep inside the earth. Gas pushes it out of the top. Then it cools and turns into new rock. ');
+  await expect(page.locator('.sl-reading')).toBeVisible();
+  await expect(page.locator('.sl-reading')).toContainText(/grade \d+/);
+  await page.click('[data-a="link"]');
+  await page.fill('.ln-href', 'https://www.usgs.gov/volcanoes');
+  await done(page);
+  await insert(page, 'embed');
+  await page.fill('.sl-emb-url', 'https://vimeo.com/123456789');
+  await done(page);
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Make a Sources slide' }).click();
+  await expect(strip(page)).toHaveCount(3);
+  await expect(stage(page).locator('h2')).toHaveText('Sources');
+  await expect(stage(page).locator('.sl-sources li')).toHaveCount(2);
+  await expect(stage(page).locator('.sl-sources')).toContainText('usgs.gov');
+  // Graphic: one card, so no new slides
+  await page.click('.sl-deck-more');
+  await page.getByRole('menuitem', { name: 'Page setup…' }).click();
+  await page.click('.sl-format[data-f="graphic"]');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/fmt-graphic/);
+  await expect(page.locator('[data-a="add-slide"]')).toBeHidden();
   expect(errors).toEqual([]);
 });

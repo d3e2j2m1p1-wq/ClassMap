@@ -8,6 +8,8 @@
 //  the layout it sits in) and block.box {x, y, w, r} (where it sits on a freeform slide),
 //  deck.setup {margins, header, footer, numbers, onTitle} and deck.customTheme (when theme = 'custom').
 // ═══════════════════════════════════════════════
+import { fixBlock, blockWords, blockAssets } from './blockdata.js';
+
 export const VERSION = 1;
 
 // Each format: the size slides are designed at (CSS px). Fluid formats grow downward.
@@ -16,6 +18,7 @@ export const FORMATS = {
   slides4: { w: 1024, h: 768, fixed: true },
   cards: { w: 960, h: 540, fixed: false },
   page: { w: 816, h: 1056, fixed: false },      // Letter at 96 px per inch
+  graphic: { w: 1080, h: 1350, fixed: true, single: true },   // one card: a poster, a sign, an infographic
 };
 export const IMAGE_SIZES = ['s', 'm', 'l', 'full'];
 
@@ -70,9 +73,10 @@ export function slideTitle(slide) {
   }
   return '';
 }
-export const deckText = deck => deck.slides.map(s => s.blocks.filter(b => b.type === 'text').map(b => docText(b.doc)).join('\n') + '\n' + (s.notes || '')).join('\n');
+export const slideText = s => s.blocks.map(b => blockWords(b, docText)).filter(Boolean).join('\n');
+export const deckText = deck => deck.slides.map(s => slideText(s) + '\n' + (s.notes || '')).join('\n');
 export const deckAssets = deck => [...new Set([
-  ...deck.slides.flatMap(s => s.blocks.filter(b => b.type === 'image' && b.asset).map(b => b.asset)),
+  ...deck.slides.flatMap(s => s.blocks.flatMap(blockAssets)),
   ...(deck.theme === 'custom' && deck.customTheme ? [deck.customTheme.logo, ...(deck.customTheme.fonts || []).map(f => f.asset)].filter(Boolean) : []),
 ])];
 
@@ -102,7 +106,7 @@ export function fixDeck(d) {
   d.slides = d.slides.filter(s => s && Array.isArray(s.blocks)).map(s => {
     const out = {
       id: s.id || uid(), notes: String(s.notes || ''),
-      blocks: s.blocks.filter(b => b && (b.type === 'text' ? b.doc?.type === 'doc' : b.type === 'image')).map(b => {
+      blocks: s.blocks.map(fixBlock).filter(Boolean).map(b => {
         const nb = { ...b, id: b.id || uid() };
         if (nb.slot != null) nb.slot = String(nb.slot); else delete nb.slot;
         if (nb.box && typeof nb.box === 'object') nb.box = { x: num(nb.box.x, 80), y: num(nb.box.y, 80), w: Math.max(40, num(nb.box.w, 500)), r: num(nb.box.r, 0) };

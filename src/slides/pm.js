@@ -34,7 +34,9 @@ const marks = {
   link: {
     attrs: { href: {} }, inclusive: false,
     parseDOM: [{ tag: 'a[href]', getAttrs: d => ({ href: d.getAttribute('href') }) }],
-    toDOM: m => ['a', { href: m.attrs.href, target: '_blank', rel: 'noopener noreferrer' }, 0],
+    // a link to another slide in the deck (#slide=<id>) jumps there in present mode
+    toDOM: m => (String(m.attrs.href).startsWith('#slide=') ? ['a', { href: m.attrs.href, 'data-goto': m.attrs.href.slice(7), class: 'sl-slidelink' }, 0]
+      : ['a', { href: m.attrs.href, target: '_blank', rel: 'noopener noreferrer' }, 0]),
   },
   strong: { parseDOM: [{ tag: 'strong' }, { tag: 'b' }, { style: 'font-weight=bold' }], toDOM: () => ['strong', 0] },
   em: { parseDOM: [{ tag: 'em' }, { tag: 'i' }], toDOM: () => ['em', 0] },
@@ -148,11 +150,11 @@ export function setColor(view, c) {
   }
   view.dispatch(tr); view.focus();
 }
-export function setLink(view, href) {
+export function setLink(view, href, label = '') {
   const { state } = view, { from, to, empty } = state.selection;
   if (!href) { view.dispatch(state.tr.removeMark(from, to, M.link)); view.focus(); return; }
-  if (!/^(https?:|mailto:)/i.test(href)) href = 'https://' + href;
-  if (empty) view.dispatch(state.tr.insert(from, schema.text(href, [M.link.create({ href })])));
+  if (!/^(https?:|mailto:|#slide=)/i.test(href)) href = 'https://' + href;
+  if (empty) view.dispatch(state.tr.insert(from, schema.text(label || href, [M.link.create({ href })])));
   else view.dispatch(state.tr.addMark(from, to, M.link.create({ href })));
   view.focus();
 }

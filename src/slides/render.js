@@ -7,10 +7,10 @@
 //  run off the slide.
 // ═══════════════════════════════════════════════
 import { FORMATS } from './model.js';
-import { renderDoc } from './pm.js';
 import { assetURL, getAsset } from './store.js';
 import { getTheme, themeVars } from './themes.js';
 import { layoutOf, slotFor } from './layouts.js';
+import { renderBlock } from './blocks.js';
 
 export const isTitleSlide = slide => {
   const L = layoutOf(slide).id;
@@ -38,7 +38,7 @@ export function slideShell(deck, slide) {
 
 export function imageEl(block) {
   const fig = document.createElement('figure');
-  fig.className = `sl-img size-${block.size || 'm'}`;
+  fig.className = `sl-img size-${block.size || 'm'}${block.pixel ? ' pixel' : ''}`;
   const img = document.createElement('img');
   img.alt = block.alt || '';
   img.draggable = false;
@@ -46,11 +46,7 @@ export function imageEl(block) {
   fig.append(img);
   return fig;
 }
-const staticBlock = b => {
-  const e = b.type === 'image' ? imageEl(b) : renderDoc(b.doc);
-  e.dataset.id = b.id;
-  return e;
-};
+const staticBlock = b => renderBlock(b, { imageEl });
 
 // Put a slide's blocks into its shell: into the layout's slots, or where they were placed (freeform).
 // `make` draws one block; `empty(slotEl, slot)` can fill an empty slot (the editor's "add" buttons).
@@ -117,6 +113,11 @@ export function renderSlide(deck, slide) {
 
 // Pictures load from the device's storage after the slide is drawn
 export function hydrate(root) {
+  root.querySelectorAll('video[data-asset]').forEach(async v => {
+    if (v.getAttribute('src') || !v.dataset.asset) return;
+    const u = await assetURL(v.dataset.asset);
+    if (u) v.src = u;
+  });
   root.querySelectorAll('img[data-asset]').forEach(async img => {
     if (img.getAttribute('src') || !img.dataset.asset) return;
     const u = await assetURL(img.dataset.asset);

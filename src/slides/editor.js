@@ -9,11 +9,22 @@ import { TextSelection } from 'prosemirror-state';
 import { t, tn } from './i18n.js';
 import { $, $$, el, esc, ICONS, menu, palette, openDialog, pickFile, toast, isTouch, confirmBox, promptBox } from './ui.js';
 import { FORMATS, contentSlide, textBlock, imageBlock, cloneSlide, slideTitle, textDoc, uid } from './model.js';
+import { getAsset } from './store.js';
 import { saveDeck, putAsset, deleteDeck } from './store.js';
 import { slideShell, imageEl, hydrate, thumb, fillSlide, placeFree, fitText, overflowing, ensureFonts } from './render.js';
 import { LAYOUTS, LIST_LAYOUTS, layoutOf, slotFor, applyLayout } from './layouts.js';
 import { getTheme } from './themes.js';
 import { enterFree, backToGrid, newBox, drawFrame } from './freeform.js';
+import { renderBlock } from './blocks.js';
+import { isVisual, newTable, newToggle, newTabs, newCard, proseWords } from './blockdata.js';
+import { providerName } from './embeds.js';
+import { sampleChart } from './charts.js';
+import { DIAGRAM_KINDS, DIAGRAM_SAMPLES } from './diagrams.js';
+import { pickIcon, pickIllustration, pickPixel, editChart, editDiagram, editEmbed, editButton, editSources, linkDialog } from './insert.js';
+import { editDrawing } from './draw.js';
+import { readingLevel } from './reading.js';
+import { getLang } from './i18n.js';
+import { docText } from './model.js';
 import { layoutPicker, themePicker, themeBuilder, pageSetup } from './design.js';
 import { createEditor, setStyle, currentStyle, toggleList, listState, markActive, toggle, setAlign, currentAlign, setColor, setLink, linkAt, replaceDoc, COLORS, focusEnd, focusStart } from './pm.js';
 import { present } from './present.js';
@@ -38,6 +49,7 @@ export function initEditor(el0, close) {
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="add-text">${ICONS.text}<span>${esc(t('Text'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="add-image">${ICONS.image}<span>${esc(t('Picture'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide sl-camera" data-a="add-camera" ${isTouch() ? '' : 'hidden'}>${ICONS.camera}<span>${esc(t('Camera'))}</span></button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="insert" aria-haspopup="true">${ICONS.plus}<span>${esc(t('Insert'))}</span></button>
       </div>
       <div class="sl-tb-group sl-tb-text" hidden>
         <select class="sl-style" aria-label="${esc(t('Text style'))}">
@@ -74,6 +86,26 @@ export function initEditor(el0, close) {
         <button type="button" class="sl-tb-btn" data-a="delete-block" aria-label="${esc(t('Delete picture'))}" title="${esc(t('Delete picture'))}">${ICONS.trash}</button>
         <button type="button" class="sl-tb-btn" data-a="block-menu" aria-label="${esc(t('Picture options'))}" title="${esc(t('Picture options'))}">${ICONS.more}</button>
       </div>
+      <div class="sl-tb-group sl-tb-obj" hidden>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="obj-edit">${esc(t('Edit'))}</button>
+        <span class="sl-tb-label sl-obj-size-l">${esc(t('Size'))}</span>
+        <div class="sl-seg sl-obj-size" role="group" aria-label="${esc(t('Size'))}">
+          ${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['full', 'Full width']].map(([v, l]) => `<button type="button" data-osize="${v}">${esc(t(l))}</button>`).join('')}
+        </div>
+        <button type="button" class="sl-tb-btn" data-a="up" aria-label="${esc(t('Move up'))}" title="${esc(t('Move up'))}">${ICONS.up}</button>
+        <button type="button" class="sl-tb-btn" data-a="down" aria-label="${esc(t('Move down'))}" title="${esc(t('Move down'))}">${ICONS.down}</button>
+        <button type="button" class="sl-tb-btn" data-a="delete-block" aria-label="${esc(t('Delete'))}" title="${esc(t('Delete'))}">${ICONS.trash}</button>
+        <button type="button" class="sl-tb-btn" data-a="block-menu" aria-label="${esc(t('More options'))}" title="${esc(t('More options'))}">${ICONS.more}</button>
+      </div>
+      <div class="sl-tb-group sl-tb-table" hidden>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="row-add">+ ${esc(t('Row'))}</button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="col-add">+ ${esc(t('Column'))}</button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="row-del">− ${esc(t('Row'))}</button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="col-del">− ${esc(t('Column'))}</button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="header" aria-pressed="false">${esc(t('Header row'))}</button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="table-chart">${esc(t('Make a chart'))}</button>
+        <button type="button" class="sl-tb-btn" data-a="block-menu" aria-label="${esc(t('More options'))}" title="${esc(t('More options'))}">${ICONS.more}</button>
+      </div>
       <div class="sl-tb-spacer"></div>
       <div class="sl-tb-group sl-tb-design">
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="layout" title="${esc(t('Layout'))}">${ICONS.layout}<span>${esc(t('Layout'))}</span></button>
@@ -94,7 +126,7 @@ export function initEditor(el0, close) {
         </div>
       </aside>
       <div class="sl-center">
-        <div class="sl-stage"><div class="sl-stage-inner"></div><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
+        <div class="sl-stage"><div class="sl-stage-inner"></div><button type="button" class="sl-reading" hidden></button><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
         <div class="sl-notes" hidden>
           <label><span>${esc(t('Speaker notes'))}</span><textarea class="sl-notes-text" rows="3" placeholder="${esc(t('What to say on this slide (only you see these)'))}"></textarea></label>
         </div>
@@ -110,6 +142,7 @@ export function initEditor(el0, close) {
     formatting = true; setStyle(activeView, e.target.value); formatting = false;
   });
   $('.sl-add-slide', root).addEventListener('click', () => addSlide());
+  $('.sl-reading', root).addEventListener('click', e => toast(t('{}. This is a rough guide from sentence and word length: shorter sentences and everyday words make slides easier to read.', e.currentTarget.textContent), 6000));
   $('.sl-paste-slides', root).addEventListener('click', pasteSlides);
   const notes = $('.sl-notes-text', root);
   notes.addEventListener('input', () => { touch(); slide().notes = notes.value; changed(true); });
@@ -359,6 +392,7 @@ async function slideMenu(btn, i) {
 
 // ── Slide actions (each one Undo step) ──
 export function addSlide(s = contentSlide(), at = cur + 1) {
+  if (fmt().single) { toast(t('A graphic is one card. Change the size in Page setup to add slides.')); return; }
   touch(false);
   deck.slides.splice(at, 0, s);
   cur = at;
@@ -461,7 +495,9 @@ function emptySlot(slotEl, def) {
   if (def.kind !== 'title') {
     const b = el('button', { type: 'button', class: 'sl-add-pic' }, ICONS.image + esc(t('Picture')));
     b.addEventListener('click', async () => addImages(await pickFile({ accept: 'image/*', multiple: true }), null, def.id));
-    wrap.append(b);
+    const more = el('button', { type: 'button', class: 'sl-add-more' }, ICONS.plus + esc(t('More')));
+    more.addEventListener('click', () => insertMenu(more, { slot: def.id }));
+    wrap.append(b, more);
   }
   slotEl.append(wrap);
 }
@@ -472,47 +508,184 @@ function paintSwatches() {
   for (const [k, v] of Object.entries(th.palette)) tb.style.setProperty('--sw-' + k, v);
 }
 function blockEl(b) {
-  if (b.type === 'image') {
-    const fig = imageEl(b);
-    fig.classList.add('sl-block');
-    fig.dataset.id = b.id;
-    fig.tabIndex = 0;
-    fig.setAttribute('role', 'button');
-    fig.setAttribute('aria-label', t('Picture') + (b.alt ? ': ' + b.alt : ''));
-    if (selected?.id === b.id) fig.classList.add('selected');
-    fig.addEventListener('click', () => select({ kind: 'image', id: b.id }));
-    // freeform: press on a picture and drag to move it
-    fig.addEventListener('pointerdown', e => {
-      if (!isFree() || e.button > 0) return;
-      e.preventDefault();
-      select({ kind: 'image', id: b.id });
-      frame?.drag?.(e, 'move');
-    });
-    fig.addEventListener('keydown', e => {
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteBlock(b.id); }
-      if (e.key === 'Enter') select({ kind: 'image', id: b.id });
-    });
-    return fig;
-  }
-  const box = el('div', { class: 'sl-block sl-textbox', 'data-id': b.id });
-  const view = createEditor(box, b.doc, {
+  if (b.type === 'text') return textEl(b);
+  if (b.type === 'table') return tableEl(b);
+  if (b.type === 'card' || b.type === 'toggle' || b.type === 'tabs') return boxEl(b);
+  // pictures and the other things you place (charts, diagrams, drawings, icons, video, embeds, buttons, sources)
+  const kind = b.type === 'image' ? 'image' : 'obj';
+  const fig = b.type === 'image' ? imageEl(b) : renderBlock(b, { imageEl });
+  fig.classList.add('sl-block', 'sl-objblock');
+  fig.dataset.id = b.id;
+  fig.tabIndex = 0;
+  fig.setAttribute('role', 'button');
+  fig.setAttribute('aria-label', t(TYPE_NAMES[b.type] || 'Block') + (b.alt ? ': ' + b.alt : ''));
+  if (selected?.id === b.id) fig.classList.add('selected');
+  // links and buttons inside don't navigate while editing; the embed cover's Load button still works
+  fig.addEventListener('click', e => {
+    if (!e.target.closest('.sl-embed-load')) { const a = e.target.closest('a'); if (a) e.preventDefault(); }
+    select({ kind, id: b.id });
+  });
+  fig.addEventListener('dblclick', () => { if (kind === 'obj') editBlock(b.id); });
+  // freeform: press on it and drag to move it
+  fig.addEventListener('pointerdown', e => {
+    if (!isFree() || e.button > 0 || e.target.closest('video, iframe, .sl-embed-load')) return;
+    e.preventDefault();
+    select({ kind, id: b.id });
+    frame?.drag?.(e, 'move');
+  });
+  fig.addEventListener('keydown', e => {
+    if (e.target !== fig) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteBlock(b.id); }
+    if (e.key === 'Enter') { if (kind === 'obj' && selected?.id === b.id) editBlock(b.id); else select({ kind, id: b.id }); }
+  });
+  return fig;
+}
+const TYPE_NAMES = { image: 'Picture', video: 'Video', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button', sources: 'Sources', table: 'Table', card: 'Box', toggle: 'Toggle', tabs: 'Tabs' };
+
+// A ProseMirror editor for some text inside a block. `key` names it in `views` (the block id for
+// the main text, so focusing and the / menu work the same everywhere).
+function editorIn(mount, b, key, getDoc, setDoc, { placeholder, emptyDelete = false } = {}) {
+  const view = createEditor(mount, getDoc(), {
     label: t('Slide text'),
-    placeholders: { heading: l => t(l === 1 ? 'Title' : l === 2 ? 'Slide title' : 'Subheading'), text: t('Type, or press / for more') },
-    onChange: json => { touch(!formatting); b.doc = json; changed(!formatting); paintToolbar(); },
+    placeholders: { heading: l => t(l === 1 ? 'Title' : l === 2 ? 'Slide title' : 'Subheading'), text: placeholder || t('Type, or press / for more') },
+    onChange: json => { touch(!formatting); setDoc(json); changed(!formatting); paintToolbar(); },
     onFocus: v => { activeView = v; selected = { kind: 'text', id: b.id }; markSelected(); paintToolbar(); },
     onSelection: v => { if (v === activeView) paintToolbar(); },
     onUndo: undo, onRedo: redo,
     onSlash: v => slashMenu(v, b),
     onFiles: files => addImages(files, b.id),
     onEmptyDelete: () => {
-      if (slide().blocks.length < 2) return false;
+      if (!emptyDelete || slide().blocks.length < 2) return false;
       deleteBlock(b.id);
       return true;
     },
   });
-  views.set(b.id, view);
+  views.set(key, view);
+  return view;
+}
+function textEl(b) {
+  const box = el('div', { class: 'sl-block sl-textbox', 'data-id': b.id });
+  editorIn(box, b, b.id, () => b.doc, d => { b.doc = d; }, { emptyDelete: true });
   return box;
 }
+// Boxes (nested cards), toggles and tabs: text you edit in place, inside a frame
+const tabAt = new Map();          // which tab each tabs block shows while editing
+function boxEl(b) {
+  const box = el('div', { class: 'sl-block sl-boxblock', 'data-id': b.id });
+  if (b.type === 'card') {
+    box.classList.add('sl-cardblock', 'tone-' + (b.tone || 'plain'));
+    editorIn(box, b, b.id, () => b.doc, d => { b.doc = d; }, { placeholder: t('Text in a box') });
+    return box;
+  }
+  if (b.type === 'toggle') {
+    box.classList.add('sl-toggle', 'editing-toggle');
+    const head = el('div', { class: 'sl-toggle-head' }, `<span class="sl-toggle-caret" aria-hidden="true">▸</span>`);
+    const title = el('input', { type: 'text', class: 'sl-toggle-title', placeholder: t('Toggle title (tap it to open when presenting)'), 'aria-label': t('Toggle title'), maxlength: 300 });
+    title.value = b.title || '';
+    title.addEventListener('input', () => { touch(true); b.title = title.value; changed(true); });
+    title.addEventListener('focus', () => { activeView = null; selected = { kind: 'obj', id: b.id }; markSelected(); paintToolbar(); });
+    title.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); const v = views.get(b.id); if (v) focusStart(v); } });
+    head.append(title);
+    const bodyEl = el('div', { class: 'sl-toggle-body' });
+    box.append(head, bodyEl);
+    editorIn(bodyEl, b, b.id, () => b.doc, d => { b.doc = d; }, { placeholder: t('What shows when it opens') });
+    return box;
+  }
+  // tabs
+  box.classList.add('sl-tabs');
+  const at = Math.min(tabAt.get(b.id) || 0, b.tabs.length - 1);
+  const list = el('div', { class: 'sl-tablist', role: 'tablist' });
+  b.tabs.forEach((x, i) => {
+    const tab = el('div', { class: 'sl-tab', role: 'tab', 'aria-selected': String(i === at) });
+    const inp = el('input', { type: 'text', class: 'sl-tab-label', placeholder: t('Tab {}', i + 1), 'aria-label': t('Tab {} name', i + 1), maxlength: 60 });
+    inp.value = x.label || '';
+    inp.size = Math.max(5, (inp.value || inp.placeholder).length + 1);
+    inp.addEventListener('input', () => { touch(true); x.label = inp.value; inp.size = Math.max(5, inp.value.length + 1); changed(true); });
+    inp.addEventListener('focus', () => {
+      activeView = null; selected = { kind: 'obj', id: b.id }; markSelected(); paintToolbar();
+      if (i !== (tabAt.get(b.id) || 0)) { tabAt.set(b.id, i); renderSlide(); $$(`.sl-stage .sl-block[data-id="${b.id}"] .sl-tab-label`, root)[i]?.focus(); }
+    });
+    tab.append(inp);
+    list.append(tab);
+  });
+  const add = el('button', { type: 'button', class: 'sl-tab-add', 'aria-label': t('Add a tab'), title: t('Add a tab') }, '+');
+  add.addEventListener('click', () => {
+    if (b.tabs.length >= 8) return;
+    touch(false); b.tabs.push({ label: '', doc: textDoc() }); tabAt.set(b.id, b.tabs.length - 1); renderSlide(); changed();
+    $(`.sl-block[data-id="${b.id}"] .sl-tab:last-of-type input`, root)?.focus();
+  });
+  list.append(add);
+  const panel = el('div', { class: 'sl-tabpanel' });
+  box.append(list, panel);
+  const tab = b.tabs[at];
+  editorIn(panel, b, b.id, () => tab.doc, d => { tab.doc = d; }, { placeholder: t('What this tab shows') });
+  return box;
+}
+
+// Tables: type straight into the cells (Tab moves on, and adds a row at the end)
+function tableEl(b) {
+  const wrap = el('div', { class: 'sl-block sl-table-wrap', 'data-id': b.id });
+  const tb = el('table', { class: 'sl-table' });
+  b.rows.forEach((r, i) => {
+    const tr = el('tr');
+    r.forEach((c, j) => {
+      const td = el(i === 0 && b.header ? 'th' : 'td');
+      td.contentEditable = 'plaintext-only';
+      if (td.contentEditable !== 'plaintext-only') td.contentEditable = 'true';
+      td.textContent = c;
+      td.dataset.r = i; td.dataset.c = j;
+      td.setAttribute('aria-label', t('Row {}, column {}', i + 1, j + 1));
+      td.addEventListener('focus', () => { activeView = null; selected = { kind: 'table', id: b.id, r: i, c: j }; markSelected(); paintToolbar(); });
+      td.addEventListener('input', () => { touch(true); b.rows[i][j] = td.innerText.replace(/\n$/, ''); changed(true); });
+      td.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\t/g, ' ')); });
+      td.addEventListener('keydown', e => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          let r2 = i, c2 = j + (e.shiftKey ? -1 : 1);
+          if (c2 >= r.length) { c2 = 0; r2++; } if (c2 < 0) { c2 = r.length - 1; r2--; }
+          if (r2 >= b.rows.length) { tableOp('row-add', b.id, i, j); r2 = b.rows.length - 1; }
+          if (r2 >= 0) focusCell(b.id, r2, c2);
+        } else if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (i + 1 < b.rows.length) focusCell(b.id, i + 1, j); else { tableOp('row-add', b.id, i, j); focusCell(b.id, i + 1, j); }
+        } else if (e.key === 'Escape') { td.blur(); select({ kind: 'obj', id: b.id }); }
+      });
+      tr.append(td);
+    });
+    tb.append(tr);
+  });
+  wrap.append(tb);
+  return wrap;
+}
+function focusCell(id, r, c) {
+  const td = $(`.sl-stage .sl-block[data-id="${id}"] [data-r="${r}"][data-c="${c}"]`, root);
+  if (!td) return;
+  td.focus();
+  const sel = getSelection(), rg = document.createRange();
+  rg.selectNodeContents(td); rg.collapse(false); sel.removeAllRanges(); sel.addRange(rg);
+}
+function tableOp(op, id = selected?.id, r = selected?.r ?? 0, c = selected?.c ?? 0) {
+  const b = slide().blocks.find(x => x.id === id);
+  if (!b || b.type !== 'table') return;
+  touch(false);
+  const cols = b.rows[0].length;
+  if (op === 'row-add') b.rows.splice(r + 1, 0, Array(cols).fill(''));
+  if (op === 'col-add' && cols < 20) b.rows.forEach(row => row.splice(c + 1, 0, ''));
+  if (op === 'row-del' && b.rows.length > 1) b.rows.splice(r, 1);
+  if (op === 'col-del' && cols > 1) b.rows.forEach(row => row.splice(c, 1));
+  if (op === 'header') b.header = !b.header;
+  renderSlide(); changed();
+  const r2 = op === 'row-add' ? r + 1 : Math.min(r, b.rows.length - 1), c2 = op === 'col-add' ? c + 1 : Math.min(c, b.rows[0].length - 1);
+  if (op !== 'header') focusCell(id, r2, c2); else focusCell(id, r, c);
+}
+function chartFromTable(id = selected?.id) {
+  const b = slide().blocks.find(x => x.id === id);
+  if (!b) return;
+  const head = b.header ? b.rows[0].slice() : ['', ...b.rows[0].slice(1).map((_, i) => t('Series {}', i + 1))];
+  const rows = (b.header ? b.rows.slice(1) : b.rows).map(r => r.slice());
+  insertBlock({ type: 'chart', kind: 'bar', head, rows, size: 'l' }, { after: id });
+}
+
 // Scale the slide to fit the space (fixed slides fit both ways; fluid ones fit the width)
 function fitStage() {
   const stage = $('.sl-stage', root), inner = $('.sl-stage-inner', root), shell = $('.sl-slide', inner);
@@ -530,19 +703,22 @@ function checkOverflow() {
   const shell = $('.sl-stage .sl-slide', root);
   if (!shell || !deck) return;
   fitText(shell);
+  paintReading();
   const over = overflowing(shell);
   $('.sl-overflow', root).hidden = !over;
   if (!fmt().fixed) fitStage();
 }
+const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed']);
+const EDITABLE = new Set(['chart', 'diagram', 'drawing', 'icon', 'embed', 'button', 'sources']);
 function select(s) {
   selected = s;
-  if (!s || s.kind !== 'text') { activeView = null; if (document.activeElement?.closest?.('.sl-textbox')) document.activeElement.blur(); }
+  if (!s || s.kind !== 'text') { activeView = null; if (document.activeElement?.closest?.('.sl-textbox, .sl-boxblock') && s?.kind !== 'obj' && s?.kind !== 'table') document.activeElement.blur(); }
   markSelected();
   paintToolbar();
-  if (s?.kind === 'image') $(`.sl-block[data-id="${s.id}"]`, root)?.focus();
+  if (s?.kind === 'image' || (s?.kind === 'obj' && !document.activeElement?.closest?.(`.sl-block[data-id="${s.id}"]`))) $(`.sl-stage .sl-block[data-id="${s.id}"]`, root)?.focus();
 }
 function markSelected() {
-  $$('.sl-stage .sl-block', root).forEach(e => e.classList.toggle('selected', (selected?.kind === 'image' || isFree()) && e.dataset.id === selected?.id));
+  $$('.sl-stage .sl-block', root).forEach(e => e.classList.toggle('selected', (selected?.kind === 'image' || selected?.kind === 'obj' || isFree()) && e.dataset.id === selected?.id));
 }
 // Freeform: the frame and handles around the chosen block
 let frame = null;
@@ -558,9 +734,24 @@ function drawFree() {
 }
 function paintToolbar() {
   const tbText = $('.sl-tb-text', root), tbImg = $('.sl-tb-image', root);
-  const textOn = !!(activeView && selected?.kind === 'text' && views.get(selected.id) === activeView);
+  const textOn = !!(activeView && selected?.kind === 'text' && [...views.values()].includes(activeView));
   tbText.hidden = !textOn;
   tbImg.hidden = selected?.kind !== 'image';
+  $('.sl-tb-table', root).hidden = selected?.kind !== 'table';
+  const ob = selected?.kind === 'obj' && slide().blocks.find(x => x.id === selected.id);
+  $('.sl-tb-obj', root).hidden = !ob;
+  if (ob) {
+    const sized = SIZED.has(ob.type);
+    $('.sl-obj-size', root).hidden = !sized; $('.sl-obj-size-l', root).hidden = !sized;
+    $$('[data-osize]', root).forEach(x => x.setAttribute('aria-pressed', String(ob.size === x.dataset.osize)));
+    $('[data-a="obj-edit"]', root).hidden = !EDITABLE.has(ob.type);
+  }
+  if (selected?.kind === 'table') {
+    const tb = slide().blocks.find(x => x.id === selected.id);
+    $('[data-a="header"]', root).setAttribute('aria-pressed', String(!!tb?.header));
+  }
+  $('[data-a="add-slide"]', root).hidden = !!fmt().single;
+  $('.sl-add-slide', root).hidden = !!fmt().single;
   if (textOn) {
     const st = activeView.state;
     $('.sl-style', root).value = currentStyle(st);
@@ -603,6 +794,7 @@ async function onToolbar(e) {
 async function toolbarAction(b) {
   if (b.dataset.color && activeView) { setColor(activeView, b.dataset.color); return; }
   if (b.dataset.size) { setImageSize(b.dataset.size); return; }
+  if (b.dataset.osize) { setImageSize(b.dataset.osize); return; }
   const a = b.dataset.a;
   const v = activeView;
   switch (a) {
@@ -615,11 +807,14 @@ async function toolbarAction(b) {
     case 'numbers': if (v) toggleList(v, true); break;
     case 'left': case 'center': case 'right': if (v) setAlign(v, a); break;
     case 'link': if (v) {
-      const now = linkAt(v.state);
-      const href = await promptBox(t('Link'), now, { label: t('Web address'), ok: t('Save'), placeholder: 'https://' });
-      if (href !== null) setLink(v, href);
+      const r = await linkDialog(deck, linkAt(v.state) || '');
+      if (r) setLink(v, r.href, r.label);
       else v.focus();
     } break;
+    case 'insert': insertMenu(b); break;
+    case 'obj-edit': editBlock(selected?.id); break;
+    case 'row-add': case 'col-add': case 'row-del': case 'col-del': case 'header': tableOp(a); break;
+    case 'table-chart': chartFromTable(); break;
     case 'block-menu': blockMenu(b); break;
     case 'layout': chooseLayout(); break;
     case 'theme': chooseTheme(); break;
@@ -649,17 +844,30 @@ async function blockMenu(btn) {
   if (!blk) return;
   const L = layoutOf(s), free = isFree();
   const here = slotFor(L, blk);
-  const slots = free ? [] : L.slots.filter(x => x.id !== here && x.label && (blk.type === 'image' ? x.kind !== 'title' : x.kind !== 'media'));
+  const slots = free ? [] : L.slots.filter(x => x.id !== here && x.label && (isVisual(blk) ? x.kind !== 'title' : x.kind !== 'media'));
   const v = await menu(btn, [
     { label: t('Move up'), value: 'up', hidden: free || i < 1 },
     { label: t('Move down'), value: 'down', hidden: free || i >= s.blocks.length - 1 },
     ...slots.map(x => ({ label: t('Move to: {}', t(x.label)), value: 'slot:' + x.id })),
     { label: t('Bring to front'), value: 'front', hidden: !free || i === s.blocks.length - 1 },
     { label: t('Send to back'), value: 'back', hidden: !free || i === 0 },
-    { label: t('Move to a new slide'), value: 'split' },
+    { label: t('Move to a new slide'), value: 'split', hidden: !!fmt().single },
+    { label: blk.tone === 'accent' ? t('Plain box') : t('Box in the accent colour'), value: 'tone', hidden: blk.type !== 'card' },
+    { label: blk.open ? t('Starts closed when presenting') : t('Starts open when presenting'), value: 'open', hidden: blk.type !== 'toggle' },
+    { label: t('Delete this tab'), value: 'deltab', hidden: blk.type !== 'tabs' || blk.tabs.length < 2 },
+    { label: t('Alt text'), value: 'alt', hidden: !['video', 'drawing', 'icon', 'chart'].includes(blk.type) },
+    { label: t('Colour…'), value: 'color', hidden: blk.type !== 'icon' },
     { sep: true },
-    { label: blk.type === 'image' ? t('Delete picture') : t('Delete text box'), value: 'del', danger: true },
+    { label: blk.type === 'image' ? t('Delete picture') : blk.type === 'text' ? t('Delete text box') : t('Delete'), value: 'del', danger: true },
   ]);
+  if (v === 'tone') { touch(false); blk.tone = blk.tone === 'accent' ? 'plain' : 'accent'; renderSlide(); changed(); }
+  if (v === 'open') { touch(false); blk.open = !blk.open; renderSlide(); changed(); toast(blk.open ? t('Starts open when presenting') : t('Starts closed when presenting')); }
+  if (v === 'deltab') { touch(false); const at = tabAt.get(blk.id) || 0; blk.tabs.splice(at, 1); tabAt.set(blk.id, Math.max(0, at - 1)); renderSlide(); changed(); }
+  if (v === 'alt') editAlt();
+  if (v === 'color') {
+    const c = await menu(btn, [['accent', 'Accent'], ['ink', 'Main text colour'], ['teal', 'Accent 1'], ['coral', 'Accent 2'], ['amber', 'Accent 3'], ['green', 'Accent 4']].map(([value, l]) => ({ label: t(l), value })));
+    if (c) { touch(false); blk.color = c; renderSlide(); changed(); }
+  }
   if (v === 'up') moveBlock(id, -1);
   if (v === 'down') moveBlock(id, 1);
   if (v === 'del') deleteBlock(id);
@@ -749,7 +957,7 @@ function addText({ slot, title } = {}) {
   const v = views.get(b.id);
   if (v) focusEnd(v);
 }
-async function addImages(files, afterId, slot) {
+async function addImages(files, afterId, slot, { pixel = false, alt = '' } = {}) {
   files = (files || []).filter(f => f && f.type.startsWith('image/'));
   if (!files.length) return;
   const hashes = [];
@@ -760,8 +968,8 @@ async function addImages(files, afterId, slot) {
   const s = slide();
   let at = afterId ? s.blocks.findIndex(b => b.id === afterId) + 1 : insertAt();
   if (at <= 0) at = s.blocks.length;
-  const onlyPictures = s.blocks.every(b => b.type === 'image' || !b.doc.content?.some(n => n.content?.length));
-  const blocks = hashes.map(h => imageBlock(h, '', files.length > 1 ? 's' : onlyPictures ? 'l' : 'm'));
+  const onlyPictures = s.blocks.every(b => b.type !== 'text' || !b.doc.content?.some(n => n.content?.length));
+  const blocks = hashes.map(h => ({ ...imageBlock(h, alt, files.length > 1 ? 's' : onlyPictures ? 'l' : 'm'), ...(pixel ? { pixel: true } : {}) }));
   const L = layoutOf(s);
   blocks.forEach((b, n) => {
     if (slot) b.slot = slot;
@@ -816,6 +1024,129 @@ function deleteBlock(id) {
   if (prev?.type === 'text') { const v = views.get(prev.id); if (v) focusEnd(v); }
 }
 
+// ── Inserting blocks ──
+const INSERT = [
+  ['Pictures', [['picture', 'Picture'], ['camera', 'Camera'], ['video', 'Video'], ['illustration', 'ClassMap pictures'], ['pixel', 'Pixel art'], ['icon', 'Icon'], ['drawing', 'Drawing']]],
+  ['Data', [['table', 'Table'], ['chart', 'Chart']]],
+  ['Diagrams', DIAGRAM_KINDS.map(([k, l]) => ['diagram:' + k, l])],
+  ['Interactive', [['button', 'Button'], ['embed', 'Embed'], ['toggle', 'Toggle'], ['tabs', 'Tabs'], ['card', 'Box']]],
+  ['More', [['sources', 'Sources'], ['text', 'Text']]],
+];
+const insertItems = () => INSERT.flatMap(([g, items]) => items.map(([v, l]) => ({ label: t(l), value: v, group: t(g), keys: v + ' ' + l, hidden: v === 'camera' && !isTouch() })));
+async function insertMenu(anchor, opts = {}) {
+  const v = await palette(anchor, insertItems(), { placeholder: t('Type to search') });
+  if (v) runInsert(v, opts);
+}
+const TEXTY = new Set(['card', 'toggle', 'tabs']);
+// Put a new block on the slide (one Undo step): after the chosen block, in the same part of the layout
+function insertBlock(data, { after, slot } = {}) {
+  touch(false);
+  const s = slide();
+  const b = { id: uid(), ...data };
+  const L = layoutOf(s);
+  const near = s.blocks.find(x => x.id === (after || selected?.id));
+  if (slot) b.slot = slot;
+  else if (near?.slot) { const k = L.slots.find(x => x.id === near.slot)?.kind; if (k === 'any' || (k === 'media' && isVisual(b))) b.slot = near.slot; }
+  if (isFree()) b.box = newBox(s, isVisual(b));
+  let at = isFree() ? s.blocks.length : after ? s.blocks.findIndex(x => x.id === after) + 1 : insertAt();
+  if (at <= 0) at = s.blocks.length;
+  s.blocks.splice(at, 0, b);
+  selected = { kind: b.type === 'table' ? 'table' : 'obj', id: b.id, r: 0, c: 0 };
+  renderSlide(); changed();
+  if (b.type === 'table') focusCell(b.id, 0, 0);
+  else if (b.type === 'toggle') $(`.sl-stage .sl-block[data-id="${b.id}"] .sl-toggle-title`, root)?.focus();
+  else if (TEXTY.has(b.type)) { const v = views.get(b.id); if (v) focusEnd(v); }
+  else select(selected);
+  return b;
+}
+// The theme's real colours, for the drawing canvas
+const drawColor = c => { const th = getTheme(deck); return c === 'bg' ? th.bg : c === 'white' ? '#FFFFFF' : c === 'black' ? '#111111' : th.palette[c] || th.fg; };
+async function runInsert(v, { after, slot } = {}) {
+  const at = { after, slot };
+  if (v === 'text') return addText({ slot });
+  if (v === 'picture') return addImages(await pickFile({ accept: 'image/*', multiple: true }), after, slot);
+  if (v === 'camera') return addImages(await pickFile({ accept: 'image/*', capture: 'environment' }), after, slot);
+  if (v === 'video') {
+    const [f] = await pickFile({ accept: 'video/*' });
+    if (!f) return;
+    if (f.size > 200 * 1024 * 1024) { toast(t('That video is too big (200 MB at most). Try a shorter clip.')); return; }
+    try { insertBlock({ type: 'video', asset: await putAsset(f), size: 'l', alt: '' }, at); } catch { toast(t("Couldn't add that video: this browser is blocking storage")); }
+    return;
+  }
+  if (v === 'illustration') { const r = await pickIllustration(); if (r) addImages([r.blob], after, slot, { alt: r.alt }); return; }
+  if (v === 'pixel') { const r = await pickPixel(); if (r) addImages([r.blob], after, slot, { pixel: true, alt: r.alt }); return; }
+  if (v === 'icon') { const r = await pickIcon(); if (r) insertBlock({ type: 'icon', name: r.name, svg: r.svg, color: 'accent', size: 's' }, at); return; }
+  if (v === 'drawing') {
+    const d = { w: 1200, h: 675, strokes: [] };
+    const strokes = await editDrawing(d, drawColor);
+    if (strokes?.length) insertBlock({ type: 'drawing', ...d, strokes, size: 'l' }, at);
+    return;
+  }
+  if (v === 'table') return insertBlock(newTable(), at);
+  if (v === 'chart') { const r = await editChart(deck, sampleChart()); if (r) insertBlock({ type: 'chart', ...r, size: 'l' }, at); return; }
+  if (v.startsWith('diagram:')) {
+    const k = v.slice(8);
+    const r = await editDiagram(deck, { kind: k, text: t(DIAGRAM_SAMPLES[k]) });
+    if (r) insertBlock({ type: 'diagram', ...r, size: 'l' }, at);
+    return;
+  }
+  if (v === 'button') { const r = await editButton(deck); if (r) insertBlock({ type: 'button', ...r }, at); return; }
+  if (v === 'embed') { const r = await editEmbed(); if (r) insertBlock({ type: 'embed', ...r, size: 'l' }, at); return; }
+  if (v === 'sources') { const r = await editSources(); if (r?.length) insertBlock({ type: 'sources', items: r }, at); return; }
+  if (v === 'toggle') return insertBlock(newToggle(), at);
+  if (v === 'tabs') return insertBlock(newTabs(), at);
+  if (v === 'card') return insertBlock(newCard(), at);
+}
+// Edit a placed block in its own dialog (double-tap, Enter, or Edit in the toolbar)
+async function editBlock(id) {
+  const b = slide().blocks.find(x => x.id === id);
+  if (!b) return;
+  let r = null;
+  if (b.type === 'chart') r = await editChart(deck, b);
+  else if (b.type === 'diagram') r = await editDiagram(deck, b);
+  else if (b.type === 'drawing') { const strokes = await editDrawing(b, drawColor); if (strokes) r = { strokes }; }
+  else if (b.type === 'icon') { const x = await pickIcon(); if (x) r = { name: x.name, svg: x.svg }; }
+  else if (b.type === 'embed') r = await editEmbed(b);
+  else if (b.type === 'button') r = await editButton(deck, b);
+  else if (b.type === 'sources') { const items = await editSources(b); if (items) r = { items }; }
+  if (!r) return;
+  touch(false);
+  Object.assign(b, r);
+  renderSlide(); changed();
+  select({ kind: 'obj', id });
+}
+// Every link in the deck, collected on one Sources slide at the end
+const docsOf = b => (b.type === 'tabs' ? b.tabs.map(x => x.doc) : b.doc ? [b.doc] : []);
+function sourcesSlide() {
+  const items = [], seen = new Set();
+  const add = (url, title = '') => { if (!/^https?:\/\//i.test(url) || seen.has(url)) return; seen.add(url); items.push({ url, title: title === url ? '' : title }); };
+  const walk = n => {
+    const link = n.marks?.find(m => m.type === 'link');
+    if (n.type === 'text' && link) add(link.attrs.href, n.text);
+    (n.content || []).forEach(walk);
+  };
+  for (const s of deck.slides) for (const b of s.blocks) {
+    if (b.type === 'sources') b.items.forEach(i => add(i.url, i.title));
+    if (b.type === 'embed') add(b.url, providerName(b));
+    if (b.type === 'button' && b.href) add(b.href, b.label);
+    docsOf(b).forEach(walk);
+  }
+  if (!items.length) { toast(t('There are no links in this deck yet. Add some with the link button or a Sources block.')); return; }
+  const title = textBlock({ type: 'doc', content: [{ type: 'heading', attrs: { level: 2, align: null }, content: [{ type: 'text', text: t('Sources') }] }] });
+  addSlide({ id: uid(), notes: '', blocks: [title, { id: uid(), type: 'sources', title: '', items }] }, deck.slides.length);
+  toast(tn(items.length, 'Collected {} source', 'Collected {} sources'));
+}
+// The reading-level meter for the slide being edited
+function paintReading() {
+  const chip = $('.sl-reading', root);
+  if (!chip || !deck) return;
+  const lvl = readingLevel(slide().blocks.map(b => proseWords(b, docText)).filter(Boolean).join('\n'), getLang());
+  chip.hidden = !lvl;
+  if (!lvl) return;
+  chip.textContent = lvl.grade ? t('Reading level: grade {}', lvl.grade) : t('Reading level: {}', t(lvl.band).toLowerCase());
+  chip.dataset.band = lvl.band;
+}
+
 // ── The / menu: type to narrow it down ──
 async function slashMenu(view, b) {
   const pos = view.coordsAtPos(view.state.selection.from);
@@ -827,8 +1158,8 @@ async function slashMenu(view, b) {
     { label: t('Title'), value: 'title', group: gT }, { label: t('Heading'), value: 'heading', group: gT },
     { label: t('Subheading'), value: 'subheading', group: gT }, { label: t('Text'), value: 'text', group: gT },
     { label: t('Bulleted list'), value: 'bullets', group: gT }, { label: t('Numbered list'), value: 'numbers', group: gT },
-    { label: t('Picture'), value: 'image', group: gI }, { label: t('Camera'), value: 'camera', group: gI, hidden: !isTouch() },
-    { label: t('New slide'), value: 'slide', group: gI },
+    ...insertItems().filter(x => x.value !== 'text'),
+    { label: t('New slide'), value: 'slide', group: gI, hidden: !!fmt().single },
     ...LAYOUTS.map(L => ({ label: t(L.name), value: 'layout:' + L.id, group: gL, keys: 'layout ' + L.id })),
     { label: t('Theme…'), value: 'theme', group: gD }, { label: t('Page setup…'), value: 'setup', group: gD },
     { label: isFree() ? t('Back to grid') : t('Freeform'), value: 'free', group: gD, hidden: !fmt().fixed },
@@ -839,10 +1170,9 @@ async function slashMenu(view, b) {
   if (['title', 'heading', 'subheading', 'text'].includes(v)) { view.focus(); setStyle(view, v); }
   if (v === 'bullets') { view.focus(); toggleList(view, false); }
   if (v === 'numbers') { view.focus(); toggleList(view, true); }
-  if (v === 'image') addImages(await pickFile({ accept: 'image/*', multiple: true }), b.id);
-  if (v === 'camera') addImages(await pickFile({ accept: 'image/*', capture: 'environment' }), b.id);
+  if (insertItems().some(x => x.value === v)) runInsert(v, { after: b.id });
   if (v === 'slide') addSlide();
-  if (v.startsWith?.('layout:')) setLayout(v.slice(7));
+  if (v.startsWith('layout:')) setLayout(v.slice(7));
   if (v === 'theme') chooseTheme();
   if (v === 'setup') setupPage();
   if (v === 'free') toggleFree();
@@ -853,6 +1183,7 @@ export async function deckMenu(btn) {
   const v = await menu(btn, [
     { label: t('Page setup…'), value: 'setup' },
     { label: t('Theme…'), value: 'theme' },
+    { label: t('Make a Sources slide'), value: 'sources' },
     { label: t('Copy all slides'), value: 'copy-all' },
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
@@ -860,6 +1191,7 @@ export async function deckMenu(btn) {
   if (v === 'setup') setupPage();
   if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
+  if (v === 'sources') sourcesSlide();
   if (v === 'delete' && await confirmBox(t('Delete this deck?'), t('“{}” will be deleted from this device. This can\'t be undone.', deck.title || t('Untitled deck')), { ok: t('Delete'), danger: true })) {
     const id = deck.id;
     clearTimeout(saveT);
@@ -874,6 +1206,7 @@ export const FORMAT_CHOICES = [
   ['slides4', 'Slides 4:3', 'For older projectors'],
   ['cards', 'Cards', 'Scroll on any screen; grow with the content'],
   ['page', 'Page', 'A document: handouts, one-pagers'],
+  ['graphic', 'Graphic', 'One card: a poster, a sign, an infographic'],
 ];
 export function formatPicker(value) {
   const wrap = el('div', { class: 'sl-formats', role: 'radiogroup', 'aria-label': t('Slide size') });

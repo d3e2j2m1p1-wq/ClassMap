@@ -10,6 +10,7 @@ import { LAYOUTS, LAYOUT_PICS, layoutOf } from './layouts.js';
 import { THEMES, MOODS, FONTS, buildTheme, themeFromImage, contrast, getTheme } from './themes.js';
 import { thumb, ensureFonts } from './render.js';
 import { docText } from './model.js';
+import { isVisual } from './blockdata.js';
 import { putAsset } from './store.js';
 import { formatPicker } from './editor.js';
 
@@ -18,7 +19,7 @@ const layoutBtn = (L, on) => `<button type="button" class="sl-layout" data-layou
 
 // Layouts that suit what's on the slide
 export function suggestLayouts(slide) {
-  const imgs = slide.blocks.filter(b => b.type === 'image').length;
+  const imgs = slide.blocks.filter(isVisual).length;
   const texts = slide.blocks.filter(b => b.type === 'text');
   const nodes = texts.flatMap(b => b.doc.content || []);
   const items = Math.max(0, ...nodes.filter(n => /_list$/.test(n.type)).map(n => (n.content || []).length));

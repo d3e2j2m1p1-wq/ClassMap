@@ -5,6 +5,7 @@
 //  Steps, timeline, agenda, quote and big number are the same text, shown a different way.
 // ═══════════════════════════════════════════════
 import { uid } from './model.js';
+import { isVisual } from './blockdata.js';
 
 const S = (id, kind = 'any', label = '') => ({ id, kind, label });
 export const LAYOUTS = [
@@ -34,7 +35,7 @@ const textOnly = b => b.type === 'text';
 // go to the last slot that takes them)
 export function slotFor(layout, block) {
   if (layout.slots.some(s => s.id === block.slot)) return block.slot;
-  const kinds = block.type === 'image' ? ['media', 'any'] : ['any', 'title'];
+  const kinds = isVisual(block) ? ['media', 'any'] : ['any', 'title'];
   for (const k of kinds) { const s = layout.slots.filter(x => x.kind === k).at(-1); if (s) return s.id; }
   return layout.slots.at(-1).id;
 }
@@ -99,7 +100,7 @@ export function applyLayout(slide, id) {
     if (t) t.slot = titleSlot.id;
   }
   // pictures to picture slots (several can share the last one)
-  const pics = blocks.filter(b => b.type === 'image');
+  const pics = blocks.filter(isVisual);
   if (mediaSlots.length) pics.forEach((b, i) => { b.slot = (mediaSlots[i] || mediaSlots.at(-1)).id; });
   // everything else, in order, across the other slots; one long text box spreads over the columns
   let rest = blocks.filter(b => !b.slot);

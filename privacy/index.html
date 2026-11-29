@@ -62,12 +62,21 @@
   <p>ClassMap's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Data from Google is used only to provide ClassMap's sync and roster import features to you. It is not used for advertising, not sold, not shared with anyone, and not used to train AI or machine-learning models.</p>
 
   <h2>Send &amp; receive (optional)</h2>
-<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. Here is exactly what happens:</p>
+<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. ClassMap Pixel (artwork) and ClassMap Notes (a page or a whole notebook) use the very same transfer. Here is exactly what happens:</p>
 <ul>
 <li>The sending device shows a short code (and a QR code). The other device enters it. Both connect, for up to 10 minutes, to a temporary meeting point on ClassMap's server (a Cloudflare Worker).</li>
 <li>The two devices agree on a secret key between themselves. The server passes their handshake along but <b>never has the key</b>. Both screens show the same two check words, so you can confirm you're connected to the right device.</li>
 <li>Nothing is sent until the sender taps <b>Send</b>. The class or chart is <b>encrypted on the sending device</b> (AES-256) and only the receiving device can decrypt it. The server only ever handles encrypted data, which it passes straight from one device to the other.</li>
-<li><b>Nothing is stored:</b> not the class, not the chart, not the code. The meeting point closes as soon as the transfer ends, either side leaves, or 10 minutes pass. Like any website, Cloudflare handles standard connection information (such as IP addresses) to deliver the connection.</li>
+<li><b>Nothing is stored:</b> not the class, the chart, the artwork or the notes, and not the code. The meeting point closes as soon as the transfer ends, either side leaves, or 10 minutes pass. Like any website, Cloudflare handles standard connection information (such as IP addresses) to deliver the connection.</li>
+</ul>
+
+<h2>ClassMap Slides: embeds (optional)</h2>
+<p>A slide in ClassMap Slides can show a video, form, board or web page from another company (for example YouTube, Vimeo, Google Forms or Canva). Your decks stay on your device, so ClassMap never sees them. When a deck shows an embed:</p>
+<ul>
+<li>The slide shows a <b>cover</b> naming the company. <b>Nothing is loaded from that company until someone taps the cover.</b></li>
+<li>Once tapped, the embed loads straight from that company, which then receives the viewer's internet address and anything else its own page collects. Its own privacy policy applies.</li>
+<li>YouTube videos use YouTube's privacy-enhanced player (youtube-nocookie.com).</li>
+<li>The ClassMap pictures, the icons and the fonts in Slides are served by ClassMap itself, not by another company.</li>
 </ul>
 
 <h2>Ask ClassMap (the helper)</h2>
@@ -98,7 +107,7 @@
   </ul>
 
   <h2>Changes and contact</h2>
-  <p>If this policy changes, the new version will be posted on this page with a new effective date. Questions? Email <!-- TODO: your real contact address --><a href="mailto:classmapcreate@gmail.com">classmapcreate@gmail.com</a>.</p>
+  <p>If this policy changes, the new version will be posted on this page with a new effective date. Questions? Email <!-- TODO: your real contact address --><a href="mailto:MiguelDavila94@gmail.com">MiguelDavila94@gmail.com</a>.</p>
 </div></main>
 
 <a class="to-top" href="#top" aria-label="Back to top" title="Back to top"><img src="/art/wren-fly.webp" width="700" height="578" alt=""></a>

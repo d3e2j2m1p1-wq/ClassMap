@@ -60,6 +60,8 @@ export function present(deck, start = 0, onExit = () => {}) {
   };
   const key = e => {
     const k = e.key;
+    // Space and Enter press a focused button, tab or toggle on the slide
+    if ((k === ' ' || k === 'Enter') && e.target.closest?.('.sl-present-stage :is(button, summary, a, video)')) return;
     if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter', 'n'].includes(k)) { e.preventDefault(); go(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p'].includes(k)) { e.preventDefault(); go(-1); }
     else if (k === 'Home') { e.preventDefault(); i = 0; draw(); }
@@ -82,10 +84,18 @@ export function present(deck, start = 0, onExit = () => {}) {
   let sx = 0, sy = 0, st = 0;
   ov.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = Date.now(); });
   ov.addEventListener('pointerup', e => {
-    if (e.target.closest('.sl-present-bar, a')) return;
+    if (e.target.closest('.sl-present-bar, a, button, summary, details, video, iframe, input, .sl-tabs, .sl-embed, .sl-table-wrap')) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); return; }
     if (Date.now() - st < 500 && Math.hypot(dx, dy) < 10 && f.fixed) go(e.clientX < innerWidth / 3 ? -1 : 1);
+  });
+  // buttons and links to another slide in the deck
+  ov.addEventListener('click', e => {
+    const a = e.target.closest('[data-goto]');
+    if (!a) return;
+    e.preventDefault();
+    const j = deck.slides.findIndex(s => s.id === a.dataset.goto);
+    if (j >= 0) { i = j; draw(); }
   });
   draw();
   ensureFonts(deck).then(() => { const s = stage.firstChild; if (s) { fitText(s); fit(); } });
