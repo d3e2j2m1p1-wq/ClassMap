@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Slides: the starter wizard. Pick a type, answer a few taps (or "Decide for me"),
-//  check the outline, build. Everything happens on this device; no AI is needed.
+//  check the outline, build. Everything happens on this device. No AI is needed; when the
+//  optional AI helper is on, it can write the outline from the topic instead (the teacher checks it).
 // ═══════════════════════════════════════════════
 import { t, getLang } from './i18n.js';
 import { $, $$, el, esc, openDialog, pickFile, toast } from './ui.js';
@@ -12,6 +13,8 @@ import { putAsset } from './store.js';
 import { inlineMd } from './textimport.js';
 import { TYPES, GROUPS, TONE_THEMES, DEFAULTS } from './wizard-data.js';
 import { LIBRARY, LIBRARY_BASE } from './library.js';
+import { helperUsable, run, CHECK_FACTS } from './aipanel.js';
+import { writeOutline } from './aitasks.js';
 
 const CHOICES = {
   grade: [['K-2', 'K–2'], ['3-5', '3–5'], ['6-8', '6–8'], ['9-12', '9–12'], ['adult', 'Adults']],
@@ -90,6 +93,9 @@ export async function starterWizard(opts = {}) {
   const a = { ...DEFAULTS, lang: getLang() === 'es' ? 'es' : 'en', format: 'slides16', topic: '', ...(opts.answers || {}) };
   let photos = [], outline = '', step = type ? (opts.step || 'ask') : 'type';
   let result = null;
+  // the AI helper (when it's on) can write the outline from the topic; the teacher still checks it
+  const helper = await helperUsable();
+  let useAI = !!helper, aiWrote = false;
   const body = el('div', { class: 'sl-wiz' });
   const draw = () => {
     if (step === 'type') {
@@ -105,13 +111,16 @@ export async function starterWizard(opts = {}) {
         <label class="sl-field"><span>${esc(t(type.topicLabel || 'Topic'))}</span><input type="text" class="wz-topic" maxlength="120" autofocus placeholder="${esc(t('For example: {}', t(type.id === 'book' ? 'Charlotte’s Web' : type.id === 'science' ? 'Which paper towel soaks up the most water?' : 'The water cycle')))}"></label>
         ${(type.ask || []).map(q => `<label class="sl-field"><span>${esc(t(q.label))}</span>${q.rows > 1 ? `<textarea class="wz-q" data-q="${q.id}" rows="${q.rows}"></textarea>` : `<input type="text" class="wz-q" data-q="${q.id}">`}</label>`).join('')}
         ${rows.map(r => `<div class="sl-wiz-row"><span class="sl-wiz-label">${esc(t(LABELS[r]))}</span><div class="sl-seg sl-wiz-seg" role="radiogroup">${CHOICES[r].map(([v, l]) => `<button type="button" data-k="${r}" data-v="${v}" aria-pressed="${String((a[r] || (r === 'tone' ? type.tone : '')) === v)}">${esc(t(l))}</button>`).join('')}</div></div>`).join('')}
-        <p class="sl-hint-line wz-photos">${photos.length ? esc(t('{} photos chosen', photos.length)) : ''}</p>`;
+        <p class="sl-hint-line wz-photos">${photos.length ? esc(t('{} photos chosen', photos.length)) : ''}</p>
+        ${helper ? `<label class="sl-check wz-ai"><input type="checkbox" ${useAI ? 'checked' : ''}> <span>${esc(t('Let the AI helper write the outline'))}</span></label>` : ''}`;
+      $('.wz-ai input', body)?.addEventListener('change', e => { useAI = e.target.checked; });
       $('.wz-topic', body).value = a.topic;
       $$('.wz-q', body).forEach(q => { q.value = a[q.dataset.q] || ''; });
       return;
     }
     // the outline
     body.innerHTML = `<p class="sl-wiz-lead">${esc(t('Your outline. Change anything: each line on the left is a slide, the indented lines are its points.'))}</p>
+      ${aiWrote ? `<p class="sl-ai-check" role="note">${esc(t('The AI helper wrote this outline.'))} ${esc(CHECK_FACTS())}</p>` : ''}
       <textarea class="wz-outline" rows="16" spellcheck="true"></textarea><p class="sl-hint-line wz-count"></p>`;
     const ta = $('.wz-outline', body);
     ta.value = outline;
@@ -132,12 +141,20 @@ export async function starterWizard(opts = {}) {
     if (tp) a.topic = tp.value.trim();
     $$('.wz-q', body).forEach(q => { a[q.dataset.q] = q.value; });
   };
-  const toOutline = () => {
+  const toOutline = async () => {
     read();
+    const typed = !!a.topic;
     if (!a.topic) a.topic = t(type.topicLabel ? type.name : 'Our topic');
     if (!a.tone) a.tone = type.tone;
     if (type.needsPhotos || a.pictures === 'photos') a.photoCount = photos.length;
-    outline = outlineFor(type, a).text;
+    const plan = outlineFor(type, a);
+    outline = plan.text; aiWrote = false;
+    if (helper && useAI && typed) {
+      const extra = (type.ask || []).map(q => a[q.id] ? `${q.label}: ${a[q.id]}` : '').filter(Boolean).join('\n');
+      const grade = (CHOICES.grade.find(g => g[0] === a.grade) || [, 'any'])[1];
+      const text = await run(t('Writing the outline…'), () => writeOutline({ topic: a.topic, grade, kind: type.name, count: plan.specs.length, lang: a.lang, extra }));
+      if (text) { outline = text; aiWrote = true; }
+    }
     step = 'outline'; draw(); syncButtons();
     setTimeout(() => $('.wz-outline', body)?.focus(), 0);
   };
@@ -170,16 +187,16 @@ export async function starterWizard(opts = {}) {
     title: t('Starter wizard'), body, className: 'sl-wide-dialog sl-wiz-dialog',
     actions: [
       { label: t('Back'), className: 'wz-back', onClick: () => { read(); step = step === 'outline' ? 'ask' : 'type'; draw(); syncButtons(); return false; } },
-      { label: t('Decide for me'), className: 'wz-decide', onClick: () => { read(); Object.assign(a, { ...DEFAULTS, tone: type.tone, lang: a.lang, format: a.format, topic: a.topic, pictures: type.needsPhotos ? 'photos' : 'library' }); toOutline(); return false; } },
+      { label: t('Decide for me'), className: 'wz-decide', onClick: async () => { read(); Object.assign(a, { ...DEFAULTS, tone: type.tone, lang: a.lang, format: a.format, topic: a.topic, pictures: type.needsPhotos ? 'photos' : 'library' }); await toOutline(); return false; } },
       { label: t('Next'), kind: 'primary', className: 'wz-next', onClick: async () => {
         if (step === 'ask') {
           if (type.needsPhotos && !photos.length) { photos = await pickFile({ accept: 'image/*', multiple: true }); if (!photos.length) { toast(t('Choose some photos for your photo story.')); return false; } }
-          toOutline();
+          await toOutline();
           return false;
         }
         if (step === 'outline') {
           if (!parseOutline(outline).length) return false;
-          result = { type, a: { ...a }, outline, photos };
+          result = { type, a: { ...a }, outline, photos, ai: aiWrote };
           return undefined;
         }
         return false;
@@ -188,5 +205,7 @@ export async function starterWizard(opts = {}) {
     onOpen: o => { ov = o; syncButtons(); },
   });
   if (!result) return null;
-  return buildDeck(result.type, result.a, result.outline, result.photos);
+  const deck = await buildDeck(result.type, result.a, result.outline, result.photos);
+  if (result.ai) deck.slides.forEach(s => { s.ai = true; });
+  return deck;
 }

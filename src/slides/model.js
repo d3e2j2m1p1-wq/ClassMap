@@ -120,6 +120,7 @@ export function fixDeck(d) {
     };
     if (typeof s.layout === 'string' && s.layout) out.layout = s.layout;
     if (s.free) out.free = true;
+    if (s.ai) out.ai = true;           // the AI helper wrote some of it: the editor asks the teacher to check the facts
     // comments and reactions travel with the deck (in copies sent or saved)
     if (Array.isArray(s.comments)) {
       const c = s.comments.filter(x => x && String(x.text || '').trim()).slice(0, 200).map(x => ({ id: String(x.id || uid()), by: String(x.by || '').slice(0, 60), text: String(x.text).slice(0, 2000), at: num(x.at, Date.now()), ...(x.done ? { done: true } : {}), ...(x.re ? { re: String(x.re) } : {}) }));

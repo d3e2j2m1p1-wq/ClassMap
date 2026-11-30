@@ -35,6 +35,9 @@ import { createEditor, setStyle, currentStyle, toggleList, listState, markActive
 import { present } from './present.js';
 import { pasteDialog } from './textimport.js';
 import { remixDialog, remixDeck, asTemplate } from './remix.js';
+import { aiSettings } from './ai.js';
+import { aiMenu, aiSettingsDialog, helperUsable, previewChanges, run, SPARK, CHECK_FACTS } from './aipanel.js';
+import { applyChanges, continueWriting } from './aitasks.js';
 
 const CLIP = 'slides:clipboard';
 let root, onClose;
@@ -118,6 +121,7 @@ export function initEditor(el0, close) {
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="layout" title="${esc(t('Layout'))}">${ICONS.layout}<span>${esc(t('Layout'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="theme" title="${esc(t('Theme'))}">${ICONS.palette}<span>${esc(t('Theme'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="free" aria-pressed="false">${ICONS.free}<span class="sl-free-label">${esc(t('Freeform'))}</span></button>
+        <button type="button" class="sl-tb-btn sl-tb-wide sl-ai-btn" data-a="ai" hidden title="${esc(t('AI helper'))}">${SPARK}<span>${esc(t('AI helper'))}</span></button>
       </div>
       <div class="sl-tb-group">
         <button type="button" class="sl-tb-btn" data-a="strip-mode" aria-label="${esc(t('Switch between slides and list'))}" title="${esc(t('Switch between slides and list'))}"></button>
@@ -134,7 +138,7 @@ export function initEditor(el0, close) {
         </div>
       </aside>
       <div class="sl-center">
-        <div class="sl-stage"><div class="sl-stage-inner"></div><button type="button" class="sl-reading" hidden></button><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
+        <div class="sl-stage"><div class="sl-stage-inner"></div><button type="button" class="sl-reading" hidden></button><p class="sl-ai-flag" role="note" hidden><span>${esc(t('The AI helper wrote some of this slide.'))} ${esc(CHECK_FACTS())}</span><button type="button" class="sl-btn sl-btn-ghost sl-ai-checked">${esc(t('I checked it'))}</button></p><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
         <div class="sl-notes" hidden>
           <label><span>${esc(t('Speaker notes'))}</span><textarea class="sl-notes-text" rows="3" placeholder="${esc(t('What to say on this slide (only you see these)'))}"></textarea></label>
         </div>
@@ -173,6 +177,8 @@ export function initEditor(el0, close) {
     addImages(files);
   });
   addEventListener('keydown', onKey);
+  $('.sl-ai-checked', root).addEventListener('click', () => { touch(false); delete slide().ai; changed(); paintAIFlag(); });
+  addEventListener('slides:ai', paintAIButton);
 }
 // Text colours are stored by name; each theme has its own five shades (so the names describe the role)
 const COLOR_NAMES = { default: 'Default colour', ink: 'Main text colour', teal: 'Accent 1', coral: 'Accent 2', amber: 'Accent 3', green: 'Accent 4' };
@@ -193,6 +199,8 @@ export function openDeck(d, at = null) {
   updatePaste();
   paintStripMode();
   ensureFonts(deck).then(() => { if (deck === d) { renderStrip(); refit(); } });
+  paintAIButton();
+  if (applyOnOpen?.id === d.id) { const c = applyOnOpen.changes; applyOnOpen = null; applyAI(c); }
 }
 const refit = () => { checkOverflow(); fitStage(); drawFree(); };
 export async function closeDeck() {
@@ -499,6 +507,7 @@ function renderSlide() {
   if (!$('.sl-comments', root).hidden) paintComments($('.sl-comments', root), s);
   paintToolbar();
   checkOverflow();
+  paintAIFlag();
 }
 const isFree = () => !!(slide()?.free && fmt().fixed);
 // An empty part of the layout: buttons to fill it
@@ -565,7 +574,7 @@ function editorIn(mount, b, key, getDoc, setDoc, { placeholder, emptyDelete = fa
   const view = createEditor(mount, getDoc(), {
     label: t('Slide text'),
     placeholders: { heading: l => t(l === 1 ? 'Title' : l === 2 ? 'Slide title' : 'Subheading'), text: placeholder || t('Type, or press / for more') },
-    onChange: json => { touch(!formatting); setDoc(json); changed(!formatting); paintToolbar(); },
+    onChange: (json, v) => { touch(!formatting); setDoc(json); changed(!formatting); paintToolbar(); if (key === b.id && b.doc) plusPlus(v, b); },
     onFocus: v => { activeView = v; selected = { kind: 'text', id: b.id }; markSelected(); paintToolbar(); },
     onSelection: v => { if (v === activeView) paintToolbar(); },
     onUndo: undo, onRedo: redo,
@@ -847,6 +856,7 @@ async function toolbarAction(b) {
     case 'block-menu': blockMenu(b); break;
     case 'layout': chooseLayout(); break;
     case 'theme': chooseTheme(); break;
+    case 'ai': openAI(b); break;
     case 'free': toggleFree(); break;
     case 'alt': editAlt(); break;
     case 'replace': replaceImage(); break;
@@ -1249,12 +1259,78 @@ async function slashMenu(view, b) {
 }
 
 // ── Deck-level actions from the top bar ──
+// ── The AI helper (optional, off by default; aipanel.js) ──
+// Accepted changes are applied together: one Undo step takes all of them back
+let applyOnOpen = null;
+async function paintAIButton() {
+  const b = $('.sl-ai-btn', root);
+  if (b) b.hidden = !(await helperUsable());
+}
+function paintAIFlag() {
+  const f = $('.sl-ai-flag', root);
+  if (f && deck) f.hidden = !slide()?.ai;
+}
+function applyAI(changes) {
+  if (!deck || !changes?.length) return;
+  if (burst) endBurst();
+  touch(false);
+  const touched = applyChanges(deck, changes);
+  const i = deck.slides.findIndex(s => s.id === touched[0]);
+  if (i >= 0) cur = i;
+  selected = null;
+  renderStrip(); renderSlide(); changed();
+  ensureFonts(deck).then(() => { if (deck) { renderStrip(); refit(); } });
+  toast(tn(changes.length, 'Made {} change. Undo takes it back.', 'Made {} changes. Undo takes them back.'), 4000);
+}
+// The student version: a copy of the deck opens, then the changes go in (so Undo works there too)
+async function applyAICopy(changes) {
+  await flush();
+  const copy = { ...structuredClone(deck), id: uid(), title: t('{} (student version)', deck.title || t('Untitled deck')), createdAt: Date.now(), updatedAt: Date.now() };
+  delete copy.template;
+  copy.slides.forEach(s => { delete s.comments; delete s.reactions; });
+  try { await saveDeck(copy); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+  applyOnOpen = { id: copy.id, changes };
+  history.pushState(null, '', '#/deck/' + copy.id);
+  dispatchEvent(new PopStateEvent('popstate'));
+}
+const aiCtx = anchor => {
+  const s = slide();
+  return {
+    deck, slide: s, block: s.blocks.find(b => b.id === selected?.id) || null, after: s.id, anchor,
+    apply: applyAI, applyCopy: applyAICopy, goTo: id => { const i = deck.slides.findIndex(x => x.id === id); if (i >= 0) goTo(i); },
+  };
+};
+async function openAI(btn) {
+  if (!deck) return;
+  if (burst) endBurst();
+  await aiMenu(aiCtx(btn));
+}
+// +++ at the end of a line: the helper keeps writing (shown first, like every change)
+async function keepWriting(b) {
+  if (!(await helperUsable())) return;
+  const p = await run(t('Writing more…'), () => continueWriting(deck, slide(), b));
+  if (!p) return;
+  const picked = await previewChanges(deck, p);
+  if (picked?.length) applyAI(picked);
+}
+function plusPlus(view, b) {
+  const { $from, empty } = view.state.selection;
+  if (!empty || !$from.parent.isTextblock || !aiSettings().on || !$from.parent.textBetween(0, $from.parentOffset).endsWith('+++')) return;
+  setTimeout(() => {
+    if (view.isDestroyed) return;
+    const at = view.state.selection.$from;
+    if (at.parent.textBetween(0, at.parentOffset).endsWith('+++')) view.dispatch(view.state.tr.delete(at.pos - 3, at.pos));
+    keepWriting(b);
+  }, 0);
+}
+
 export async function deckMenu(btn) {
   const v = await menu(btn, [
     { label: t('Page setup…'), value: 'setup' },
     { label: t('Theme…'), value: 'theme' },
     { label: t('Make a Sources slide'), value: 'sources' },
     { label: t('Add slides from text…'), value: 'paste' },
+    { label: t('AI helper…'), value: 'ai' },
     { sep: true },
     { label: t('Share or download…'), value: 'share' },
     { label: t('Version history…'), value: 'history' },
@@ -1291,6 +1367,7 @@ export async function deckMenu(btn) {
     }
   }
   if (v === 'setup') setupPage();
+  if (v === 'ai') aiSettingsDialog();
   if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
   if (v === 'sources') sourcesSlide();

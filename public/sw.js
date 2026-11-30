@@ -21,8 +21,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  // /notes is a separate app with its own offline worker (notes-sw.js); leave it alone
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/notes')) return;
+  // /notes is a separate app with its own offline worker (notes-sw.js); leave it alone.
+  // /models/ is the AI helper's model: WebLLM keeps it in its own cache (webllm/*), so not twice.
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/models/') || url.pathname.startsWith('/notes')) return;
 
   if (req.mode === 'navigate') {
     e.respondWith(

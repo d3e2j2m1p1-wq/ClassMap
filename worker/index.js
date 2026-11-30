@@ -12,8 +12,11 @@
 //  • /api/lospec/<slug> passes on one public palette from lospec.com (for ClassMap Pixel's
 //    "Lospec palette" import, when the browser can't fetch it from Lospec directly). It only
 //    ever asks Lospec for that palette name; nothing about the person is sent or kept.
+//  • /models/… passes on the files of ClassMap Slides' optional AI helper model (models.js): a
+//    fixed list from one pinned revision. It's the only address the helper ever downloads from.
 // ═══════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
+import { models } from './models.js';
 
 const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -32,6 +35,7 @@ export default {
       return env.SHARE_ROOMS.get(env.SHARE_ROOMS.idFromName(code)).fetch(request);
     }
     if (url.pathname.startsWith('/api/lospec/')) return lospec(url.pathname.slice('/api/lospec/'.length));
+    if (url.pathname.startsWith('/models/')) return models(request, url);
     return env.ASSETS.fetch(request);
   },
 };

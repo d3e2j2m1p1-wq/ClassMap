@@ -32,7 +32,7 @@
   </header>
   <div class="page-head">
     <h1>Privacy policy</h1>
-    <p class="doc-date">Effective November 25, 2026</p>
+    <p class="doc-date">Effective November 29, 2026</p>
   </div>
   <img class="head-sprig" src="/art/sprig.webp" width="560" height="584" alt="" aria-hidden="true">
 </div>
@@ -102,24 +102,35 @@
 </ul>
 
 <h2>Ask ClassMap (the helper)</h2>
-<p>The round button in the corner answers questions about the app and can make changes you ask for, like adding a seating rule. It is not AI: it is ordinary code that runs in your browser.</p>
+<p>The round button in the corner of the seating chart app answers questions about the app and can make changes you ask for, like adding a seating rule. It is not AI: it is ordinary code that runs in your browser.</p>
 <ul>
 <li>What you type into it is handled <b>on your device</b> and is <b>never sent to ClassMap or anyone else</b>.</li>
 <li>It never changes a class or chart by itself: it shows what it will do, and nothing happens until you press <b>Apply</b>.</li>
-<li>Earlier versions of ClassMap offered an optional AI model that ran in the browser. It has been removed, and if it was ever downloaded to your device, ClassMap deletes those files automatically.</li>
+<li>Earlier versions of ClassMap offered an optional AI model in the seating chart app. It has been removed, and if it was ever downloaded to your device, ClassMap deletes those files automatically.</li>
+</ul>
+
+<h2 id="ai-helper">ClassMap Slides: the AI helper (optional, off unless you turn it on)</h2>
+<p>ClassMap Slides has an optional AI helper that can write and rewrite slide text, speaker notes, review questions and themes when you ask it to. It is <b>off by default</b>; you turn it on in <b>AI helper</b> on the Your decks page. The seating chart app has no AI.</p>
+<ul>
+<li>The helper is a small language model that <b>runs on your device</b>. What you ask it and the slides it reads are <b>never sent to ClassMap, to an AI company or to anyone else</b>, and are not used to train anything.</li>
+<li>In a browser with built-in AI, such as <b>Chrome</b> (Gemini Nano), it uses that. The browser downloads and manages its model itself, under its maker's terms; ClassMap only talks to it inside your browser.</li>
+<li>In other browsers that can run it (with WebGPU), it uses ClassMap's helper model, <b>Qwen3 1.7B</b> (Apache 2.0 licence), run by WebLLM (Apache 2.0). The model, about 1 GB, is downloaded once, only when you press <b>Download</b>, and only from <b>classmap.dev/models</b>. Our server passes on a fixed list of the model's files from its publisher (Hugging Face and GitHub) without sending anything about you. The model is kept in your browser's storage until you press <b>Delete the helper model</b>.</li>
+<li>The helper never changes a deck by itself: it shows each change it proposes, nothing happens until you press <b>Apply</b>, and <b>Undo</b> takes it all back.</li>
+<li>AI can get things wrong. Slides with text the helper wrote are marked <b>Check facts before you teach</b> in the editor until you say you've checked them.</li>
+<li>Your <b>standing instructions</b> for the helper are saved in your browser, like other settings.</li>
 </ul>
 
 <h2>What we don't do</h2>
   <ul>
     <li>No ClassMap accounts or databases. ClassMap's only server code passes <em>Send &amp; receive</em> transfers along, encrypted, and keeps nothing.</li>
-    <li>No AI. Nothing you type is sent to an AI company or used to train anything.</li>
+    <li>No AI in the cloud. Nothing you type is sent to an AI company or used to train anything. The only AI is Slides' optional helper, which runs on your device.</li>
     <li>No analytics, tracking cookies or advertising.</li>
     <li>No selling or sharing of data, ever.</li>
   </ul>
   <p>ClassMap's fonts and pictures are served from classmap.dev itself, so loading a page contacts no other site. Google is only contacted if you choose to sign in with Google or import from Google Classroom.</p>
 
   <h2>Student information</h2>
-  <p>Teachers enter student names and seating notes to make charts. Because this information stays on the teacher's device (and, if they choose, the teacher's own Google Drive or another device they send it to), ClassMap does not receive or hold student records. Transfers with <em>Send &amp; receive</em> are encrypted end to end and never stored, and the on-device AI processes everything on the teacher's device. Only send a class to another teacher when your school allows sharing that information with them. Please follow your school's policies about which student information you keep in apps — for example, using first names and last initials.</p>
+  <p>Teachers enter student names and seating notes to make charts. Because this information stays on the teacher's device (and, if they choose, the teacher's own Google Drive or another device they send it to), ClassMap does not receive or hold student records. Transfers with <em>Send &amp; receive</em> are encrypted end to end and never stored. The seating chart app has no AI, and Slides' optional AI helper runs entirely on the teacher's device, so nothing it reads is sent anywhere. Only send a class to another teacher when your school allows sharing that information with them. Please follow your school's policies about which student information you keep in apps — for example, using first names and last initials.</p>
 
   <h2>Deleting your data</h2>
   <ul>

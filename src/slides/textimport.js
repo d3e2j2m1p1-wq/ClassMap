@@ -12,6 +12,8 @@ import { $, el, esc, openDialog } from './ui.js';
 import { uid, textBlock } from './model.js';
 import { docFromLines } from './pptx.js';
 import { putAsset } from './store.js';
+import { helperUsable, run, CHECK_FACTS } from './aipanel.js';
+import { summarise } from './aitasks.js';
 
 // ── Reading structure: lines { kind: 'h1'|'h2'|'h3'|'p'|'li', level, ordered, text, inline? } and blocks (tables, pictures) ──
 // **bold**, *italic*, [text](https://…) → inline content
@@ -199,29 +201,55 @@ export function itemsToSlides(items, { mode = 'keep', title = '' } = {}) {
 // ── The Paste in text dialog (also used for Word and text files) ──
 // → { slides, title } or null
 export async function pasteDialog({ text = '', items = null, title = '', from = '' } = {}) {
+  const helper = await helperUsable();
   const body = el('div', { class: 'sl-dialog-col sl-paste' });
   body.innerHTML = `${items ? `<p class="sl-paste-from">${esc(t('From {}', from))}</p>` : `<label class="sl-field"><span>${esc(t('Paste an outline, notes or an essay. Headings (or # lines) start new slides.'))}</span><textarea class="ps-text" rows="12" autofocus spellcheck="true"></textarea></label>`}
     <div class="sl-seg" role="radiogroup">
       <button type="button" data-mode="keep" aria-pressed="true">${esc(t('Keep wording'))}</button>
       <button type="button" data-mode="short" aria-pressed="false">${esc(t('Short points'))}</button>
+      ${helper ? `<button type="button" data-mode="ai" aria-pressed="false">${esc(t('Summarise (AI helper)'))}</button>` : ''}
     </div>
-    <p class="sl-hint-line ps-hint"></p><p class="ps-count"></p>`;
+    <p class="sl-hint-line ps-hint"></p><p class="ps-count"></p><div class="ps-ai" hidden></div>`;
   const ta = $('.ps-text', body);
   if (ta) ta.value = text;
-  let mode = 'keep';
+  let mode = 'keep', summary = null;     // summary: the AI helper's slides, shown before they're made
   const current = () => items || parseText(ta.value);
+  const plainText = () => (items ? items.map(x => x.text || '').filter(Boolean).join('\n') : ta.value);
   const draw = () => {
+    const ai = $('.ps-ai', body);
+    ai.hidden = !(mode === 'ai' && summary);
+    if (mode === 'ai') {
+      $('.ps-hint', body).textContent = t('The AI helper picks out the main ideas and writes short points. You see the slides before they’re made.');
+      $('.ps-count', body).textContent = summary ? t('Makes {} slides', itemsToSlides(summary.items, { mode: 'keep' }).length) : '';
+      if (summary) ai.innerHTML = `<ol class="ps-ai-list">${sections(summary.items).map(s => `<li><b>${esc(s.title?.text || '')}</b>${s.lines.map(l => `<span>${esc(l.text)}</span>`).join('')}</li>`).join('')}</ol><p class="sl-ai-check" role="note">${esc(CHECK_FACTS())}</p>`;
+      syncBtn();
+      return;
+    }
     $('.ps-hint', body).textContent = mode === 'keep' ? t('Every word as written. Each heading starts a slide.') : t('The first sentence of each paragraph, filler words out, 5 points a slide.');
     const n = current().length ? itemsToSlides(current(), { mode }).length : 0;
     $('.ps-count', body).textContent = n ? t('Makes {} slides', n) : '';
+    syncBtn();
   };
-  ta?.addEventListener('input', draw);
+  let ov = null;
+  const syncBtn = () => { const b = ov && $('.ps-make', ov); if (b) b.textContent = mode === 'ai' && !summary ? t('Summarise') : t('Make slides'); };
+  ta?.addEventListener('input', () => { summary = null; draw(); });
   body.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { mode = b.dataset.mode; body.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); } });
   draw();
   let out = null;
-  await openDialog({ title: t('Make slides from text'), body, className: 'sl-wide-dialog', actions: [{ label: t('Cancel'), value: null }, { label: t('Make slides'), kind: 'primary', onClick: () => {
+  await openDialog({ title: t('Make slides from text'), body, className: 'sl-wide-dialog', onOpen: o => { ov = o; syncBtn(); }, actions: [{ label: t('Cancel'), value: null }, { label: t('Make slides'), kind: 'primary', className: 'ps-make', onClick: async () => {
     const its = current();
     if (!its.length) { ta?.focus(); return false; }
+    if (mode === 'ai') {
+      if (!summary) {
+        summary = await run(t('Summarising…'), () => summarise(plainText()));
+        draw();
+        return false;
+      }
+      const slides = itemsToSlides(summary.items, { mode: 'keep', title });
+      slides.forEach(s => { s.ai = true; });
+      out = { slides, title: title || summary.title || '' };
+      return;
+    }
     const first = its.find(x => /^h/.test(x.kind));
     out = { slides: itemsToSlides(its, { mode, title }), title: title || first?.text || its[0].text?.slice(0, 60) || '' };
   } }] });

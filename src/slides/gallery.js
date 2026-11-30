@@ -13,6 +13,7 @@ import { importPptx } from './pptx.js';
 import { pasteDialog, docxItems, importPdf, parseText, notesItems } from './textimport.js';
 import { starterWizard } from './wizard.js';
 import { fromTemplate } from './remix.js';
+import { aiSettingsDialog, SPARK } from './aipanel.js';
 
 let root, openDeckId;
 let folder = '';          // '' = all decks
@@ -57,6 +58,7 @@ export function initGallery(el0, onOpen) {
           <button type="button" class="sl-btn sl-btn-ghost sl-backup">${ICONS.download}<span>${esc(t('Back up everything'))}</span></button>
           <button type="button" class="sl-btn sl-btn-ghost sl-restore">${ICONS.upload}<span>${esc(t('Restore'))}</span></button>
           <button type="button" class="sl-btn sl-btn-ghost sl-receive">${ICONS.send}<span>${esc(t('Receive'))}</span></button>
+          <button type="button" class="sl-btn sl-btn-ghost sl-ai-open">${SPARK}<span>${esc(t('AI helper'))}</span></button>
           <button type="button" class="sl-btn sl-btn-ghost sl-gdrive" hidden>${ICONS.drive}<span>${esc(t('Google Drive'))}</span></button>
         </div>
         <div class="sl-remind" hidden></div>
@@ -74,6 +76,7 @@ export function initGallery(el0, onOpen) {
   $('.sl-backup', root).addEventListener('click', () => backup());
   $('.sl-restore', root).addEventListener('click', async () => { const [f] = await pickFile({ accept: '.cmslides' }); if (f) restore(f); });
   $('.sl-receive', root).addEventListener('click', () => hooks.receive?.());
+  $('.sl-ai-open', root).addEventListener('click', () => aiSettingsDialog());
   $('.sl-gdrive', root).hidden = !hooks.drive;
   $('.sl-gdrive', root).addEventListener('click', () => hooks.drive?.({ openFile: f => (/\.cmslides$/i.test(f.name) ? restore(f) : importFile(f)) }));
   $('.sl-new-folder', root).addEventListener('click', newFolder);
