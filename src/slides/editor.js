@@ -38,6 +38,7 @@ import { remixDialog, remixDeck, asTemplate } from './remix.js';
 import { aiSettings } from './ai.js';
 import { aiMenu, aiSettingsDialog, helperUsable, previewChanges, run, SPARK, CHECK_FACTS } from './aipanel.js';
 import { applyChanges, continueWriting } from './aitasks.js';
+import { deckCheckDialog } from './deckcheck.js';
 
 const CLIP = 'slides:clipboard';
 let root, onClose;
@@ -131,14 +132,14 @@ export function initEditor(el0, close) {
     </div>
     <div class="sl-work">
       <aside class="sl-strip" aria-label="${esc(t('Slides'))}">
-        <ol class="sl-strip-list" tabindex="0"></ol>
+        <ol class="sl-strip-list" tabindex="0" aria-label="${esc(t('Slides. Up and down arrows move between them; Alt with an arrow moves a slide.'))}"></ol>
         <div class="sl-strip-foot">
           <button type="button" class="sl-btn sl-btn-ghost sl-add-slide">${ICONS.plus}<span>${esc(t('New slide'))}</span></button>
           <button type="button" class="sl-btn sl-btn-ghost sl-paste-slides" hidden></button>
         </div>
       </aside>
       <div class="sl-center">
-        <div class="sl-stage"><div class="sl-stage-inner"></div><button type="button" class="sl-reading" hidden></button><p class="sl-ai-flag" role="note" hidden><span>${esc(t('The AI helper wrote some of this slide.'))} ${esc(CHECK_FACTS())}</span><button type="button" class="sl-btn sl-btn-ghost sl-ai-checked">${esc(t('I checked it'))}</button></p><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
+        <div class="sl-stage" role="region"><p class="sl-sr" aria-live="polite"></p><div class="sl-stage-inner"></div><button type="button" class="sl-reading" hidden></button><p class="sl-ai-flag" role="note" hidden><span>${esc(t('The AI helper wrote some of this slide.'))} ${esc(CHECK_FACTS())}</span><button type="button" class="sl-btn sl-btn-ghost sl-ai-checked">${esc(t('I checked it'))}</button></p><p class="sl-overflow" hidden>${esc(t('Text runs off the slide. Move some to a new slide, or make it shorter.'))}</p></div>
         <div class="sl-notes" hidden>
           <label><span>${esc(t('Speaker notes'))}</span><textarea class="sl-notes-text" rows="3" placeholder="${esc(t('What to say on this slide (only you see these)'))}"></textarea></label>
         </div>
@@ -190,6 +191,7 @@ export function openDeck(d, at = null) {
   if (at == null) { try { at = Number(sessionStorage.getItem(AT(d.id))) || 0; } catch { at = 0; } }
   cur = Math.max(0, Math.min(at, deck.slides.length - 1));
   undoStack = []; redoStack = []; base = JSON.stringify(deck); burst = false;
+  thumbCache.clear();
   snapshot(deck, { why: 'opened', force: true }).catch(() => {});     // the deck as it was when opened (if it changed since the last one)
   selected = null; activeView = null;
   $('.sl-deck-title').value = deck.title;
@@ -351,18 +353,51 @@ function dropIndex(y) {
 }
 function renderStrip() {
   const list = $('.sl-strip-list', root);
+  thumbIO?.disconnect();
   list.innerHTML = '';
   deck.slides.forEach((s, i) => list.append(stripItem(s, i)));
   markCurrent();
+  // forget the pictures of slides that are gone
+  const ids = new Set(deck.slides.map(x => x.id));
+  for (const id of thumbCache.keys()) if (!ids.has(id)) thumbCache.delete(id);
 }
 const thumbW = () => (innerWidth < 760 ? 120 : 172);
+// Big decks stay quick: a slide's little picture is kept until the slide (or the look) changes,
+// and pictures far down the list are only drawn when they scroll into view.
+const thumbCache = new Map();     // slide id → { key, node }
+let thumbIO = null;
+const lookKey = () => [deck.theme, JSON.stringify(deck.customTheme || ''), deck.format, JSON.stringify(deck.setup || ''), thumbW()].join('|');
+function thumbFor(s) {
+  const key = lookKey() + JSON.stringify(s);
+  const c = thumbCache.get(s.id);
+  if (c && c.key === key) return c.node;
+  const node = thumb(deck, s, thumbW());
+  thumbCache.set(s.id, { key, node });
+  return node;
+}
+function lazyThumb(li, s) {
+  const box = $('.sl-strip-thumb', li);
+  const f = FORMATS[deck.format] || FORMATS.slides16;
+  box.style.minHeight = Math.round(f.h * thumbW() / f.w) + 'px';
+  thumbIO ||= new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    thumbIO.unobserve(en.target);
+    const sl = deck?.slides.find(x => x.id === en.target.dataset.id);
+    const b = $('.sl-strip-thumb', en.target);
+    if (sl && b && !b.firstChild) { b.append(thumbFor(sl)); b.style.minHeight = ''; }
+  }), { root: $('.sl-strip-list', root), rootMargin: '600px' });
+  thumbIO.observe(li);
+}
 function stripItem(s, i) {
   const li = el('li', { class: 'sl-strip-item', 'data-i': i, 'data-id': s.id });
   const title = slideTitle(s) || t('Slide {}', i + 1);
   li.innerHTML = `<span class="sl-strip-n">${i + 1}</span><div class="sl-strip-thumb"></div><span class="sl-strip-title">${esc(title)}</span>
     <button type="button" class="sl-icon-btn sl-strip-more" aria-label="${esc(t('Options for slide {}', i + 1))}">${ICONS.more}</button>${openComments(s) ? `<span class="sl-strip-cmt" title="${esc(tn(openComments(s), '{} comment', '{} comments'))}">${ICONS.comment}${openComments(s)}</span>` : ''}`;
   li.setAttribute('aria-label', t('Slide {}', i + 1) + ': ' + title);
-  if (stripMode === 'thumbs') $('.sl-strip-thumb', li).append(thumb(deck, s, thumbW()));
+  if (stripMode === 'thumbs') {
+    if (i < 16 || Math.abs(i - cur) < 8 || thumbCache.get(s.id)) $('.sl-strip-thumb', li).append(thumbFor(s));
+    else lazyThumb(li, s);
+  }
   return li;
 }
 function refreshThumb(i) {
@@ -394,7 +429,10 @@ function goTo(i, keepFocus) {
   selected = null;
   markCurrent();
   renderSlide();
-  if (keepFocus) $('.sl-strip-list', root).focus();
+  if (keepFocus) {
+    $('.sl-strip-list', root).focus();
+    $('.sl-sr', root).textContent = t('Slide {} of {}', cur + 1, deck.slides.length) + ': ' + (slideTitle(slide()) || t('no title'));
+  }
 }
 async function slideMenu(btn, i) {
   const v = await menu(btn, [
@@ -493,6 +531,7 @@ function renderSlide() {
   const s = slide();
   const shell = slideShell(deck, s);
   shell.classList.add('editing');
+  $('.sl-stage', root).setAttribute('aria-label', t('Slide {} of {}', cur + 1, deck.slides.length));
   fillSlide(shell, deck, s, blockEl, emptySlot);
   const L = layoutOf(s);
   if (LIST_LAYOUTS.includes(L.id) && !isFree()) {
@@ -544,8 +583,16 @@ function blockEl(b) {
   fig.dataset.id = b.id;
   fig.tabIndex = 0;
   fig.setAttribute('role', 'button');
-  fig.setAttribute('aria-label', t(TYPE_NAMES[b.type] || 'Block') + (b.alt ? ': ' + b.alt : ''));
+  fig.setAttribute('aria-label', t(TYPE_NAMES[b.type] || 'Block') + (b.alt ? ': ' + b.alt : b.type === 'image' && !b.decorative ? ' (' + t('no alt text') + ')' : ''));
   if (selected?.id === b.id) fig.classList.add('selected');
+  // a picture with no alt text says so (only here, never on the slide itself)
+  if (b.type === 'image' && !String(b.alt || '').trim() && !b.decorative) {
+    // a tap target for mouse and touch; screen readers hear "no alt text" in the picture's name instead
+    const chip = el('button', { type: 'button', class: 'sl-alt-chip', tabindex: '-1', 'aria-hidden': 'true' });
+    chip.textContent = t('Add alt text');
+    chip.addEventListener('click', e => { e.stopPropagation(); select({ kind: 'image', id: b.id }); editAlt(b.id); });
+    fig.append(chip);
+  }
   // links and buttons inside don't navigate while editing; the embed cover's Load button still works
   fig.addEventListener('click', e => {
     if (!e.target.closest('.sl-embed-load')) { const a = e.target.closest('a'); if (a) e.preventDefault(); }
@@ -562,7 +609,7 @@ function blockEl(b) {
   fig.addEventListener('keydown', e => {
     if (e.target !== fig) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteBlock(b.id); }
-    if (e.key === 'Enter') { if (kind === 'obj' && selected?.id === b.id) editBlock(b.id); else select({ kind, id: b.id }); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (kind === 'obj' && selected?.id === b.id) editBlock(b.id); else select({ kind, id: b.id }); }
   });
   return fig;
 }
@@ -1053,12 +1100,42 @@ function setImageSize(size) {
   if (!b) return;
   touch(false); b.size = size; renderSlide(); changed();
 }
-async function editAlt() {
-  const b = slide().blocks.find(x => x.id === selected?.id);
-  if (!b) return;
-  const v = await promptBox(t('Alt text'), b.alt || '', { label: t('Describe the picture for people who can\'t see it'), ok: t('Save') });
-  if (v === null) return;
-  touch(false); b.alt = v; renderSlide(); changed();
+async function editAlt(id = selected?.id) {
+  const b = slide().blocks.find(x => x.id === id);
+  if (!b) return false;
+  const body = el('div', { class: 'sl-dialog-col' });
+  body.innerHTML = `<label class="sl-field"><span>${esc(t('Describe the picture for people who can\'t see it'))}</span><input type="text" class="sl-alt-in" maxlength="250" autofocus></label>
+    <label class="sl-check"><input type="checkbox" class="sl-alt-deco"> <span>${esc(t('Decorative: it adds nothing to the lesson, so screen readers skip it'))}</span></label>`;
+  const inp = $('.sl-alt-in', body), deco = $('.sl-alt-deco', body);
+  inp.value = b.alt || ''; deco.checked = !!b.decorative;
+  const sync = () => { inp.disabled = deco.checked; };
+  deco.addEventListener('change', sync); sync();
+  let r = null;
+  await openDialog({ title: t('Alt text'), body, actions: [{ label: t('Cancel'), value: null }, { label: t('Save'), kind: 'primary', onClick: () => { r = { alt: deco.checked ? '' : inp.value.trim(), decorative: deco.checked }; } }] });
+  if (!r) return false;
+  touch(false);
+  b.alt = r.alt;
+  if (r.decorative) b.decorative = true; else delete b.decorative;
+  renderSlide(); changed();
+  return true;
+}
+// Deck check (deckcheck.js): Go to slide, and the fixes that take a tap
+async function deckCheck() {
+  if (!deck) return;
+  if (burst) endBurst();
+  const at = id => deck.slides.findIndex(x => x.id === id);
+  await deckCheckDialog(deck, {
+    go: id => { const i = at(id); if (i >= 0) goTo(i); },
+    fix: async f => {
+      const i = at(f.slide);
+      if (i < 0) return false;
+      if (f.kind === 'empty') { deleteSlide(i); return true; }
+      goTo(i);
+      if (f.kind === 'alt') return editAlt(f.block);
+      if (f.kind === 'table') { const b = slide().blocks.find(x => x.id === f.block); if (!b) return false; touch(false); b.header = true; renderSlide(); changed(); return true; }
+      return false;
+    },
+  });
 }
 async function replaceImage() {
   const b = slide().blocks.find(x => x.id === selected?.id);
@@ -1331,6 +1408,8 @@ export async function deckMenu(btn) {
     { label: t('Make a Sources slide'), value: 'sources' },
     { label: t('Add slides from text…'), value: 'paste' },
     { label: t('AI helper…'), value: 'ai' },
+    { label: t('Deck check…'), value: 'check' },
+    { label: t('Keyboard shortcuts'), value: 'keys' },
     { sep: true },
     { label: t('Share or download…'), value: 'share' },
     { label: t('Version history…'), value: 'history' },
@@ -1368,6 +1447,8 @@ export async function deckMenu(btn) {
   }
   if (v === 'setup') setupPage();
   if (v === 'ai') aiSettingsDialog();
+  if (v === 'check') deckCheck();
+  if (v === 'keys') shortcutsDialog();
   if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
   if (v === 'sources') sourcesSlide();
@@ -1447,5 +1528,23 @@ function onKey(e) {
   if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   else if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); }
   else if (e.key === 'F5' || (mod && e.key === 'Enter')) { e.preventDefault(); startPresenting(); }
-  else if (e.key === 'Escape' && selected && !typing) select(null);
+  else if (e.key === 'Escape' && selected && !typing && !e.target.closest?.('.sl-toolbar')) select(null);
+  // Alt+F10: to the toolbar (as in Google Docs and Word); Escape there goes back to the slide
+  else if (e.altKey && e.key === 'F10') { e.preventDefault(); toolbarFrom = document.activeElement; [...$$('.sl-toolbar button, .sl-toolbar select', root)].find(x => x.offsetParent && !x.disabled)?.focus(); }
+  else if (e.key === 'Escape' && e.target.closest?.('.sl-toolbar')) { e.preventDefault(); (toolbarFrom?.isConnected ? toolbarFrom : $('.sl-stage .ProseMirror, .sl-stage .sl-objblock', root))?.focus(); }
+  else if (!typing && !mod && e.key === '?') { e.preventDefault(); shortcutsDialog(); }
+}
+let toolbarFrom = null;
+// Every keyboard shortcut, on one sheet (? or the deck menu)
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+export function shortcutsDialog() {
+  const C = MAC ? '⌘' : 'Ctrl';
+  const groups = [
+    ['Slides list', [['↑ ↓', 'Move between slides'], ['Alt + ↑ ↓', 'Move the slide up or down'], [`${C} + D`, 'Duplicate the slide'], [`${C} + C, ${C} + V`, 'Copy and paste slides'], ['Delete', 'Delete the slide']]],
+    ['Editing', [[`${C} + Z`, 'Undo'], [`${C} + Y`, 'Redo'], [`${C} + B, I, U`, 'Bold, italic, underline'], ['/', 'Insert anything (on an empty line)'], ['Enter, Space', 'Select a picture or block; again to edit it'], ['Delete', 'Delete the selected picture or block'], ['← → ↑ ↓', 'Nudge a block in Freeform (Shift: further)'], ['Alt + F10', 'Go to the toolbar'], ['Esc', 'Back to the slide, or let go of the selection'], ['?', 'This list']]],
+    ['Presenting', [[`F5, ${C} + Enter`, 'Present'], ['→, Space', 'Next'], ['←', 'Back'], ['B, W', 'Black or white screen'], ['F', 'Full screen'], ['Esc', 'Stop presenting']]],
+  ];
+  const body = el('div', { class: 'sl-dialog-col sl-keys' });
+  body.innerHTML = groups.map(([g, rows]) => `<section><h3>${esc(t(g))}</h3><dl>${rows.map(([k, d]) => `<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t(d))}</dd></div>`).join('')}</dl></section>`).join('');
+  return openDialog({ title: t('Keyboard shortcuts'), body, className: 'sl-wide-dialog sl-keys-dialog', actions: [{ label: t('Close'), kind: 'primary', value: null }] });
 }

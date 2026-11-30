@@ -124,7 +124,7 @@ export function palette(anchor, items, { placeholder = '' } = {}) {
   openMenu?.(null);
   return new Promise(resolve => {
     const all = items.filter(i => !i.hidden);
-    const m = el('div', { class: 'sl-menu sl-palette', role: 'dialog' });
+    const m = el('div', { class: 'sl-menu sl-palette', role: 'dialog', 'aria-label': placeholder || t('Menu') });
     m.innerHTML = `<input type="text" class="sl-palette-q" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" autocomplete="off"><div class="sl-palette-list" role="listbox"></div>`;
     const q = $('.sl-palette-q', m), list = $('.sl-palette-list', m);
     const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

@@ -924,3 +924,26 @@ body.sl-solo > :not(#solo):not(script) { display: none !important; }
 .ps-ai-list li span { display: block; font-size: 0.9rem; color: var(--text2); }
 .ps-ai-list li span::before { content: '• '; }
 .ps-ai { display: flex; flex-direction: column; gap: 10px; }
+
+/* ── Deck check and alt-text reminders (Phase 8) ── */
+.sl-objblock { position: relative; }
+/* sizes in slide pixels (a slide is 1920 wide, shown smaller) */
+.sl-alt-chip { position: absolute; left: 14px; bottom: 14px; z-index: 2; padding: 8px 20px; border-radius: 99px; border: 3px solid #2B1D1A; background: #FDE68A; color: #2B1D1A; font: 800 26px/1.2 var(--font); box-shadow: 3px 3px 0 #2B1D1A; }
+.sl-alt-chip:hover { background: #FCD34D; }
+.sl-check { align-items: stretch; text-align: left; }
+.sl-check-group { width: 100%; }
+.sl-check-group h3 { margin: 6px 0 6px; font-size: 1rem; }
+.sl-check-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sl-check-group li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 2px solid var(--border2); border-radius: 12px; background: var(--surface); }
+.sl-check-group li b { margin-right: 6px; }
+.sl-check-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sl-check-ok { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface2); border: 2px solid var(--teal); font-weight: 800; }
+.sl-check-dialog .sl-dialog-body { max-height: min(70vh, 640px); overflow: auto; }
+.sl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.sl-keys { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 28px; align-items: start; }
+.sl-keys-dialog .sl-dialog-body, .sl-check-dialog .sl-dialog-body { max-height: min(72vh, 680px); overflow: auto; }
+.sl-keys section h3 { margin: 4px 0 6px; font-size: 1rem; }
+.sl-keys dl { margin: 0; display: grid; gap: 4px; }
+.sl-keys dl > div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 12px; align-items: baseline; }
+.sl-keys dt, .sl-keys dd { margin: 0; }
+.sl-keys kbd { display: inline-block; padding: 2px 8px; border: 2px solid var(--border2); border-bottom-width: 3px; border-radius: 6px; background: var(--surface); font: 800 0.85rem/1.3 var(--font); }

@@ -102,12 +102,16 @@ function wire() {
     const row = e.target.closest('.px-row');
     if (!row || e.target.closest('.px-row-btn')) return;
     press = { id: row.dataset.id, y: e.clientY, x: e.clientX, live: false, dragged: false, pid: e.pointerId };
-    press.t = setTimeout(() => { if (press) { press.live = true; row.classList.add('lifted'); try { list.setPointerCapture(press.pid); } catch { /* */ } } }, e.pointerType === 'mouse' ? 0 : 320);
+    const lift = () => { if (!press) return; press.live = true; row.classList.add('lifted'); try { list.setPointerCapture(press.pid); } catch { /* */ } };
+    // a mouse is ready to drag at once (a busy computer could otherwise start moving before a timer
+    // lifts the row); it takes the pointer only once it really moves, so a plain click stays a click
+    if (e.pointerType === 'mouse') press.live = 'mouse'; else press.t = setTimeout(lift, 320);
   });
   list.addEventListener('pointermove', e => {
     if (!press) return;
     if (!press.live) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); if (e.pointerType !== 'mouse') press = null; } return; }
     if (Math.abs(e.clientY - press.y) < 5 && !press.dragged) return;
+    if (press.live === 'mouse') { press.live = true; list.querySelector(`.px-row[data-id="${CSS.escape(press.id)}"]`)?.classList.add('lifted'); try { list.setPointerCapture(press.pid); } catch { /* */ } }
     press.dragged = true;
     e.preventDefault();
     const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.px-row');

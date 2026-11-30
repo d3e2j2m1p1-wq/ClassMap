@@ -162,7 +162,7 @@ test('slides: pictures — add, resize, alt text, delete; they come back after a
   await page.locator('[data-size="l"]').click();
   await expect(stage(page).locator('.sl-img.size-l')).toHaveCount(1);
   await page.click('[data-a="alt"]');
-  await page.locator('.sl-dialog input').fill('Tomatoes in the school garden');
+  await page.locator('.sl-dialog .sl-alt-in').fill('Tomatoes in the school garden');
   await page.click('.sl-dialog .sl-btn-primary');
   await expect(stage(page).locator('.sl-img img')).toHaveAttribute('alt', 'Tomatoes in the school garden');
   await page.waitForTimeout(800);

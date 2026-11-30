@@ -105,12 +105,15 @@ test('frame duration by FPS, and dragging a frame to move it', async ({ page }) 
   await page.click('.px-dialog .px-btn-primary');
   expect(await page.evaluate(() => __px.state.sprite.frames[0].durationMs)).toBe(50);
   await expect(heads(page).nth(0).locator('small')).toHaveText('50');
-  // drag frame 3 to the front
-  const a = await heads(page).nth(2).boundingBox(), b = await heads(page).nth(0).boundingBox();
+  // drag frame 3 to the front (the timeline redraws after the dialog closes: measure once it's steady)
+  await expect(page.locator('.px-dialog')).toHaveCount(0);
+  await expect(heads(page)).toHaveCount(3);
+  const steady = async i => { let r = null; await expect.poll(async () => (r = await heads(page).nth(i).boundingBox()) !== null).toBe(true); return r; };
+  const a = await steady(2), b = await steady(0);
   await page.mouse.move(a.x + a.width / 2, a.y + 10); await page.mouse.down();
   await page.mouse.move(b.x + 2, b.y + 10, { steps: 8 }); await page.mouse.up();
   await page.click('.px-tl-head >> nth=0');
-  expect((await px(page, 3, 1))[3]).toBe(255);
+  await expect.poll(async () => (await px(page, 3, 1))[3]).toBe(255);
 });
 
 test('onion skin shows the previous frame faintly; playback draws every frame', async ({ page }) => {

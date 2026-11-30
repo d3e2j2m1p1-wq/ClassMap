@@ -90,15 +90,16 @@ test('groups: group a layer, hiding the group hides it, drag to reorder', async 
   await page.click('.px-lay-group');
   expect(await layerNames(page)).toEqual(['Group 1', 'Layer 2', 'Layer 1']);
   await page.locator('.px-row.group .px-row-eye').click();
-  await page.waitForTimeout(50);
-  expect((await seen(page, 1, 1))[3]).toBe(0);
+  await expect.poll(async () => (await seen(page, 1, 1))[3]).toBe(0);
   await page.locator('.px-row.group .px-row-eye').click();
-  // drag Layer 1 above the group
+  await expect.poll(async () => (await seen(page, 1, 1))[3]).not.toBe(0);
+  // drag Layer 1 above the group (the panel redraws after a click: measure once it's steady)
   const l1 = page.locator('.px-row', { hasText: 'Layer 1' }), g = page.locator('.px-row.group');
-  const a = await l1.boundingBox(), b = await g.boundingBox();
+  const steady = async loc => { let r = null; await expect.poll(async () => (r = await loc.boundingBox()) !== null).toBe(true); return r; };
+  const a = await steady(l1), b = await steady(g);
   await page.mouse.move(a.x + 60, a.y + a.height / 2); await page.mouse.down();
   await page.mouse.move(b.x + 60, b.y + 4, { steps: 6 }); await page.mouse.up();
-  expect((await layerNames(page))[0]).toBe('Layer 1');
+  await expect.poll(async () => (await layerNames(page))[0]).toBe('Layer 1');
 });
 
 test('rectangle selection limits drawing; Delete clears; tap deselects', async ({ page }) => {
