@@ -10,6 +10,7 @@ import { chartSVG } from './charts.js';
 import { diagramSVG } from './diagrams.js';
 import { providerName, embedKind } from './embeds.js';
 import { luminance } from './themes.js';
+import { renderClassBlock, CLASS_TYPES } from './classblocks.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mk = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
@@ -124,7 +125,7 @@ export function renderBlock(b, { imageEl }) {
     }
     case 'card': e = mk('div', `sl-cardblock tone-${b.tone || 'plain'}`); e.append(renderDoc(b.doc)); break;
     case 'shape': e = shapeEl(b); if (b.doc) { const tx = renderDoc(b.doc); tx.classList.add('sl-shape-text'); e.append(tx); } break;
-    default: e = mk('div');
+    default: e = CLASS_TYPES.includes(b.type) ? renderClassBlock(b) : mk('div');
   }
   e.dataset.id = b.id;
   return e;

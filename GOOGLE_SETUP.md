@@ -69,6 +69,26 @@ In Testing mode only your test users can sign in. To let any teacher sign in:
    allow ClassMap to read Classroom", their admin can allow ClassMap in the Google Admin console
    (Security → API controls → App access control).
 
+## 7. ClassMap Slides and Drive
+**Nothing more to set up for saving.** With the client ID from step 5, Slides shows **Share → Save to
+Google Drive** and **Save as Google Slides**, and **Your decks → Google Drive** opens the decks saved
+there. It uses the same `drive.file` permission, so no new scope and no new verification.
+
+**Optional: open any file from Drive** (a PowerPoint, Word, PDF, Google Doc or Google Slides file, and
+brand import from Google Slides). This uses Google's own file picker, which needs two more values:
+1. **APIs & Services → Library** → search **Google Picker API** → **Enable**.
+2. **APIs & Services → Credentials → Create credentials → API key.** Click the new key →
+   **Application restrictions: Websites** → add `https://classmap.dev/*` (and
+   `http://localhost:5173/*` for testing) → **API restrictions: Restrict key** → tick only
+   **Google Picker API** → **Save**.
+3. **Project number:** the cog (top right) → **Project settings** → copy **Project number**.
+4. Add two Cloudflare build variables, like step 5 (and the same lines in `.env` for testing):
+   `VITE_GOOGLE_API_KEY` = the API key · `VITE_GOOGLE_APP_ID` = the project number. Push any commit.
+
+Like the client ID, the API key is not a secret: it only works on your site and only for the Picker.
+Without these two, everything else in Slides and Drive still works; the "Open another file from
+Drive" button just doesn't appear.
+
 ## How it behaves
 - Signing in uploads the classes on this device. Signing in on a second device merges both.
 - Changes upload a few seconds after each save. Other devices pick them up when you return to the

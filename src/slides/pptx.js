@@ -242,6 +242,28 @@ function bgOf(xml, scheme) {
 }
 const ourFont = name => { const f = FONTS.find(([n]) => n.toLowerCase() === String(name).toLowerCase()); return f ? f[1] : null; };
 
+// ════ Brand import: a PowerPoint's (or Google Slides') theme colours and fonts, for the theme builder ════
+// Returns { name, src: { bg, fg, h, accent, fontH, fontB }, missing: [font names we don't have] }
+export async function brandFromPptx(file) {
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch { throw new Error('not-pptx'); }
+  const pres = await readXML(zip, 'ppt/presentation.xml');
+  if (!pres) throw new Error('not-pptx');
+  const prels = await relsOf(zip, 'ppt/presentation.xml');
+  const master = relOfType(prels, '/slideMaster')?.target;
+  if (!master) throw new Error('not-pptx');
+  const th = await themeOf(zip, master);
+  const s = th.scheme, hex = v => (v ? '#' + v.slice(0, 6).toUpperCase() : null);
+  const bg = hex(s.lt1) || '#FFFFFF';
+  const dark = luminance(bg) < 0.4;
+  const missing = [th.major, th.minor].filter(f => f && !ourFont(f));
+  return {
+    name: (file.name || '').replace(/\.[^.]+$/, '') || 'PowerPoint',
+    src: { bg, fg: hex(dark ? s.lt1 : s.dk1) || '#000000', h: (dark ? hex(s.lt2) || hex(s.lt1) : hex(s.dk2) || hex(s.dk1)) || (dark ? '#FFFFFF' : '#000000'), accent: hex(s.accent1) || '#F25F6B', fontH: ourFont(th.major) || FONTS[0][1], fontB: ourFont(th.minor) || FONTS[0][1] },
+    missing: [...new Set(missing)],
+  };
+}
+
 // ════ The reader ════
 export async function importPptx(file, { mode = 'keep' } = {}) {
   const report = { slides: 0, pictures: 0, tables: 0, charts: 0, diagrams: 0, shapes: 0, left: { media: 0, animations: 0, objects: 0, backgrounds: 0, ink: 0 } };

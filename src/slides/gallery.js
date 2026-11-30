@@ -4,8 +4,8 @@
 //  is right here, with a reminder once a month).
 // ═══════════════════════════════════════════════
 import { t, tn } from './i18n.js';
-import { $, $$, el, esc, ICONS, menu, openDialog, confirmBox, promptBox, toast, pickFile, download } from './ui.js';
-import { listDecks, loadDeck, saveDeck, deleteDeck, allDecks, encodeDecks, decodeDecks, putAssetsFromBackup } from './store.js';
+import { $, $$, el, esc, ICONS, menu, openDialog, confirmBox, promptBox, passwordBox, toast, pickFile, download } from './ui.js';
+import { listDecks, loadDeck, saveDeck, deleteDeck, allDecks, encodeDecks, decodeDecks, putAssetsFromBackup, isLocked, unlockBytes } from './store.js';
 import { newDeck, cloneSlide, uid } from './model.js';
 import { thumb, ensureFonts } from './render.js';
 import { formatPicker } from './editor.js';
@@ -56,6 +56,8 @@ export function initGallery(el0, onOpen) {
           <span class="sl-tools-spacer"></span>
           <button type="button" class="sl-btn sl-btn-ghost sl-backup">${ICONS.download}<span>${esc(t('Back up everything'))}</span></button>
           <button type="button" class="sl-btn sl-btn-ghost sl-restore">${ICONS.upload}<span>${esc(t('Restore'))}</span></button>
+          <button type="button" class="sl-btn sl-btn-ghost sl-receive">${ICONS.send}<span>${esc(t('Receive'))}</span></button>
+          <button type="button" class="sl-btn sl-btn-ghost sl-gdrive" hidden>${ICONS.drive}<span>${esc(t('Google Drive'))}</span></button>
         </div>
         <div class="sl-remind" hidden></div>
         <div class="sl-grid" aria-live="polite"></div>
@@ -71,6 +73,9 @@ export function initGallery(el0, onOpen) {
   $('.sl-tpl-nav', root).addEventListener('click', e => { if (e.target.closest('.sl-folder-open')) { folder = TPL; render(); } });
   $('.sl-backup', root).addEventListener('click', () => backup());
   $('.sl-restore', root).addEventListener('click', async () => { const [f] = await pickFile({ accept: '.cmslides' }); if (f) restore(f); });
+  $('.sl-receive', root).addEventListener('click', () => hooks.receive?.());
+  $('.sl-gdrive', root).hidden = !hooks.drive;
+  $('.sl-gdrive', root).addEventListener('click', () => hooks.drive?.({ openFile: f => (/\.cmslides$/i.test(f.name) ? restore(f) : importFile(f)) }));
   $('.sl-new-folder', root).addEventListener('click', newFolder);
   $('.sl-grid', root).addEventListener('click', onGrid);
   ro?.observe($('.sl-grid', root));
@@ -405,6 +410,9 @@ export function importReport(r) {
   return tn(r.slides, 'Opened {} slide.', 'Opened {} slides.') + (got.length ? ' ' + t('With {}.', got.join(', ')) : '') + (left.length ? ' ' + t('Left out: {}.', left.join(', ')) : '');
 }
 
+// filled in by main.js (Send & receive, Google Drive)
+export const hooks = { receive: null, drive: null };
+
 // ── Backup and restore ──
 export async function backup(decks) {
   try {
@@ -420,8 +428,17 @@ export async function backup(decks) {
   } catch { toast(t('Couldn\'t make the backup. Please try again.')); }
 }
 export async function restore(file) {
-  let data;
-  try { data = await decodeDecks(new Uint8Array(await file.arrayBuffer())); } catch { toast(t('That isn\'t a ClassMap Slides backup file.'), 4000); return; }
+  let data, bytes = new Uint8Array(await file.arrayBuffer());
+  // a locked file: ask for its password (a wrong one can't open it)
+  if (isLocked(bytes)) {
+    let error = '';
+    for (;;) {
+      const pw = await passwordBox(t('This file is locked'), { message: t('Type the password it was locked with.'), ok: t('Open'), error });
+      if (!pw) return;
+      try { bytes = await unlockBytes(bytes, pw); break; } catch { error = t("That password doesn't open this file."); }
+    }
+  }
+  try { data = await decodeDecks(bytes); } catch { toast(t('That isn\'t a ClassMap Slides backup file.'), 4000); return; }
   const have = new Map((await listDecks()).map(m => [m.id, m]));
   const newer = data.decks.filter(d => !have.has(d.id) || have.get(d.id).updatedAt < d.updatedAt);
   const same = data.decks.length - newer.length;

@@ -48,6 +48,8 @@ import { ICONS } from './ui/icons.js';
 import { closePopover, toast } from './ui/dialogs.js';
 import { openExport, thumbnail } from './ui/export.js';
 import { initGallery, render as renderGallery, importFile } from './gallery.js';
+import { initShare, sendProjects, receiveFromLink } from './ui/share.js';
+import { spriteToJSON } from './core/format.js';
 import { loadArtwork, saveArtwork, persist, lapseCount, addLapse, listVersions, saveVersion } from './storage/db.js';
 import { finalFrame } from './core/compose.js';
 import { gzip } from './core/format.js';
@@ -68,6 +70,7 @@ const phone = () => matchMedia('(max-width: 700px)').matches;
 // ── header icons ──
 $('.px-back').innerHTML = ICONS.back;
 $('.px-settings').innerHTML = ICONS.gear;
+$('.px-send-btn').innerHTML = ICONS.share;
 $('.px-ui').innerHTML = ICONS.eye;
 $('.px-show-ui').innerHTML = ICONS.eye;
 $('.px-ex-ico').innerHTML = ICONS.download;
@@ -292,6 +295,8 @@ $('.px-ui').addEventListener('click', toggleUI);
 $('.px-show-ui').addEventListener('click', toggleUI);
 $('.px-settings').addEventListener('click', () => openSettings(view));
 $('.px-export-btn').addEventListener('click', async () => { anim.stop(); if (state.transform) await applyMove(); if (state.sprite) openExport(state.sprite); });
+// Send the open artwork to another device (as it is now, saved or not)
+$('.px-send-btn').addEventListener('click', async () => { anim.stop(); if (state.transform) await applyMove(); if (state.sprite) { state.sprite.updatedAt = Date.now(); sendProjects([spriteToJSON(state.sprite)]); } });
 $('.px-refs-btn').addEventListener('click', e => openRefMenu(e.currentTarget, { pickFile, importLayer: () => pickFile(f => importLayerImage(f)) }));
 $('.px-layers-btn').addEventListener('click', () => { document.body.classList.toggle('px-show-layers'); document.body.classList.remove('px-show-timeline'); });
 const features = () => { $('.px-refs-btn').hidden = state.settings.features?.references === false; };
@@ -389,16 +394,21 @@ async function showGallery(replace) {
 }
 $('.px-back').addEventListener('click', () => showGallery());
 function route() {
+  if (receiveFromLink()) return;           // a receive link opened while Pixel was already open
   const m = location.hash.match(/^#\/art\/([\w-]+)/);
   if (m) { if (state.sprite?.id !== m[1]) openArt(m[1]); } else if (state.sprite || gallery.hidden) showGallery(true);
 }
 addEventListener('popstate', route);
+addEventListener('hashchange', route);
 
 initGallery(gallery, openArt);
+// Received artwork: one piece opens straight away; several show in the gallery
+initShare({ onReceived: id => { if (id) openArt(id); else if (!state.sprite) renderGallery(); } });
 initThemeSwitch();
 // A link like /pixel/?new=1&w=32&h=32&mode=indexed&palette=sweetie-16&name=Robot makes a ready canvas
 const link = new URLSearchParams(location.search);
 if (link.has('new')) newFromLink(link).finally(() => history.replaceState(null, '', location.pathname + location.hash));
+else if (receiveFromLink()) renderGallery();
 else { route(); if (!location.hash) renderGallery(); }
 async function newFromLink(q) {
   const n = (k, d) => { const v = parseInt(q.get(k), 10); return v >= 1 && v <= MAX_SIDE ? v : d; };

@@ -23,6 +23,7 @@ export const FORMATS = {
   story: { w: 1080, h: 1920, fixed: true },      // phone-shaped stories
 };
 export const IMAGE_SIZES = ['s', 'm', 'l', 'full'];
+export const REACTIONS = ['👍', '❤️', '🎉', '😮', '🤔', '👏'];
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);
 
@@ -51,6 +52,7 @@ export function cloneSlide(slide) {
   const s = structuredClone(slide);
   s.id = uid();
   s.blocks.forEach(b => { b.id = uid(); });
+  delete s.comments; delete s.reactions;     // a copy starts without the original's comments
   return s;
 }
 
@@ -118,6 +120,15 @@ export function fixDeck(d) {
     };
     if (typeof s.layout === 'string' && s.layout) out.layout = s.layout;
     if (s.free) out.free = true;
+    // comments and reactions travel with the deck (in copies sent or saved)
+    if (Array.isArray(s.comments)) {
+      const c = s.comments.filter(x => x && String(x.text || '').trim()).slice(0, 200).map(x => ({ id: String(x.id || uid()), by: String(x.by || '').slice(0, 60), text: String(x.text).slice(0, 2000), at: num(x.at, Date.now()), ...(x.done ? { done: true } : {}), ...(x.re ? { re: String(x.re) } : {}) }));
+      if (c.length) out.comments = c;
+    }
+    if (Array.isArray(s.reactions)) {
+      const r = s.reactions.filter(x => x && REACTIONS.includes(x.e)).slice(0, 500).map(x => ({ e: x.e, by: String(x.by || '').slice(0, 60) }));
+      if (r.length) out.reactions = r;
+    }
     return out;
   });
   const st = d.setup && typeof d.setup === 'object' ? d.setup : {};

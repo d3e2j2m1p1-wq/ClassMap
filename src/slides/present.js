@@ -1,90 +1,255 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Slides: present mode. Full screen, one slide at a time, scaled to fit.
-//  Next: → ↓ Space Page Down, a click or tap on the right, a swipe left.
-//  Back: ← ↑ Page Up, a click or tap on the left, a swipe right.   Home / End. Esc leaves.
-//  Clickers send Page Up/Page Down, so they work too.
+//  ClassMap Slides: present mode. Full screen, one slide at a time, scaled to fit any screen
+//  (a laptop, a projector, an iPad). Works offline.
+//  Next: → ↓ Space Page Down N, a tap on the right, a swipe left.   Back: ← ↑ Page Up P, a tap on
+//  the left, a swipe right.   Home / End, or a slide number then Enter.   Esc leaves.
+//  Clickers send Page Up/Page Down (and B or . for black), so they work too.
+//  B or . black screen · W or , white screen · L laser pointer · S spotlight · D draw (Apple Pencil,
+//  a finger or the mouse) · E wipe the drawing.
+//  Presenter view (notes, timer, next slide) runs in a second window and stays in step through a
+//  BroadcastChannel; a phone can be the clicker (clicker.js). The audience sees neither.
 // ═══════════════════════════════════════════════
 import { t } from './i18n.js';
 import { esc, ICONS } from './ui.js';
-import { FORMATS } from './model.js';
-import { renderSlide, fitText, ensureFonts } from './render.js';
+import { FORMATS, slideTitle } from './model.js';
+import { renderSlide, fitText, ensureFonts, thumb } from './render.js';
+import { strokePath } from './blocks.js';
+import { hostClicker, clickerDialog } from './clicker.js';
+
+export const CHANNEL = 'classmap-slides-present';
+const PEN = [['#F25F6B', 'Coral'], ['#F5C065', 'Yellow'], ['#3FE0D0', 'Teal'], ['#FFFFFF', 'White'], ['#111111', 'Black']];
+const svgI = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  full: svgI('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  laser: svgI('<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'),
+  spot: svgI('<circle cx="12" cy="12" r="5"/><path d="M3 3h18v18H3z" opacity=".4"/>'),
+  pen: svgI('<path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/>'),
+  wipe: svgI('<path d="M4 20h16M7 16l9-9 3 3-9 9H7v-3z"/>'),
+  black: svgI('<rect x="3" y="5" width="18" height="14" rx="2" fill="currentColor"/>'),
+  presenter: svgI('<rect x="2" y="4" width="12" height="9" rx="1.5"/><path d="M16 7h6v10h-9v-2"/><path d="M6 17h4M8 13v4"/>'),
+  phone: svgI('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
+};
 
 export function present(deck, start = 0, onExit = () => {}) {
-  const f = FORMATS[deck.format];
+  const f = FORMATS[deck.format] || FORMATS.slides16;
   let i = Math.max(0, Math.min(start, deck.slides.length - 1));
+  let screen = '', tool = '', pen = PEN[0][0], typed = '', typedT = 0, k = 1;
+  const ink = new Map();               // slide id → strokes (in slide pixels), for this showing only
   const ov = document.createElement('div');
   ov.className = 'sl-present' + (f.fixed ? '' : ' fluid');
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-modal', 'true');
   ov.setAttribute('aria-label', t('Presenting “{}”', deck.title || t('Untitled deck')));
   ov.tabIndex = -1;
-  ov.innerHTML = `<div class="sl-present-stage"></div>
+  const b = (a, icon, label, extra = '') => `<button type="button" class="sl-present-btn" data-a="${a}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${icon}</button>`;
+  ov.innerHTML = `<div class="sl-present-stage"><canvas class="sl-ink" aria-hidden="true"></canvas></div>
+    <div class="sl-laser" hidden></div><div class="sl-spot" hidden></div><div class="sl-blank" hidden></div>
+    <div class="sl-present-goto" hidden></div>
     <div class="sl-present-bar">
-      <button type="button" class="sl-present-btn" data-a="prev" aria-label="${esc(t('Previous slide'))}">${ICONS.prev}</button>
+      <div class="sl-present-peek" aria-hidden="true"><span>${esc(t('Next'))}</span><div class="sl-peek-pic"></div></div>
+      ${b('prev', ICONS.prev, t('Previous slide'))}
       <span class="sl-present-count" aria-live="polite"></span>
-      <button type="button" class="sl-present-btn" data-a="next" aria-label="${esc(t('Next slide'))}">${ICONS.next}</button>
-      <button type="button" class="sl-present-btn" data-a="exit" aria-label="${esc(t('Stop presenting'))}">${ICONS.close}</button>
+      ${b('next', ICONS.next, t('Next slide'))}
+      <span class="sl-present-sep"></span>
+      ${b('laser', I.laser, t('Laser pointer (L)'), 'aria-pressed="false"')}
+      ${b('spot', I.spot, t('Spotlight (S)'), 'aria-pressed="false"')}
+      ${b('pen', I.pen, t('Draw on the slide (D)'), 'aria-pressed="false"')}
+      <span class="sl-pen-colors" hidden>${PEN.map(([c, n]) => `<button type="button" class="sl-pen-c" data-c="${c}" style="background:${c}" aria-label="${esc(t(n))}" aria-pressed="${c === pen}"></button>`).join('')}${b('wipe', I.wipe, t('Wipe the drawing (E)'))}</span>
+      ${b('black', I.black, t('Black screen (B)'), 'aria-pressed="false"')}
+      <span class="sl-present-sep"></span>
+      ${b('full', I.full, t('Full screen (F)'))}
+      ${b('presenter', I.presenter, t('Presenter view: notes, timer and the next slide, in another window'))}
+      ${b('phone', I.phone, t('Use a phone as the clicker'))}
+      ${b('exit', ICONS.close, t('Stop presenting'))}
     </div>`;
   document.body.append(ov);
-  const stage = ov.querySelector('.sl-present-stage');
+  const stage = ov.querySelector('.sl-present-stage'), canvas = ov.querySelector('.sl-ink'), g = canvas.getContext('2d');
+  const q = s => ov.querySelector(s);
+  const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null;
+  let clicker = null, clickBox = null;
 
+  const state = () => ({ t: 'state', deck: deck.id, i, n: deck.slides.length, screen });
+  const tell = () => {
+    chan?.postMessage(state());
+    const s = deck.slides[i], nx = deck.slides[i + 1];
+    clicker?.state({ i, n: deck.slides.length, title: slideTitle(s), notes: s.notes || '', next: nx ? slideTitle(nx) || t('Slide {}', i + 2) : '' });
+  };
   const draw = () => {
-    stage.innerHTML = '';
+    [...stage.children].forEach(c => { if (c !== canvas) c.remove(); });
     const s = renderSlide(deck, deck.slides[i]);
-    stage.append(s);
+    stage.prepend(s);
     fitText(s);
     fit();
-    ov.querySelector('.sl-present-count').textContent = t('{} of {}', i + 1, deck.slides.length);
-    // the next slide's pictures, so moving on is instant
-    const n = deck.slides[i + 1];
-    if (n) renderSlide(deck, n);
+    q('.sl-present-count').textContent = t('{} of {}', i + 1, deck.slides.length);
+    const nx = deck.slides[i + 1], peek = q('.sl-peek-pic');
+    peek.innerHTML = '';
+    if (nx) peek.append(thumb(deck, nx, 140)); else peek.textContent = t('The end');
+    tell();
   };
   const fit = () => {
     const s = stage.firstChild;
-    if (!s) return;
+    if (!s || s === canvas) return;
     const W = ov.clientWidth, H = ov.clientHeight;
-    const k = f.fixed ? Math.min(W / f.w, H / f.h) : Math.min(W / f.w, 1.6);
+    k = f.fixed ? Math.min(W / f.w, H / f.h) : Math.min(W / f.w, 1.6);
     s.style.transform = `scale(${k})`;
+    const h = (f.fixed ? f.h : s.offsetHeight);
     stage.style.width = f.w * k + 'px';
-    stage.style.height = (f.fixed ? f.h : s.offsetHeight) * k + 'px';
+    stage.style.height = h * k + 'px';
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(f.w * k * dpr); canvas.height = Math.round(h * k * dpr);
+    canvas.style.width = f.w * k + 'px'; canvas.style.height = h * k + 'px';
+    paintInk();
     ov.scrollTop = 0;
   };
-  const go = d => { const j = i + d; if (j < 0 || j >= deck.slides.length) return; i = j; draw(); };
+  // ── drawing on the slide ──
+  const strokes = () => { const id = deck.slides[i].id; if (!ink.has(id)) ink.set(id, []); return ink.get(id); };
+  function paintInk(live) {
+    const dpr = canvas.width / (f.w * k || 1);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    for (const s of [...(ink.get(deck.slides[i]?.id) || []), ...(live ? [live] : [])]) {
+      g.strokeStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.stroke(new Path2D(strokePath(s.pts)));
+    }
+  }
+  let cur = null, penSeen = false;
+  const at = e => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / k), Math.round((e.clientY - r.top) / k), 50]; };
+  canvas.addEventListener('pointerdown', e => {
+    if (tool !== 'pen') return;
+    if (e.pointerType === 'pen') penSeen = true; else if (e.pointerType === 'touch' && penSeen) return;
+    e.preventDefault(); e.stopPropagation();
+    canvas.setPointerCapture(e.pointerId);
+    cur = { c: pen, w: Math.max(3, 6 / Math.max(0.5, k) * (e.pointerType === 'pen' ? 0.5 + (e.pressure || 0.5) : 1)), pts: at(e), id: e.pointerId };
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!cur || e.pointerId !== cur.id) return;
+    for (const x of e.getCoalescedEvents?.() || [e]) cur.pts.push(...at(x));
+    paintInk(cur);
+  });
+  const endStroke = e => { if (!cur || e.pointerId !== cur.id) return; e.stopPropagation(); const { id, ...s } = cur; void id; strokes().push(s); cur = null; paintInk(); };
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+
+  // ── tools ──
+  const setTool = x => {
+    tool = tool === x ? '' : x;
+    ov.dataset.tool = tool;
+    for (const a of ['laser', 'spot', 'pen']) q(`[data-a="${a}"]`).setAttribute('aria-pressed', String(tool === a));
+    q('.sl-pen-colors').hidden = tool !== 'pen';
+    q('.sl-laser').hidden = tool !== 'laser';
+    q('.sl-spot').hidden = tool !== 'spot';
+  };
+  const setScreen = x => {
+    screen = screen === x ? '' : x;
+    const bl = q('.sl-blank');
+    bl.hidden = !screen;
+    bl.className = 'sl-blank ' + screen;
+    q('[data-a="black"]').setAttribute('aria-pressed', String(screen === 'black'));
+    tell();
+  };
+  ov.addEventListener('pointermove', e => {
+    if (tool === 'laser') { const l = q('.sl-laser'); l.style.left = e.clientX + 'px'; l.style.top = e.clientY + 'px'; }
+    if (tool === 'spot') { const r = Math.round(Math.min(innerWidth, innerHeight) * 0.17); q('.sl-spot').style.background = `radial-gradient(circle at ${e.clientX}px ${e.clientY}px, transparent ${r}px, rgba(0,0,0,0.78) ${r + 3}px)`; }
+  });
+
+  const go = d => { const j = i + d; if (screen) { setScreen(screen); return; } if (j < 0 || j >= deck.slides.length) return; i = j; draw(); };
+  const goTo = j => { if (j >= 0 && j < deck.slides.length) { if (screen) setScreen(screen); i = j; draw(); } };
+  const command = (c, arg) => {
+    if (c === 'next') go(1); else if (c === 'prev') go(-1);
+    else if (c === 'first') goTo(0); else if (c === 'last') goTo(deck.slides.length - 1);
+    else if (c === 'go') goTo(+arg);
+    else if (c === 'black' || c === 'white') setScreen(c);
+    else if (c === 'exit') exit();
+  };
   const exit = () => {
     removeEventListener('keydown', key, true);
     removeEventListener('resize', fit);
     document.removeEventListener('fullscreenchange', onFs);
+    chan?.postMessage({ t: 'state', deck: deck.id, ended: true });
+    chan?.close();
+    clicker?.stop();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     ov.remove();
     onExit(i);
   };
   const key = e => {
-    const k = e.key;
+    const k0 = e.key;
+    if (e.target.closest?.('.sl-present-stage :is(input, textarea)')) return;
     // Space and Enter press a focused button, tab or toggle on the slide
-    if ((k === ' ' || k === 'Enter') && e.target.closest?.('.sl-present-stage :is(button, summary, a, video)')) return;
-    if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter', 'n'].includes(k)) { e.preventDefault(); go(1); }
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p'].includes(k)) { e.preventDefault(); go(-1); }
-    else if (k === 'Home') { e.preventDefault(); i = 0; draw(); }
-    else if (k === 'End') { e.preventDefault(); i = deck.slides.length - 1; draw(); }
-    else if (k === 'Escape') { e.preventDefault(); exit(); }
+    if ((k0 === ' ' || k0 === 'Enter') && e.target.closest?.('.sl-present-stage :is(button, summary, a, video), .sl-present-bar button, .sl-clicker-box button')) return;
+    if (/^\d$/.test(k0)) { typed = (typed + k0).slice(-3); const gt = q('.sl-present-goto'); gt.hidden = false; gt.textContent = t('Go to slide {}', typed); clearTimeout(typedT); typedT = setTimeout(() => { typed = ''; gt.hidden = true; }, 2500); e.preventDefault(); }
+    else if (k0 === 'Enter' && typed) { e.preventDefault(); goTo(+typed - 1); typed = ''; q('.sl-present-goto').hidden = true; }
+    else if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter', 'n', 'N'].includes(k0)) { e.preventDefault(); go(1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k0)) { e.preventDefault(); go(-1); }
+    else if (k0 === 'Home') { e.preventDefault(); goTo(0); }
+    else if (k0 === 'End') { e.preventDefault(); goTo(deck.slides.length - 1); }
+    else if (['b', 'B', '.'].includes(k0)) { e.preventDefault(); setScreen('black'); }
+    else if (['w', 'W', ','].includes(k0)) { e.preventDefault(); setScreen('white'); }
+    else if (k0 === 'l' || k0 === 'L') setTool('laser');
+    else if (k0 === 's' || k0 === 'S') setTool('spot');
+    else if (k0 === 'd' || k0 === 'D') setTool('pen');
+    else if (k0 === 'e' || k0 === 'E') { strokes().length = 0; paintInk(); }
+    else if (k0 === 'F5') e.preventDefault();          // some clickers send F5: don't reload the page
+    else if (k0 === 'f' || k0 === 'F') toggleFull();
+    else if (k0 === 'Escape') { e.preventDefault(); if (clickBox) closeClicker(); else if (tool) setTool(tool); else if (screen) setScreen(screen); else exit(); }
     e.stopPropagation();
   };
-  // leaving full screen with the browser's own Esc also ends presenting
-  let wasFs = false;
-  const onFs = () => { if (document.fullscreenElement) wasFs = true; else if (wasFs) exit(); };
+  // Leaving full screen with the browser's own Esc also ends presenting. But browsers also leave
+  // full screen when a window opens (presenter view): that keeps presenting, and F goes back.
+  let wasFs = false, popupAt = 0;
+  const onFs = () => {
+    if (document.fullscreenElement) { wasFs = true; return; }
+    if (wasFs && Date.now() - popupAt > 2500) exit();
+    wasFs = false;
+  };
+  const toggleFull = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else ov.requestFullscreen?.().catch(() => {}); };
   addEventListener('keydown', key, true);
   addEventListener('resize', fit);
   document.addEventListener('fullscreenchange', onFs);
 
-  ov.querySelector('.sl-present-bar').addEventListener('click', e => {
-    const a = e.target.closest('button')?.dataset.a;
-    if (a === 'prev') go(-1); if (a === 'next') go(1); if (a === 'exit') exit();
+  // ── presenter view and the phone clicker ──
+  chan?.addEventListener('message', ev => {
+    const m = ev.data;
+    if (m?.deck !== deck.id) return;
+    if (m.t === 'hello') tell();
+    if (m.t === 'cmd') command(m.c, m.i);
   });
-  // tap or click: left third back, the rest forward (links still work)
+  const openPresenter = () => {
+    popupAt = Date.now();
+    const w = window.open(`/slides/#presenter=${encodeURIComponent(deck.id)}`, 'cm-presenter-' + deck.id, 'popup,width=1180,height=760');
+    if (!w) { q('.sl-present-goto').hidden = false; q('.sl-present-goto').textContent = t('Allow pop-ups for this site to open presenter view.'); setTimeout(() => { q('.sl-present-goto').hidden = true; }, 4000); }
+  };
+  const closeClicker = () => { clickBox?.el.remove(); clickBox = null; ov.focus(); };
+  const openClicker = () => {
+    if (clickBox) { closeClicker(); return; }
+    clicker ||= hostClicker({
+      code: c => clickBox?.show(c), phone: (n, w) => clickBox?.phone(n, w), allowed: () => { clickBox?.allowed(); tell(); },
+      left: () => clickBox?.left(), error: m => clickBox?.error(m), cmd: c => command(c),
+    });
+    clickBox = clickerDialog(clicker, closeClicker);
+    ov.append(clickBox.el);
+  };
+
+  ov.querySelector('.sl-present-bar').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.c) { pen = btn.dataset.c; ov.querySelectorAll('.sl-pen-c').forEach(x => x.setAttribute('aria-pressed', String(x === btn))); return; }
+    const a = btn.dataset.a;
+    if (a === 'prev') go(-1); if (a === 'next') go(1); if (a === 'exit') exit();
+    if (a === 'laser' || a === 'spot' || a === 'pen') setTool(a);
+    if (a === 'wipe') { strokes().length = 0; paintInk(); }
+    if (a === 'black') setScreen('black');
+    if (a === 'presenter') openPresenter();
+    if (a === 'phone') openClicker();
+    if (a === 'full') toggleFull();
+  });
+  q('.sl-blank').addEventListener('click', () => setScreen(screen));
+  // tap or click: left third back, the rest forward (links, buttons and drawing still work)
   let sx = 0, sy = 0, st = 0;
   ov.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = Date.now(); });
   ov.addEventListener('pointerup', e => {
-    if (e.target.closest('.sl-present-bar, a, button, summary, details, video, iframe, input, .sl-tabs, .sl-embed, .sl-table-wrap')) return;
+    if (tool === 'pen' || e.target.closest('.sl-present-bar, .sl-clicker-box, .sl-blank, a, button, summary, details, video, iframe, input, .sl-tabs, .sl-embed, .sl-table-wrap, .sl-classroom')) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); return; }
     if (Date.now() - st < 500 && Math.hypot(dx, dy) < 10 && f.fixed) go(e.clientX < innerWidth / 3 ? -1 : 1);
@@ -94,11 +259,10 @@ export function present(deck, start = 0, onExit = () => {}) {
     const a = e.target.closest('[data-goto]');
     if (!a) return;
     e.preventDefault();
-    const j = deck.slides.findIndex(s => s.id === a.dataset.goto);
-    if (j >= 0) { i = j; draw(); }
+    goTo(deck.slides.findIndex(s => s.id === a.dataset.goto));
   });
   draw();
-  ensureFonts(deck).then(() => { const s = stage.firstChild; if (s) { fitText(s); fit(); } });
+  ensureFonts(deck).then(() => { const s = stage.firstChild; if (s && s !== canvas) { fitText(s); fit(); } });
   ov.focus();
   ov.requestFullscreen?.().catch(() => {});
   return { exit, get index() { return i; } };

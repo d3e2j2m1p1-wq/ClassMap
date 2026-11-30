@@ -15,7 +15,7 @@ import { mergeData } from '../storage/merge.js';
 import { CLASS_COLORS, normalizeLandingData, saveLandingData } from '../storage/landingData.js';
 import { editorOpen, flushSave } from '../storage/autosave.js';
 import { markSent } from './shareNudge.js';
-import { CODE_LEN, CODE_MINUTES, cleanCode, deviceName, formatCode, receiveLink, startReceiving, startSending } from './transfer.js';
+import { CODE_LEN, CODE_MINUTES, cleanCode, deviceName, formatCode, receiveLink, sameApp, startReceiving, startSending, wrongAppMessage } from './transfer.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -233,8 +233,13 @@ export function startSendFlow(payload) {
   };
   session = startSending(payload, {
     code: (code, at) => { expiresAt = at; showCode(); },
-    peer: (name, words) => {
+    peer: (name, words, theirApp) => {
       clearInterval(tick);
+      if (!sameApp('seating', theirApp)) {
+        body.innerHTML = `<p class="sh-err">${esc(wrongAppMessage(theirApp, 'seating', true))}</p><div class="sh-actions"><button class="rc-btn" id="shOk">Close</button></div>`;
+        body.querySelector('#shOk').onclick = closeShare;
+        return;
+      }
       body.innerHTML = `
         <p><b>${esc(name)}</b> connected.</p>
         <p>Check that <b>both screens</b> show the same words:</p>
@@ -254,7 +259,7 @@ export function startSendFlow(payload) {
       if (b) b.style.width = Math.round(f * 100) + '%';
     },
     left: () => { body.insertAdjacentHTML('afterbegin', '<p class="sh-err">The other device left. Waiting for someone to use the code again…</p>'); showCode(); },
-    declined: () => { body.innerHTML = '<p class="sh-err">They chose not to receive it.</p><div class="sh-actions"><button class="rc-btn" id="shOk">Close</button></div>'; body.querySelector('#shOk').onclick = closeShare; },
+    declined: theirApp => { body.innerHTML = `<p class="sh-err">${esc(theirApp ? wrongAppMessage(theirApp, 'seating', true) : 'They chose not to receive it.')}</p><div class="sh-actions"><button class="rc-btn" id="shOk">Close</button></div>`; body.querySelector('#shOk').onclick = closeShare; },
     sent: () => {
       session = null;
       body.innerHTML = `<p class="sh-ok">✓ Sent. It's on the other device now.</p><div class="sh-actions"><button class="rc-btn primary" id="shOk">Done</button></div>`;
@@ -267,7 +272,7 @@ export function startSendFlow(payload) {
       body.querySelector('#shOk').onclick = closeShare;
       body.querySelector('#shAgain').onclick = () => startSendFlow(payload);
     },
-  });
+  }, 'seating');
 }
 
 export function openReceive(prefill = '') {
@@ -305,8 +310,9 @@ export function openReceive(prefill = '') {
         closeShare();
         await addReceived(payload);
       },
+      wrongApp: theirApp => { session = null; body.innerHTML = `<p class="sh-err">${esc(wrongAppMessage(theirApp, 'seating', false))}</p>`; },
       error: msg => { session = null; body.innerHTML = `<p class="sh-err">${esc(msg)}</p>`; },
-    });
+    }, 'seating');
   };
   box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); go(); });
   input.focus();

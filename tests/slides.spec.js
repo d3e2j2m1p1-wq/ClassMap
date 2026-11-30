@@ -1,7 +1,8 @@
-// ClassMap Slides (classmap.dev/slides) — browser tests (Phases 1–4)
+// ClassMap Slides (classmap.dev/slides) — browser tests (Phases 1–6)
 import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'url';
 import { readFileSync } from 'fs';
+import { isAbsolute } from 'path';
 import { THEMES, textPairs, contrast, buildTheme } from '../src/slides/themes.js';
 import { LAYOUTS } from '../src/slides/layouts.js';
 import JSZip from 'jszip';
@@ -396,6 +397,10 @@ test('slides: opens offline after a first visit (built site)', async ({ browser 
   await expect(page.locator('.sl-card')).toContainText('Offline deck');
   await page.locator('.sl-card-open').click();
   await expect(page.locator('#editor')).toBeVisible();
+  // and presents, still offline
+  await page.click('.sl-present-btn-top');
+  await expect(page.locator('.sl-present-stage > .sl-slide')).toBeVisible();
+  await page.keyboard.press('Escape');
   await ctx.setOffline(false);
   await ctx.close();
 });
@@ -655,8 +660,8 @@ test('slides: Page setup — header, footer, slide numbers and margins, on the s
   // in present mode too
   await strip(page).nth(1).click();
   await page.click('.sl-present-btn-top');
-  await expect(page.locator('.sl-present .ch-footer')).toHaveText('Room 12');
-  await expect(page.locator('.sl-present .ch-number')).toHaveText('2');
+  await expect(page.locator('.sl-present-stage .ch-footer')).toHaveText('Room 12');
+  await expect(page.locator('.sl-present-stage .ch-number')).toHaveText('2');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(800);
   await page.reload();
@@ -799,11 +804,11 @@ test('slides: an embed asks nothing of another site until its cover is tapped', 
   await page.locator('.sl-card-open').click();
   await page.click('.sl-present-btn-top');
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.sl-present .sl-embed-cover')).toBeVisible();
+  await expect(page.locator('.sl-present-stage .sl-embed-cover')).toBeVisible();
   await page.waitForTimeout(500);
   expect(outside).toEqual([]);
   // the tap loads it, from the privacy-enhanced player
-  await page.locator('.sl-present .sl-embed-load').click();
+  await page.locator('.sl-present-stage .sl-embed-load').click();
   await expect(page.locator('.sl-present iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
   await expect.poll(() => outside).toContain('www.youtube-nocookie.com');
   expect(errors).toEqual([]);
@@ -928,7 +933,7 @@ test('slides: Sources slide, reading level, Graphic format', async ({ page }) =>
 const FX = f => fileURLToPath(new globalThis.URL('./fixtures/' + f, import.meta.url));
 // every word and picture a PowerPoint holds, read straight from its files
 async function pptxContent(file) {
-  const zip = await JSZip.loadAsync(readFileSync(FX(file)));
+  const zip = await JSZip.loadAsync(readFileSync(isAbsolute(file) ? file : FX(file)));
   const words = [], unxml = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
   let pictures = 0;
   const slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n));
@@ -1037,14 +1042,15 @@ test('slides: paste in text (keep wording or short points); text, Word and PDF f
   await strip(page).nth(2).click();
   await expect(stage(page).locator('.sl-table td').first()).toHaveText('Roots');
   await expect(stage(page).locator('.sl-img img')).toHaveAttribute('src', /^blob:/);
-  // a PDF, both ways
+  // a PDF, both ways, in a browser without the newest JavaScript (like Safari on an iPad)
+  await page.addInitScript(() => { delete Map.prototype.getOrInsertComputed; delete WeakMap.prototype.getOrInsertComputed; delete Map.prototype.getOrInsert; delete WeakMap.prototype.getOrInsert; });
   await page.goto(URL);
   await importAs(page, 'weather.pdf', 'keep');
-  await expect(strip(page)).toHaveCount(2);
+  await expect(strip(page)).toHaveCount(2, { timeout: 30000 });       // the first PDF on a cold machine loads the PDF reader
   await expect(stage(page).locator('.sl-img img')).toHaveAttribute('alt', /Weather Watch/);
   await page.goto(URL);
   await importAs(page, 'weather.pdf', 'restyle');
-  await expect(stage(page).locator('h1')).toHaveText('Weather Watch');
+  await expect(stage(page).locator('h1')).toHaveText('Weather Watch', { timeout: 30000 });
   await strip(page).nth(1).click();
   await expect(stage(page).locator('h2')).toHaveText('Types of clouds');
   await expect(stage(page).locator('li')).toHaveCount(3);
@@ -1174,8 +1180,8 @@ test('slides: make a copy as a student version, handout or social size; My templ
   await expect(stage(page)).toContainText('Answer: ________');
   await expect(stage(page)).not.toContainText('five halves');
   await page.click('.sl-present-btn-top');
-  await page.locator('.sl-present summary').click();
-  await expect(page.locator('.sl-present .sl-toggle-body')).toHaveText('Write your answer here.');
+  await page.locator('.sl-present-stage summary').click();
+  await expect(page.locator('.sl-present-stage .sl-toggle-body')).toHaveText('Write your answer here.');
   await page.keyboard.press('Escape');
   // the original is unchanged
   await page.click('.sl-back');
@@ -1216,4 +1222,825 @@ test('slides: make a copy as a student version, handout or social size; My templ
   await expect(page.locator('.sl-deck-title')).toHaveValue('Field trip');
   await expect(stage(page)).toHaveClass(/fmt-page/);
   expect(errors).toEqual([]);
+});
+
+// ═══════════════ Phase 5: presenting and the classroom ═══════════════
+// a deck of three slides with speaker notes
+async function threeSlides(page) {
+  await newDeck(page, 'Rivers');
+  await page.keyboard.type(' today');
+  for (const [title, notes] of [['Where rivers start', 'Ask who has seen a spring.'], ['Where rivers end', 'Show the delta photo.']]) {
+    await page.click('[data-a="add-slide"]');
+    await page.keyboard.type(title);
+    await page.click('[data-a="notes"]');
+    await page.fill('.sl-notes-text', notes);
+    await page.click('[data-a="notes"]');
+  }
+  await strip(page).first().click();
+  await page.waitForTimeout(700);
+}
+const count = page => page.locator('.sl-present-count');
+
+test('slides: present mode — clicker keys, slide numbers, black and white screens, the next-slide peek, any screen size', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.click('.sl-present-btn-top');
+  await expect(count(page)).toHaveText('1 of 3');
+  await page.keyboard.press('PageDown');                  // what clickers send
+  await expect(count(page)).toHaveText('2 of 3');
+  await page.keyboard.press('PageUp');
+  await expect(count(page)).toHaveText('1 of 3');
+  await page.keyboard.press('3');
+  await expect(page.locator('.sl-present-goto')).toHaveText('Go to slide 3');
+  await page.keyboard.press('Enter');
+  await expect(count(page)).toHaveText('3 of 3');
+  await page.keyboard.press('b');
+  await expect(page.locator('.sl-blank.black')).toBeVisible();
+  await page.keyboard.press('PageUp');                     // the first press only brings the slide back
+  await expect(page.locator('.sl-blank')).toBeHidden();
+  await expect(count(page)).toHaveText('3 of 3');
+  await page.keyboard.press('w');
+  await expect(page.locator('.sl-blank.white')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sl-blank')).toBeHidden();
+  await expect(page.locator('.sl-present')).toBeVisible();
+  // some clickers send F5: it mustn't reload the page
+  await page.evaluate(() => { window.__still = true; });
+  await page.keyboard.press('F5');
+  expect(await page.evaluate(() => window.__still)).toBe(true);
+  // the next slide, shown to the presenter on the bar
+  await page.keyboard.press('Home');
+  await page.hover('.sl-present-bar');
+  await expect(page.locator('.sl-present-peek')).toBeVisible();
+  await expect(page.locator('.sl-present-peek .sl-slide')).toContainText('Where rivers start');
+  // fits a laptop, a projector and a small screen, slide and all
+  for (const [w, h] of [[1280, 800], [1920, 1080], [1024, 768]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(200);
+    const r = await page.locator('.sl-present-stage > .sl-slide').boundingBox();
+    expect(r.width).toBeLessThanOrEqual(w + 1);
+    expect(r.height).toBeLessThanOrEqual(h + 1);
+    expect(Math.max(r.width / w, r.height / h)).toBeGreaterThan(0.98);   // as big as it can be
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sl-present')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('slides: presenting on an iPad — swipe to move on, draw on the slide with a finger or Pencil', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.locator('.sl-present-btn-top').tap();
+  await expect(count(page)).toHaveText('1 of 3');
+  // a swipe left (pointer events, as touch sends them)
+  const swipe = async (x0, x1) => page.evaluate(([a, b]) => {
+    const t = document.querySelector('.sl-present-stage');
+    const ev = (type, x) => t.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 400, pointerType: 'touch', isPrimary: true }));
+    ev('pointerdown', a); ev('pointerup', b);
+  }, [x0, x1]);
+  await swipe(900, 300);
+  await expect(count(page)).toHaveText('2 of 3');
+  await swipe(300, 900);
+  await expect(count(page)).toHaveText('1 of 3');
+  // a tap on the right third
+  await page.tap('.sl-present-stage', { position: { x: 900, y: 300 } });
+  await expect(count(page)).toHaveText('2 of 3');
+  // the laser and the spotlight follow the pointer
+  await page.keyboard.press('l');
+  await page.mouse.move(400, 300);
+  await expect(page.locator('.sl-laser')).toBeVisible();
+  expect(await page.locator('.sl-laser').evaluate(e => e.style.left)).toBe('400px');
+  await page.keyboard.press('s');
+  await expect(page.locator('.sl-spot')).toBeVisible();
+  await expect(page.locator('.sl-laser')).toBeHidden();
+  // draw: a stroke stays on its own slide
+  await page.keyboard.press('d');
+  await expect(page.locator('[data-a="pen"]')).toHaveAttribute('aria-pressed', 'true');
+  const box = await page.locator('.sl-ink').boundingBox();
+  await page.mouse.move(box.x + 200, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 500, box.y + 300, { steps: 10 });
+  await page.mouse.up();
+  const inked = () => page.locator('.sl-ink').evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; });
+  expect(await inked()).toBe(true);
+  await expect(count(page)).toHaveText('2 of 3');           // drawing didn't move the slide on
+  await page.keyboard.press('ArrowRight');
+  expect(await inked()).toBe(false);
+  await page.keyboard.press('ArrowLeft');
+  expect(await inked()).toBe(true);
+  await page.keyboard.press('e');
+  expect(await inked()).toBe(false);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+// Full screen as real Chrome does it, including leaving full screen when the page opens a window
+const realFullscreen = () => {
+  let el = null;
+  const fire = () => setTimeout(() => document.dispatchEvent(new Event('fullscreenchange')), 0);
+  Object.defineProperty(Document.prototype, 'fullscreenElement', { get: () => el, configurable: true });
+  Element.prototype.requestFullscreen = function () { el = this; fire(); return Promise.resolve(); };
+  Document.prototype.exitFullscreen = function () { el = null; fire(); return Promise.resolve(); };
+  const open = window.open;
+  window.open = function (...a) { const w = open.apply(this, a); if (el) { el = null; fire(); } return w; };
+};
+test('slides: presenter view — a second window with notes, timer and next slide, in step both ways', async ({ page, context }) => {
+  const errors = watch(page);
+  await page.addInitScript(realFullscreen);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.click('.sl-present-btn-top');
+  const pop = context.waitForEvent('page');
+  await page.click('.sl-present-bar [data-a="presenter"]');
+  const pv = await pop;
+  const pvErrors = watch(pv);
+  await expect(page.locator('.sl-present')).toBeVisible();                         // still presenting, out of full screen
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(pv.locator('.sl-pv-link')).toHaveText('In step with the presentation');
+  await expect(pv.locator('.sl-pv-count')).toHaveText('1 of 3');
+  await expect(pv.locator('.sl-pv-next .sl-slide')).toContainText('Where rivers start');
+  // the presenter's Next moves the audience's slide
+  await pv.click('.sl-pv-bar [data-a="next"]');
+  await expect(count(page)).toHaveText('2 of 3');
+  await expect(pv.locator('.sl-pv-notes')).toHaveText('Ask who has seen a spring.');
+  // and the audience window's keys move the presenter's view
+  await page.bringToFront();
+  await page.keyboard.press('ArrowRight');
+  await expect(pv.locator('.sl-pv-count')).toHaveText('3 of 3');
+  await expect(pv.locator('.sl-pv-notes')).toHaveText('Show the delta photo.');
+  await expect(pv.locator('.sl-pv-next')).toContainText('The end');
+  // black screen from the presenter
+  await pv.click('.sl-pv-bar [data-a="black"]');
+  await expect(page.locator('.sl-blank.black')).toBeVisible();
+  await expect(pv.locator('.sl-pv-screen')).toHaveText('The screen is black');
+  // a timer, and the time on each slide
+  await expect(pv.locator('.sl-pv-elapsed')).not.toHaveText('');
+  await pv.click('.sl-pv-times summary');
+  await expect(pv.locator('.sl-pv-times tr')).toHaveCount(4);
+  // F goes back to full screen (on the projector, say); the browser's own Esc leaving it ends presenting
+  await page.bringToFront();
+  await page.waitForTimeout(2600);
+  await page.keyboard.press('f');
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  // leaving the presentation tells the presenter window
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(pv.locator('.sl-pv-link')).toHaveText('The presentation has ended');
+  // on its own, it's for rehearsing
+  await pv.reload();
+  await expect(pv.locator('.sl-pv-link')).toHaveText('Rehearsing: no presentation open');
+  await pv.keyboard.press('ArrowRight');
+  await expect(pv.locator('.sl-pv-count')).toHaveText('2 of 3');
+  expect(errors).toEqual([]);
+  expect(pvErrors).toEqual([]);
+});
+
+test('slides: a phone as the clicker, locked through the relay, allowed by the computer', async ({ page, browser }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.click('.sl-present-btn-top');
+  await page.click('.sl-present-bar [data-a="phone"]');
+  await expect(page.locator('.sl-clicker-code')).toHaveText(/^[2-9A-Z]{3}-[2-9A-Z]{3}$/);
+  await expect(page.locator('.sl-clicker-qr svg')).toBeVisible();
+  const code = (await page.locator('.sl-clicker-code').textContent()).replace('-', '');
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await phoneCtx.newPage();
+  const phoneErrors = watch(phone);
+  await phone.goto(URL + '#clicker=' + code);
+  // the computer has to allow it; both show the same two words
+  await expect(page.locator('.sl-clicker-phone')).toContainText('wants to connect');
+  const words = (await page.locator('.sl-clicker-phone').textContent()).match(/show: (\w+ \w+)/)[1];
+  await expect(phone.locator('.sl-phone-words')).toContainText(words);
+  await expect(phone.locator('.sl-phone-btns')).toHaveCSS('pointer-events', 'none');
+  await page.click('.sl-clicker-allow');
+  await expect(phone.locator('.sl-phone-status')).toHaveText('Connected');
+  await expect(phone.locator('.sl-phone-count')).toHaveText('1 of 3');
+  await page.keyboard.press('Escape');                      // close the box; keep presenting
+  await phone.locator('[data-c="next"]').tap();
+  await expect(count(page)).toHaveText('2 of 3');
+  await expect(phone.locator('.sl-phone-notes')).toHaveText('Ask who has seen a spring.');
+  await expect(phone.locator('.sl-phone-next')).toHaveText('Next: Where rivers end');
+  await phone.locator('[data-c="black"]').tap();
+  await expect(page.locator('.sl-blank.black')).toBeVisible();
+  await phone.locator('[data-c="next"]').tap();             // brings the slide back
+  await expect(page.locator('.sl-blank')).toBeHidden();
+  // the phone sleeps and wakes: it reconnects by itself and is still allowed
+  await phone.reload();
+  await expect(phone.locator('.sl-phone-status')).toHaveText(/Connected|Waiting/);
+  await expect(phone.locator('.sl-phone-status')).toHaveText('Waiting for the computer to allow this phone');   // a new page is a new device
+  await phoneCtx.close();
+  expect(errors).toEqual([]);
+  expect(phoneErrors).toEqual([]);
+});
+
+test('slides: classroom slides — name picker from the real class, today\'s seating chart, timer, tally, game board, flashcards', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  // a class in ClassMap's seating charts on this device, with today's chart and one student away
+  const today = new Date(); const pad = n => String(n).padStart(2, '0');
+  const day = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  await page.evaluate(day => new Promise(res => {
+    const students = ['Ana Ruiz', 'Ben Cole', 'Cara Diaz', 'Dev Shah', 'Eli Park', 'Fay Lin'].map((n, i) => ({ id: 's' + i, name: n }));
+    const data = { classes: [{ id: 'c1', name: 'Room 12', color: '#0E8A9E', students }], charts: [{ id: 'ch1', classId: 'c1', name: 'Monday', date: day, savedAt: Date.now(),
+      data: { layoutItems: [{ id: 't1', type: 'table', x: 100, y: 100, rotation: 0, seatPositions: [{ x: 14, y: 14 }, { x: 76, y: 14 }, { x: 14, y: 76 }, { x: 76, y: 76 }] }, { id: 'b', type: 'board', x: 80, y: 20, rotation: 0 }],
+        assignments: { t1_0: 's0', t1_1: 's1', t1_2: 's2', t1_3: 's3' } } }] };
+    localStorage.setItem('cm-att-c1', JSON.stringify({ [day]: { absent: ['s5'], tardy: [] } }));
+    const r = indexedDB.open('classmap', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(data, 'landingData'); tx.oncomplete = () => { r.result.close(); res(); }; };
+  }), day);
+  await newDeck(page, 'Class tools');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Who goes next?');
+  await insert(page, 'name picker');
+  await expect(page.locator('.ce-class')).toHaveValue('c1');
+  await done(page);
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Where we sit');
+  await insert(page, 'seating chart');
+  await done(page);
+  await expect(stage(page).locator('.sl-seating-svg')).toContainText('Ana');
+  await expect(stage(page).locator('.sl-seating-svg')).toContainText('Dev');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Quick check');
+  await insert(page, 'timer');
+  await page.fill('.ce-min', '0');
+  await page.fill('.ce-sec', '3');
+  await done(page);
+  await insert(page, 'tally');
+  await done(page);
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Review');
+  await insert(page, 'review game');
+  await done(page);
+  await insert(page, 'flashcards');
+  await done(page);
+  await insert(page, 'bell ringer slide');
+  await expect(stage(page).locator('.sl-timer')).toBeVisible();
+  await page.waitForTimeout(900);
+  // present it
+  await strip(page).nth(1).click();
+  await page.click('.sl-present-btn-top');
+  const pr = page.locator('.sl-present .sl-present-stage');
+  const picked = [];
+  for (let n = 0; n < 5; n++) {
+    await pr.locator('[data-p="pick"]').click();
+    await expect(pr.locator('.sl-picker')).not.toHaveClass(/rolling/);
+    await page.waitForTimeout(150);
+    picked.push(await pr.locator('.sl-picker-name').textContent());
+  }
+  // five different students, never the one who's away today
+  expect(new Set(picked).size).toBe(5);
+  expect(picked).not.toContain('Fay Lin');
+  await expect(pr.locator('.sl-picker-class')).toContainText('Room 12');
+  await expect(count(page)).toHaveText('2 of 6');           // picking didn't move the slide on
+  await page.keyboard.press('ArrowRight');
+  await expect(pr.locator('.sl-seating-svg')).toContainText('Cara');
+  await page.keyboard.press('ArrowRight');
+  await pr.locator('[data-t="go"]').click();
+  await expect(pr.locator('.sl-timer-time')).toHaveText('0:00', { timeout: 6000 });
+  await expect(pr.locator('.sl-timer')).toHaveClass(/done/);
+  await pr.locator('.sl-tally-row').first().locator('[data-d="1"]').click();
+  await pr.locator('.sl-tally-row').first().locator('[data-d="1"]').click();
+  await expect(pr.locator('.sl-tally-n').first()).toHaveText('2');
+  await page.keyboard.press('ArrowRight');
+  await pr.locator('.sl-game-tile').first().click();
+  await expect(pr.locator('.sl-game-qtext')).toHaveText('What do we call a baby frog?');
+  await pr.locator('[data-q="show"]').click();
+  await expect(pr.locator('.sl-game-a')).toHaveText('A tadpole');
+  await pr.locator('[data-q="close"]').click();
+  await expect(pr.locator('.sl-game-tile').first()).toHaveClass(/used/);
+  await pr.locator('[data-team="0"][data-d="1"]').click();
+  await expect(pr.locator('.sl-game-team b').first()).toHaveText('100');
+  await pr.locator('[data-f="flip"]').click();
+  await expect(pr.locator('.sl-card-text')).toHaveText('how plants make food from light');
+  await pr.locator('[data-f="next"]').click();
+  await expect(pr.locator('.sl-card-text')).toHaveText('evaporation');
+  await expect(count(page)).toHaveText('5 of 6');
+  expect(errors).toEqual([]);
+});
+
+// ═══════════════ Phase 6: sharing and export ═══════════════
+// Share → a format → the file it downloads
+async function exportFile(page, k, before) {
+  if (!(await page.locator('.sl-share').count())) await page.click('.sl-share-top');
+  if (before) await before();
+  await page.click(`.sl-share [data-k="${k}"] .sl-share-go`);
+  await expect(page.locator('.sl-share-out [data-o="download"]')).toBeVisible({ timeout: 60000 });
+  const dl = page.waitForEvent('download');
+  await page.click('.sl-share-out [data-o="download"]');
+  const d = await dl;
+  return { path: await d.path(), name: d.suggestedFilename() };
+}
+const closeShare = async page => { await page.keyboard.press('Escape'); await expect(page.locator('.sl-share')).toHaveCount(0); };
+const asFile = (path, name, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: readFileSync(path) });
+const deckNotes = page => page.evaluate(async () => {
+  const db = await new Promise(res => { const r = indexedDB.open('slides:decks'); r.onsuccess = () => res(r.result); });
+  const all = await new Promise(res => { const q = db.transaction('decks').objectStore('decks').getAll(); q.onsuccess = () => res(q.result); });
+  db.close();
+  return all.sort((a, b) => b.updatedAt - a.updatedAt)[0].slides.map(s => (s.notes || '').trim());
+});
+const bagMissing = (want, got) => {
+  const bag = new Map();
+  for (const w of got) bag.set(w, (bag.get(w) || 0) + 1);
+  return want.filter(w => { const n = bag.get(w) || 0; if (!n) return true; bag.set(w, n - 1); return false; });
+};
+async function pdfText(path) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)), useSystemFonts: false, disableFontFace: true }).promise;
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i++) pages.push((await (await doc.getPage(i)).getTextContent()).items.map(x => x.str).join(' '));
+  return pages;
+}
+const pngSize = buf => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
+
+test('slides: PowerPoint export — real text, tables, charts, shapes and notes; export → import keeps every word', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = watch(page);
+  await page.goto(URL);
+  await importAs(page, 'fractions-lesson.pptx', 'restyle');
+  await expect(page.locator('#editor')).toBeVisible();
+  await page.waitForTimeout(600);
+  const before = await deckContent(page), notes = await deckNotes(page);
+  const f = await exportFile(page, 'pptx');
+  expect(f.name).toMatch(/\.pptx$/);
+  await closeShare(page);
+  const zip = await JSZip.loadAsync(readFileSync(f.path));
+  const names = Object.keys(zip.files);
+  const slides = names.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+  expect(slides).toHaveLength(before.slides);
+  expect(names.filter(n => n.endsWith('/'))).toEqual([]);                         // no folder entries
+  expect(names.some(n => /^ppt\/charts\/chart\d+\.xml$/.test(n))).toBe(true);     // a real chart…
+  expect(names.some(n => /^ppt\/embeddings\/.+\.xlsx$/.test(n))).toBe(true);       // …with its numbers to edit
+  expect(names.some(n => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n))).toBe(true);
+  const xml = (await Promise.all(slides.map(n => zip.file(n).async('string')))).join('');
+  expect(xml).toContain('<a:tbl>');                                               // a real table
+  expect(xml).toContain('txBox="1"');                                             // real text boxes
+  // the words are text in the file, not pictures of text
+  const inFile = await pptxContent(f.path);
+  for (const n of names.filter(n => /^ppt\/charts\/chart\d+\.xml$/.test(n))) for (const m of (await zip.file(n).async('string')).matchAll(/<c:v>([^<]*)<\/c:v>/g)) inFile.words.push(...m[1].split(/\s+/));
+  const textWords = (await deckContent(page)).words;
+  expect(bagMissing(textWords.filter(w => !/[·]/.test(w)), [...inFile.words, ...[...xml.matchAll(/descr="([^"]*)"/g)].flatMap(m => m[1].replace(/&amp;/g, '&').split(/\s+/))])).toEqual([]);
+  // and back in: every word, both ways of importing, notes too
+  for (const mode of ['keep', 'restyle']) {
+    await page.goto(URL);
+    await pickWith(page, () => page.click('.sl-gal-actions .sl-import'), asFile(f.path, 'Fractions again.pptx'));
+    await page.click(`.sl-way[data-mode="${mode}"]`);
+    await expect(page.locator('#editor')).toBeVisible();
+    await expect(strip(page)).toHaveCount(before.slides);
+    await page.waitForTimeout(400);
+    const got = await deckContent(page);
+    expect(bagMissing(before.words, got.words), mode).toEqual([]);
+    expect(await deckNotes(page), mode + ' notes').toEqual(notes);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('slides: every kind of block goes into a PowerPoint without a hitch', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Everything');
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('All the blocks');
+  for (const [what, fill] of [['timer'], ['tally'], ['flashcards'], ['review game'], ['button', async () => { await page.fill('.sl-dialog input >> nth=0', 'Read more'); await page.fill('.sl-dialog input >> nth=1', 'https://example.org'); }]]) {
+    await insert(page, what);
+    if (fill) await fill();
+    await done(page);
+    await expect(page.locator('.sl-dialog')).toHaveCount(0);
+  }
+  await page.click('[data-a="add-slide"]');
+  await page.keyboard.type('Boxes');
+  for (const what of ['toggle', 'tabs']) await insert(page, what);
+  await page.waitForTimeout(700);
+  const f = await exportFile(page, 'pptx');
+  const got = await pptxContent(f.path);
+  expect(got.slides).toBe(3);
+  expect(got.words).toEqual(expect.arrayContaining(['All', 'blocks', 'Boxes', 'Read', 'more']));
+  expect(got.pictures).toBeGreaterThan(3);                                         // classroom blocks as pictures
+  expect(errors).toEqual([]);
+});
+
+test('slides: PDF (searchable, optionally with notes) and pictures, sized for the format', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = watch(page);
+  await page.goto(URL);
+  await importAs(page, 'fractions-lesson.pptx', 'restyle');
+  await expect(page.locator('#editor')).toBeVisible();
+  await page.waitForTimeout(500);
+  const n = (await deckContent(page)).slides;
+  const pdf = await exportFile(page, 'pdf');
+  expect(pdf.name).toMatch(/\.pdf$/);
+  const pages = await pdfText(pdf.path);
+  expect(pages).toHaveLength(n);
+  expect(pages.join(' ')).toContain('Fractions');                                  // its words can be searched and copied
+  expect(pages.join(' ')).toContain('numerator');
+  const withNotes = await exportFile(page, 'pdf', () => page.check('.opt-notes'));
+  const np = await pdfText(withNotes.path);
+  expect(np.join(' ')).toContain('Speaker notes');
+  expect(np.join(' ')).toContain((await deckNotes(page)).find(Boolean).split(/\s+/)[0]);
+  // pictures: all slides (a zip of PNGs at 2×), or just this one
+  const all = await exportFile(page, 'png');
+  expect(all.name).toMatch(/\.zip$/);
+  const z = await JSZip.loadAsync(readFileSync(all.path));
+  const pngs = Object.keys(z.files).filter(x => x.endsWith('.png'));
+  expect(pngs).toHaveLength(n);
+  expect(pngSize(Buffer.from(await z.file(pngs[0]).async('uint8array')))).toEqual({ w: 2560, h: 1440 });
+  const one = await exportFile(page, 'png', () => page.uncheck('.opt-all'));
+  expect(one.name).toMatch(/-1\.png$/);
+  expect(pngSize(readFileSync(one.path))).toEqual({ w: 2560, h: 1440 });
+  await closeShare(page);
+  // a square social post comes out square
+  await page.goto(URL);
+  await newDeck(page, 'Field trip Friday', 'square');
+  await page.waitForTimeout(400);
+  const sq = await exportFile(page, 'png');
+  expect(pngSize(readFileSync(sq.path))).toEqual({ w: 2160, h: 2160 });
+  expect(errors).toEqual([]);
+});
+
+test('slides: web page export — one file that works offline: scroll, toggles, tabs, present with the keys', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await strip(page).nth(1).click();
+  await insert(page, 'toggle');
+  await insert(page, 'tabs');
+  await page.waitForTimeout(600);
+  const f = await exportFile(page, 'web');
+  expect(f.name).toMatch(/\.html$/);
+  await expect(page.locator('[data-o="copy"]')).toBeVisible();                       // the embed code for Google Sites
+  const html = readFileSync(f.path, 'utf8');
+  expect(html).not.toMatch(/src="blob:|url\(\/|https:\/\/classmap\.dev\/assets/);  // everything is inside the file
+  // opened with no internet at all
+  const ctx = await browser.newContext();
+  const w = await ctx.newPage();
+  const asked = [];
+  await w.route('**/*', r => { asked.push(r.request().url()); return r.abort(); });
+  const wErr = watch(w);
+  await w.setContent(html, { waitUntil: 'load' });
+  expect(asked).toEqual([]);
+  await expect(w.locator('.wp-slide')).toHaveCount(3);
+  await expect(w.locator('.wp-slide').first()).toContainText('Rivers');
+  expect(await w.evaluate(() => document.fonts.check('900 20px Nunito'))).toBe(true);
+  await w.locator('.wp-slide').nth(1).locator('summary').first().click();
+  await expect(w.locator('.wp-slide').nth(1).locator('details').first()).toHaveAttribute('open', '');
+  await w.locator('.wp-slide').nth(1).locator('.sl-tab').nth(1).click();
+  await expect(w.locator('.wp-slide').nth(1).locator('.sl-tabpanel').nth(1)).not.toHaveAttribute('hidden', '');
+  await expect(w.locator('.wp-slide').nth(1).locator('.sl-tabpanel').nth(0)).toHaveAttribute('hidden', '');
+  await expect(w.locator('.wp-slide').nth(1).locator('.sl-tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+  await w.click('[data-wp="present"]');
+  await expect(w.locator('.wp-show')).toBeVisible();
+  await expect(w.locator('.wp-n')).toHaveText('1 / 3');
+  await w.keyboard.press('ArrowRight');
+  await expect(w.locator('.wp-n')).toHaveText('2 / 3');
+  await expect(w.locator('.wp-stage')).toContainText('Where rivers start');
+  await w.keyboard.press('Escape');
+  await expect(w.locator('.wp-show')).toBeHidden();
+  expect(asked).toEqual([]);
+  expect(wErr).toEqual([]);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('slides: a locked deck file — set a password twice, the wrong one is refused, the right one opens it', async ({ page, browser }) => {
+  test.setTimeout(90000);
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.click('.sl-share-top');
+  await page.check('.opt-lock');
+  await page.click('.sl-share [data-k="file"] .sl-share-go');
+  const pw = page.locator('.sl-dialog', { has: page.locator('.sl-pw') });
+  await pw.locator('.sl-pw-1').fill('frog');
+  await pw.locator('.sl-pw-2').fill('frog');
+  await pw.locator('.sl-btn-primary').click();
+  await expect(pw.locator('.sl-pw-err')).toHaveText('Use at least 6 characters.');
+  await pw.locator('.sl-pw-1').fill('tadpole42');
+  await pw.locator('.sl-pw-2').fill('tadpole24');
+  await pw.locator('.sl-btn-primary').click();
+  await expect(pw.locator('.sl-pw-err')).toHaveText("The two passwords don't match.");
+  await pw.locator('.sl-pw-2').fill('tadpole42');
+  await pw.locator('.sl-btn-primary').click();
+  await expect(page.locator('.sl-share-out [data-o="download"]')).toBeVisible({ timeout: 30000 });
+  const dl = page.waitForEvent('download');
+  await page.click('.sl-share-out [data-o="download"]');
+  const d = await dl;
+  expect(d.suggestedFilename()).toBe('Rivers.cmslides');
+  const bytes = readFileSync(await d.path());
+  expect(bytes.subarray(0, 8).toString()).toBe('CMSLOCK1');
+  expect(bytes.toString('latin1')).not.toContain('Rivers');                       // nothing readable inside
+  // on another device
+  const ctx = await browser.newContext();
+  const q = await ctx.newPage();
+  const qErr = watch(q);
+  await q.goto(URL);
+  await pickWith(q, () => q.click('.sl-gal-tools .sl-restore'), { name: 'Rivers.cmslides', mimeType: 'application/octet-stream', buffer: bytes });
+  const ask = q.locator('.sl-dialog', { has: q.locator('.sl-pw') });
+  await expect(ask).toContainText('This file is locked');
+  await ask.locator('.sl-pw-1').fill('tadpole24');
+  await ask.locator('.sl-btn-primary').click();
+  await expect(q.locator('.sl-pw-err')).toHaveText("That password doesn't open this file.");
+  await q.locator('.sl-dialog', { has: q.locator('.sl-pw') }).locator('.sl-pw-1').fill('tadpole42');
+  await q.locator('.sl-dialog', { has: q.locator('.sl-pw') }).locator('.sl-btn-primary').click();
+  await q.click('.sl-dialog .sl-btn-primary');
+  await expect(q.locator('.sl-card')).toHaveCount(1);
+  await q.locator('.sl-card-open').click();
+  await expect(strip(q)).toHaveCount(3);
+  expect(await deckNotes(q)).toEqual(['', 'Ask who has seen a spring.', 'Show the delta photo.']);
+  expect(errors).toEqual([]);
+  expect(qErr).toEqual([]);
+  await ctx.close();
+});
+
+test('slides: comments, replies and reactions; they show on the slide list and stay after a reload', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await strip(page).nth(1).click();
+  await page.click('[data-a="comments"]');
+  await expect(page.locator('.sl-comments')).toContainText('No comments yet');
+  await page.fill('.sl-cm-add textarea', 'Add a photo of a spring here?');
+  await page.click('.sl-cm-add button');
+  // the first time, the name to show
+  await page.fill('.sl-dialog input', 'Ms. Rivera');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(page.locator('.sl-cm').first()).toContainText('Ms. Rivera');
+  await expect(page.locator('.sl-cm-text').first()).toHaveText('Add a photo of a spring here?');
+  await expect(strip(page).nth(1).locator('.sl-strip-cmt')).toHaveText('1');
+  await expect(page.locator('.sl-cm-count')).toHaveText('1');
+  await page.click('.sl-cm [data-c="reply"]');
+  await page.fill('.sl-cm-add textarea', 'Yes, from the field trip');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('.sl-cm-reply')).toContainText('Yes, from the field trip');
+  await page.click('.sl-cm-r[data-e="👍"]');
+  await expect(page.locator('.sl-cm-r[data-e="👍"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.sl-cm-r[data-e="👍"] small')).toHaveText('1');
+  // resolved comments fold away
+  await page.click('.sl-cm [data-c="done"]');
+  await expect(page.locator('.sl-cm')).toHaveCount(0);
+  await expect(strip(page).nth(1).locator('.sl-strip-cmt')).toHaveCount(0);
+  await page.click('.sl-cm-toggle');
+  await expect(page.locator('.sl-cm.done')).toHaveCount(1);
+  await page.click('.sl-cm [data-c="done"]');
+  await page.waitForTimeout(900);
+  await page.reload();
+  await strip(page).nth(1).click();
+  await page.click('[data-a="comments"]');
+  await expect(page.locator('.sl-cm-text').first()).toHaveText('Add a photo of a spring here?');
+  await expect(page.locator('.sl-cm-r[data-e="👍"]')).toHaveAttribute('aria-pressed', 'true');
+  // a duplicated slide starts without them
+  await strip(page).nth(1).locator('.sl-strip-more').click();
+  await page.locator('.sl-menu button', { hasText: 'Duplicate' }).click();
+  await expect(strip(page).nth(2).locator('.sl-strip-cmt')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('slides: version history — look at an earlier version and restore it, or make a copy', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.waitForTimeout(900);
+  await page.click('.sl-back');
+  await page.locator('.sl-card-open').click();                                    // opening keeps a version
+  await strip(page).nth(2).click();
+  await stage(page).locator('h2').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' and the sea');
+  await expect(stage(page)).toContainText('Where rivers end and the sea');
+  await page.waitForTimeout(900);
+  await page.click('.sl-deck-more');
+  await page.locator('.sl-menu button', { hasText: 'Version history' }).click();
+  await expect(page.locator('.sl-hist-list li')).not.toHaveCount(0);
+  await expect(page.locator('.sl-hist-list li').first()).toContainText('3 slides');
+  await expect(page.locator('.sl-hist-thumbs .sl-slide')).toHaveCount(3);
+  await expect(page.locator('.sl-hist-list li').first()).toContainText('When it was opened');
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(page.locator('.sl-toast')).toContainText('Restored the version from');
+  await strip(page).nth(2).click();
+  await expect(stage(page)).not.toContainText('and the sea');
+  // the version before the restore is kept, so the restore can be undone
+  await page.click('.sl-deck-more');
+  await page.locator('.sl-menu button', { hasText: 'Version history' }).click();
+  await expect(page.locator('.sl-hist-list li').first()).toContainText('Before a restore');
+  await page.locator('.sl-hist-list li').first().click();
+  await expect(page.locator('.sl-hist-thumbs')).toContainText('and the sea');
+  await page.getByRole('button', { name: 'Make a copy' }).click();
+  await expect(page.locator('.sl-toast')).toContainText('(copy)');
+  await page.click('.sl-back');
+  await expect(page.locator('.sl-card')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('slides: print — every slide on its own page at the slide\'s size', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.evaluate(() => { window.print = () => { window.__printed = { slides: document.querySelectorAll('.sl-print-host .sl-slide').length, page: [...document.querySelectorAll('style')].map(s => s.textContent).find(t => t.includes('@page')) }; }; });
+  await page.click('.sl-share-top');
+  await page.click('.sl-share [data-k="print"] .sl-share-go');
+  await expect.poll(() => page.evaluate(() => window.__printed?.slides)).toBe(3);
+  expect(await page.evaluate(() => window.__printed.page)).toContain('13.333in 7.500in');
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.sl-print-host')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// two devices, on the real relay
+async function slidesDevice(browser) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  return { ctx, page, errors: watch(page) };
+}
+test('slides: Send & receive — a deck goes to another device with its comments, and comes back with replies', async ({ browser }) => {
+  test.setTimeout(120000);
+  const A = await slidesDevice(browser), B = await slidesDevice(browser);
+  const wire = [];
+  A.page.on('websocket', ws => ws.on('framesent', f => wire.push(String(f.payload))));
+  await A.page.goto(URL);
+  await threeSlides(A.page);
+  await strip(A.page).nth(1).click();
+  await A.page.click('[data-a="comments"]');
+  await A.page.fill('.sl-cm-add textarea', 'Is this the right map?');
+  await A.page.click('.sl-cm-add button');
+  await A.page.fill('.sl-dialog input', 'Ms. Rivera');
+  await A.page.click('.sl-dialog .sl-btn-primary');
+  await A.page.waitForTimeout(500);
+  await A.page.click('.sl-share-top');
+  await A.page.click('.sl-share-send');
+  const code = (await A.page.locator('.sl-send-num').textContent({ timeout: 15000 })).trim();
+  expect(code).toMatch(/^[2-9A-Z]{3}-[2-9A-Z]{3}$/);
+  await expect(A.page.locator('.sl-send-qr svg')).toHaveCount(1);
+  // the QR code's link goes straight to receiving
+  await B.page.goto(URL + '#receive=' + code.replace('-', ''));
+  await expect(B.page.locator('.sl-send-words')).toBeVisible();
+  const words = await B.page.locator('.sl-send-words').textContent();
+  await expect(A.page.locator('.sl-send-words')).toHaveText(words);
+  await A.page.click('.sl-send-go');
+  await expect(A.page.locator('.sl-send-ok')).toContainText('Sent!');
+  await expect(B.page.locator('#editor')).toBeVisible();
+  await expect(strip(B.page)).toHaveCount(3);
+  await expect(strip(B.page).nth(1).locator('.sl-strip-cmt')).toHaveText('1');
+  expect(wire.join('')).not.toContain('Rivers');                                  // locked on the way
+  expect(wire.join('')).not.toContain('right map');
+  // B replies and sends it back
+  await strip(B.page).nth(1).click();
+  await B.page.click('[data-a="comments"]');
+  await B.page.click('.sl-cm [data-c="reply"]');
+  await B.page.fill('.sl-cm-add textarea', 'Yes, it is.');
+  await B.page.click('.sl-cm-add button');
+  await B.page.fill('.sl-dialog input', 'Mr. Lee');
+  await B.page.click('.sl-dialog .sl-btn-primary');
+  await B.page.waitForTimeout(500);
+  await B.page.click('.sl-share-top');
+  await B.page.click('.sl-share-send');
+  const back = (await B.page.locator('.sl-send-num').textContent({ timeout: 15000 })).trim();
+  await A.page.keyboard.press('Escape');
+  await A.page.click('.sl-back');
+  await A.page.click('.sl-gal-tools .sl-receive');
+  await A.page.fill('.sl-recv-code', back.toLowerCase().replace('-', ''));
+  await A.page.getByRole('button', { name: 'Connect' }).click();
+  await expect(B.page.locator('.sl-send-go')).toBeVisible();
+  await B.page.click('.sl-send-go');
+  await expect(A.page.locator('.sl-dialog[aria-label="You already have this deck"]')).toBeVisible();
+  await A.page.getByRole('button', { name: 'Replace mine' }).click();
+  await expect(A.page.locator('#editor')).toBeVisible();
+  await strip(A.page).nth(1).click();
+  await A.page.click('[data-a="comments"]');
+  await expect(A.page.locator('.sl-cm-reply')).toContainText('Mr. Lee');
+  await A.page.click('.sl-deck-more');
+  await A.page.locator('.sl-menu button', { hasText: 'Version history' }).click();
+  await expect(A.page.locator('.sl-hist-list')).toContainText('Before a copy came in');
+  expect([...A.errors, ...B.errors]).toEqual([]);
+  await A.ctx.close(); await B.ctx.close();
+});
+
+test('slides: a Slides sender and a Pixel receiver are told to use the right app', async ({ browser }) => {
+  const A = await slidesDevice(browser);
+  await A.page.goto(URL);
+  await newDeck(A.page, 'Rivers');
+  await A.page.click('.sl-share-top');
+  await A.page.click('.sl-share-send');
+  const code = (await A.page.locator('.sl-send-num').textContent({ timeout: 15000 })).trim();
+  const pctx = await browser.newContext();
+  const P = await pctx.newPage();
+  const pErr = watch(P);
+  await P.goto('/pixel/');
+  await P.click('.px-share-btn');
+  await P.getByRole('button', { name: /Receive/ }).click();
+  await P.locator('.px-share-input').fill(code.replace('-', ''));
+  await P.getByRole('button', { name: 'Connect' }).click();
+  await expect(P.locator('.px-share-err')).toContainText('sent from ClassMap Slides');
+  await expect(A.page.locator('.sl-send')).toContainText('ClassMap Pixel');
+  expect([...A.errors, ...pErr]).toEqual([]);
+  await A.ctx.close(); await pctx.close();
+});
+
+// Google Drive, with Google itself stood in for (nothing leaves the test)
+function multipartParts(buf, type) {
+  const b = '--' + /boundary=([^;]+)/.exec(type)[1];
+  const s = buf.toString('latin1');
+  const first = s.indexOf('\r\n\r\n') + 4, metaEnd = s.indexOf('\r\n' + b, first);
+  const second = s.indexOf('\r\n\r\n', metaEnd) + 4, end = s.lastIndexOf('\r\n' + b + '--');
+  return { meta: JSON.parse(s.slice(first, metaEnd)), media: buf.subarray(second, end) };
+}
+async function fakeDrive(page, drive) {
+  await page.addInitScript(() => {
+    window.google = { accounts: { oauth2: { initTokenClient: cfg => ({ requestAccessToken: () => setTimeout(() => cfg.callback({ access_token: 'tok', expires_in: 3600 }), 10) }), revoke: (t, cb) => cb && cb() } } };
+  });
+  await page.route('https://www.googleapis.com/**', async route => {
+    const req = route.request(), url = new globalThis.URL(req.url()), m = req.method();
+    expect(req.headers().authorization).toBe('Bearer tok');
+    if (url.pathname === '/drive/v3/files' && m === 'GET') {
+      const q = url.searchParams.get('q') || '';
+      if (q.includes("value='folder'")) return route.fulfill({ json: { files: drive.folder ? [{ id: 'fold' }] : [] } });
+      const one = /classmapDeck' and value='([^']+)'/.exec(q);
+      if (one) return route.fulfill({ json: { files: drive.files.filter(f => f.deck === one[1]).map(f => ({ id: f.id })) } });
+      if (q.includes("value='deck'")) return route.fulfill({ json: { files: drive.files.filter(f => f.deck).map(f => ({ id: f.id, name: f.name, modifiedTime: '2026-11-29T18:00:00Z' })) } });
+    }
+    if (url.pathname === '/drive/v3/files' && m === 'POST') { drive.folder = JSON.parse(req.postData()); return route.fulfill({ json: { id: 'fold' } }); }
+    if (url.pathname.startsWith('/upload/drive/v3/files')) {
+      const { meta, media } = multipartParts(req.postDataBuffer(), req.headers()['content-type']);
+      drive.uploads.push({ method: m, meta });
+      if (m === 'POST') {
+        const f = { id: 'f' + (drive.files.length + 1), name: meta.name, deck: meta.appProperties?.classmapDeck, mimeType: meta.mimeType, parents: meta.parents, media };
+        drive.files.push(f);
+        return route.fulfill({ json: { id: f.id, webViewLink: `https://docs.google.com/presentation/d/${f.id}/edit` } });
+      }
+      const f = drive.files.find(x => x.id === url.pathname.split('/').pop());
+      Object.assign(f, { media, name: meta.name });
+      return route.fulfill({ json: { id: f.id } });
+    }
+    const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
+    if (one && url.searchParams.get('alt') === 'media') return route.fulfill({ body: drive.files.find(x => x.id === one[1]).media, contentType: 'application/octet-stream' });
+    return route.fulfill({ status: 404, json: {} });
+  });
+}
+test('slides: Google Drive — save a deck (and save it again), save as Google Slides, open it on another device', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  const drive = { files: [], uploads: [] };
+  await fakeDrive(page, drive);
+  const errors = watch(page);
+  await page.goto(URL);
+  await threeSlides(page);
+  await page.click('.sl-share-top');
+  await page.click('.sl-share [data-k="drive"] .sl-share-go');
+  await expect(page.locator('.sl-toast')).toContainText('Saved to Google Drive');
+  expect(drive.folder).toMatchObject({ name: 'ClassMap Slides', mimeType: 'application/vnd.google-apps.folder' });
+  expect(drive.files).toHaveLength(1);
+  expect(drive.files[0]).toMatchObject({ name: 'Rivers.cmslides', parents: ['fold'] });
+  // saving again updates the same file
+  await page.click('.sl-share [data-k="drive"] .sl-share-go');
+  await expect.poll(() => drive.uploads.length).toBe(2);
+  expect(drive.uploads[1].method).toBe('PATCH');
+  expect(drive.files).toHaveLength(1);
+  // Google Slides: a PowerPoint made here, converted by Google
+  await page.click('.sl-share [data-k="gslides"] .sl-share-go');
+  await expect(page.locator('.sl-dialog', { hasText: 'Saved as Google Slides' })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('link', { name: 'Open in Google Slides' })).toHaveAttribute('href', 'https://docs.google.com/presentation/d/f2/edit');
+  expect(drive.files[1].mimeType).toBe('application/vnd.google-apps.presentation');
+  expect(drive.files[1].media.subarray(0, 2).toString()).toBe('PK');
+  // another device, same Drive
+  const ctx = await browser.newContext();
+  const q = await ctx.newPage();
+  await fakeDrive(q, drive);
+  const qErr = watch(q);
+  await q.goto(URL);
+  await q.click('.sl-gal-tools .sl-gdrive');
+  await q.getByRole('button', { name: /Rivers/ }).click();
+  await q.click('.sl-dialog .sl-btn-primary');
+  await expect(q.locator('.sl-card')).toHaveCount(1);
+  await q.locator('.sl-card-open').click();
+  await expect(strip(q)).toHaveCount(3);
+  expect(errors).toEqual([]);
+  expect(qErr).toEqual([]);
+  await ctx.close();
+});
+
+test('slides: brand import — a PowerPoint\'s colours and fonts start a theme', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto(URL);
+  await newDeck(page, 'Gold rush');
+  await page.click('[data-a="theme"]');
+  await pickWith(page, () => page.click('[data-act="brand"]'), FX('gold-rush.pptx'));
+  await expect(page.locator('.tb-name')).toHaveValue('gold-rush');
+  await expect(page.locator('.tb-accent')).toHaveValue('#4f81bd');
+  await page.click('.sl-dialog .sl-btn-primary');
+  await expect(stage(page)).toHaveClass(/theme-custom/);
+  expect(errors).toEqual([]);
+});
+
+test('slides: open to search engines, in the sitemap, no beta label', async ({ page, request }) => {
+  const html = await (await request.get(URL)).text();
+  expect(html).not.toMatch(/noindex/);
+  expect(html).toContain('og:title');
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('https://classmap.dev/slides/');
+  await page.goto(URL);
+  await expect(page.locator('.sl-beta')).toHaveCount(0);
 });

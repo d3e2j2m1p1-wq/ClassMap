@@ -86,6 +86,7 @@ export function themePicker(deck, slide) {
     <div class="sl-theme-mine" ${mine.length || deck.theme === 'custom' ? '' : 'hidden'}><p class="sl-pick-label">${esc(t('Your themes'))}</p><div class="sl-themes sl-mine"></div></div>
     <div class="sl-theme-actions">
       <button type="button" class="sl-btn sl-btn-ghost" data-act="match">${esc(t('Match a picture'))}</button>
+      <button type="button" class="sl-btn sl-btn-ghost" data-act="brand">${esc(t('From a PowerPoint or Google Slides'))}</button>
       <button type="button" class="sl-btn sl-btn-ghost" data-act="build">${esc(t('Make your own'))}</button>
       <button type="button" class="sl-btn sl-btn-ghost" data-act="edit" ${deck.theme === 'custom' ? '' : 'hidden'}>${esc(t('Edit this theme'))}</button>
     </div>`;
@@ -119,7 +120,7 @@ export function themePicker(deck, slide) {
     }
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a) {
-      result = a === 'match' ? { build: null, match: true } : a === 'edit' ? { build: deck.customTheme } : { build: null };
+      result = a === 'match' ? { build: null, match: true } : a === 'brand' ? { brand: true } : a === 'edit' ? { build: deck.customTheme } : { build: null };
       $('.sl-dialog-x', body.closest('.sl-overlay')).click();
     }
   });

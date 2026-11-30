@@ -51,6 +51,12 @@
     <li>ClassMap saves one file, <b>“ClassMap data.json”</b>, in your Google Drive. It contains the same information that is stored on your device.</li>
     <li>Your browser talks to Google directly. The sign-in is kept only in your browser's memory for about an hour and is never stored or sent to us.</li>
   </ul>
+  <p><b>ClassMap Slides</b> uses the same <code>drive.file</code> permission, only when you choose a Google Drive button:</p>
+  <ul>
+    <li><em>Save to Google Drive</em> puts a copy of the deck (a <b>.cmslides</b> file) in a <b>“ClassMap Slides”</b> folder in your Drive. <em>Save as Google Slides</em> makes the deck into a PowerPoint file on your device and asks Google to turn it into a Google Slides presentation in the same folder.</li>
+    <li><em>Open from Google Drive</em> shows Google's own file picker. Slides can open only the file you pick there (a PowerPoint, Word, PDF, Google Doc or Google Slides file); your browser downloads it from Google and opens it on your device.</li>
+    <li>The files are yours, in your Drive: Google's terms and your Drive's sharing settings apply to them. Deleting them from Drive removes them; ClassMap keeps no other copy.</li>
+  </ul>
   <h2>Import from Google Classroom (optional)</h2>
   <p>Teachers can import their class lists from Google Classroom instead of typing them. If you do:</p>
   <ul>
@@ -62,12 +68,12 @@
   <p>ClassMap's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Data from Google is used only to provide ClassMap's sync and roster import features to you. It is not used for advertising, not sold, not shared with anyone, and not used to train AI or machine-learning models.</p>
 
   <h2>Send &amp; receive (optional)</h2>
-<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. ClassMap Pixel (artwork) and ClassMap Notes (a page or a whole notebook) use the very same transfer. Here is exactly what happens:</p>
+<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. ClassMap Pixel (artwork), ClassMap Notes (a page or a whole notebook) and ClassMap Slides (a deck, with its pictures, speaker notes, comments and reactions) use the very same transfer. Here is exactly what happens:</p>
 <ul>
 <li>The sending device shows a short code (and a QR code). The other device enters it. Both connect, for up to 10 minutes, to a temporary meeting point on ClassMap's server (a Cloudflare Worker).</li>
 <li>The two devices agree on a secret key between themselves. The server passes their handshake along but <b>never has the key</b>. Both screens show the same two check words, so you can confirm you're connected to the right device.</li>
 <li>Nothing is sent until the sender taps <b>Send</b>. The class or chart is <b>encrypted on the sending device</b> (AES-256) and only the receiving device can decrypt it. The server only ever handles encrypted data, which it passes straight from one device to the other.</li>
-<li><b>Nothing is stored:</b> not the class, the chart, the artwork or the notes, and not the code. The meeting point closes as soon as the transfer ends, either side leaves, or 10 minutes pass. Like any website, Cloudflare handles standard connection information (such as IP addresses) to deliver the connection.</li>
+<li><b>Nothing is stored:</b> not the class, the chart, the artwork, the notes or the deck, and not the code. The meeting point closes as soon as the transfer ends, either side leaves, or 10 minutes pass. Like any website, Cloudflare handles standard connection information (such as IP addresses) to deliver the connection.</li>
 </ul>
 
 <h2>ClassMap Slides: embeds (optional)</h2>
@@ -77,6 +83,22 @@
 <li>Once tapped, the embed loads straight from that company, which then receives the viewer's internet address and anything else its own page collects. Its own privacy policy applies.</li>
 <li>YouTube videos use YouTube's privacy-enhanced player (youtube-nocookie.com).</li>
 <li>The ClassMap pictures, the icons and the fonts in Slides are served by ClassMap itself, not by another company.</li>
+</ul>
+
+<h2>ClassMap Slides: downloads, locked files, comments and versions</h2>
+<ul>
+<li><b>Downloads are made on your device.</b> PowerPoint, PDF, pictures, web pages and ClassMap files are built in your browser; nothing is uploaded to make them. A downloaded web page contains its pictures and fonts, so it doesn't contact ClassMap when someone opens it.</li>
+<li>A <b>locked deck file</b> is encrypted on your device with the password you choose (AES-256, with a key made from the password by PBKDF2). Nobody can open it without the password — ClassMap included — and ClassMap can't recover a forgotten one.</li>
+<li><b>Comments and reactions</b> are part of the deck. The name on them is the one you type, kept only on your device. They go wherever a copy of the deck goes (Send &amp; receive, a downloaded or locked file, Google Drive).</li>
+<li><b>Version history</b> keeps earlier versions of each deck in your browser, on this device only: every version from the last day, then one a day for a month. Deleting a deck deletes its versions.</li>
+</ul>
+
+<h2>ClassMap Slides: presenting and the phone clicker (optional)</h2>
+<ul>
+<li><b>Presenter view</b> is a second window on the same computer. The two windows talk to each other inside the browser; nothing goes over the internet.</li>
+<li><b>Classroom slides</b> (name picker, seating chart) read your class and today's attendance from ClassMap on the same device. They are never sent anywhere.</li>
+<li>The <b>phone clicker</b> uses the same meeting point and the same encryption as Send &amp; receive. The computer must tap <b>Allow</b>, after both screens show the same two check words. While it's connected, the computer sends the phone the slide number, the slide titles and the speaker notes, and the phone sends back taps such as Next or Black screen. All of it is <b>encrypted on the device</b> and only the other device can read it; the server passes it along and <b>keeps nothing</b>.</li>
+<li>A phone clicker stays connected for up to 2 hours (one class period or a long talk), then the code stops working. It ends sooner when you stop presenting.</li>
 </ul>
 
 <h2>Ask ClassMap (the helper)</h2>

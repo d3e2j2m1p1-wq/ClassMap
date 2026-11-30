@@ -12,3 +12,11 @@ export const CLASSROOM_IMPORT = GOOGLE_CLIENT_ID && /^(on|true|1|yes)$/i.test(im
 
 // The file ClassMap keeps in the teacher's Google Drive
 export const DRIVE_FILE_NAME = 'ClassMap data.json';
+
+// Google Picker (ClassMap Slides: "Open from Google Drive" for any PowerPoint, Word, PDF, Google
+// Doc or Google Slides file). Both are optional and not secret (see GOOGLE_SETUP.md, step 7):
+//   VITE_GOOGLE_API_KEY=AIza…     an API key restricted to the Picker API and to this site
+//   VITE_GOOGLE_APP_ID=123456789012  the Cloud project's number
+// Without them, Slides still saves decks to Drive and opens the decks it saved there.
+export const GOOGLE_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY || '';
+export const GOOGLE_APP_ID = import.meta.env.VITE_GOOGLE_APP_ID || '';

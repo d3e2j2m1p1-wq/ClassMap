@@ -52,6 +52,26 @@ export function promptBox(title, value = '', { label = t('Name'), ok = t('Save')
   }).then(r => (r === undefined ? v : null));
 }
 
+// A password: twice when it's being set (so a typo can't lock the file for good)
+export function passwordBox(title, { confirm = false, message = '', ok = t('OK'), error = '' } = {}) {
+  const body = el('div', { class: 'sl-pw' }, `${message ? `<p>${esc(message)}</p>` : ''}
+    <label class="sl-field"><span>${esc(t('Password'))}</span><input type="password" class="sl-pw-1" autocomplete="new-password" minlength="${confirm ? 6 : 1}" autofocus></label>
+    ${confirm ? `<label class="sl-field"><span>${esc(t('The same password again'))}</span><input type="password" class="sl-pw-2" autocomplete="new-password"></label>` : ''}
+    <p class="sl-pw-err" role="alert">${esc(error)}</p>`);
+  let v = null;
+  return openDialog({
+    title, body,
+    actions: [{ label: t('Cancel'), value: null }, { label: ok, kind: 'primary', onClick: () => {
+      const a = $('.sl-pw-1', body).value, b = confirm ? $('.sl-pw-2', body).value : a;
+      const err = $('.sl-pw-err', body);
+      if (confirm && a.length < 6) { err.textContent = t('Use at least 6 characters.'); return false; }
+      if (a !== b) { err.textContent = t("The two passwords don't match."); return false; }
+      if (!a) return false;
+      v = a;
+    } }],
+  }).then(r => (r === undefined ? v : null));
+}
+
 let toastEl = null, toastT = 0;
 export function toast(msg, ms = 2800) {
   toastEl ||= document.body.appendChild(el('div', { class: 'sl-toast', role: 'status', 'aria-live': 'polite' }));
@@ -168,6 +188,16 @@ export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 const svg = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const ICONS = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  comment: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  share: svg('<path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6h14v-6"/>'),
+  send: svg('<path d="M4 12l16-8-6 16-3-7z"/>'),
+  history: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  print: svg('<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/>'),
+  drive: svg('<path d="M8 4h8l5 9-4 7H7l-4-7z"/><path d="M8 4l5 9h8M3 13h10l-4 7"/>'),
+  web: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+  picture: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>'),
+  file: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   more: svg('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),
   play: svg('<path d="M7 5l12 7-12 7z"/>'),

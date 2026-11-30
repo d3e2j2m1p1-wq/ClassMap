@@ -10,7 +10,11 @@ import { t, tn } from './i18n.js';
 import { $, $$, el, esc, ICONS, menu, palette, openDialog, pickFile, toast, isTouch, confirmBox, promptBox } from './ui.js';
 import { FORMATS, contentSlide, textBlock, imageBlock, cloneSlide, slideTitle, textDoc, uid } from './model.js';
 import { getAsset } from './store.js';
-import { saveDeck, putAsset, deleteDeck } from './store.js';
+import { saveDeck, putAsset, deleteDeck, snapshot } from './store.js';
+import { paintComments, wireComments, openComments } from './comments.js';
+import { shareDialog } from './sharedlg.js';
+import { historyDialog } from './history.js';
+import { brandFromPptx } from './pptx.js';
 import { slideShell, imageEl, hydrate, thumb, fillSlide, placeFree, fitText, overflowing, ensureFonts } from './render.js';
 import { LAYOUTS, LIST_LAYOUTS, layoutOf, slotFor, applyLayout } from './layouts.js';
 import { getTheme } from './themes.js';
@@ -22,6 +26,7 @@ import { sampleChart } from './charts.js';
 import { DIAGRAM_KINDS, DIAGRAM_SAMPLES } from './diagrams.js';
 import { pickIcon, pickIllustration, pickPixel, editChart, editDiagram, editEmbed, editButton, editSources, linkDialog } from './insert.js';
 import { editDrawing } from './draw.js';
+import { editTimer, editPicker, editSeating, editTally, editGame, editCards, bellRingerSlide, exitTicketSlide } from './classedit.js';
 import { readingLevel } from './reading.js';
 import { getLang } from './i18n.js';
 import { docText } from './model.js';
@@ -117,6 +122,7 @@ export function initEditor(el0, close) {
       <div class="sl-tb-group">
         <button type="button" class="sl-tb-btn" data-a="strip-mode" aria-label="${esc(t('Switch between slides and list'))}" title="${esc(t('Switch between slides and list'))}"></button>
         <button type="button" class="sl-tb-btn" data-a="notes" aria-label="${esc(t('Speaker notes'))}" title="${esc(t('Speaker notes'))}" aria-pressed="false">${ICONS.notes}</button>
+        <button type="button" class="sl-tb-btn sl-cm-btn" data-a="comments" aria-label="${esc(t('Comments'))}" title="${esc(t('Comments'))}" aria-pressed="false">${ICONS.comment}<span class="sl-cm-count" aria-hidden="true"></span></button>
       </div>
     </div>
     <div class="sl-work">
@@ -132,6 +138,7 @@ export function initEditor(el0, close) {
         <div class="sl-notes" hidden>
           <label><span>${esc(t('Speaker notes'))}</span><textarea class="sl-notes-text" rows="3" placeholder="${esc(t('What to say on this slide (only you see these)'))}"></textarea></label>
         </div>
+        <div class="sl-comments" role="region" aria-label="${esc(t('Comments'))}" hidden></div>
       </div>
     </div>`;
   const tb = $('.sl-toolbar', root);
@@ -148,6 +155,10 @@ export function initEditor(el0, close) {
   $('.sl-paste-slides', root).addEventListener('click', pasteSlides);
   const notes = $('.sl-notes-text', root);
   notes.addEventListener('input', () => { touch(); slide().notes = notes.value; changed(true); });
+  wireComments($('.sl-comments', root), () => slide(), fn => {
+    touch(false); fn(slide()); changed();
+    paintComments($('.sl-comments', root), slide()); paintToolbar(); refreshThumb(cur);
+  });
   initStrip();
   const stage = $('.sl-stage', root);
   new ResizeObserver(() => fitStage()).observe(stage);
@@ -173,6 +184,7 @@ export function openDeck(d, at = null) {
   if (at == null) { try { at = Number(sessionStorage.getItem(AT(d.id))) || 0; } catch { at = 0; } }
   cur = Math.max(0, Math.min(at, deck.slides.length - 1));
   undoStack = []; redoStack = []; base = JSON.stringify(deck); burst = false;
+  snapshot(deck, { why: 'opened', force: true }).catch(() => {});     // the deck as it was when opened (if it changed since the last one)
   selected = null; activeView = null;
   $('.sl-deck-title').value = deck.title;
   setSaved('');
@@ -223,7 +235,9 @@ async function flushSave() {
   clearTimeout(saveT);
   if (!deck) return;
   deck.updatedAt = Date.now();
-  try { await saveDeck(deck); setSaved('saved'); } catch { setSaved('error'); }
+  try { await saveDeck(deck); setSaved('saved'); } catch { setSaved('error'); return; }
+  // version history: a snapshot at most every 10 minutes of editing
+  snapshot(deck).catch(() => {});
 }
 function setSaved(s) {
   const e = $('.sl-saved');
@@ -338,7 +352,7 @@ function stripItem(s, i) {
   const li = el('li', { class: 'sl-strip-item', 'data-i': i, 'data-id': s.id });
   const title = slideTitle(s) || t('Slide {}', i + 1);
   li.innerHTML = `<span class="sl-strip-n">${i + 1}</span><div class="sl-strip-thumb"></div><span class="sl-strip-title">${esc(title)}</span>
-    <button type="button" class="sl-icon-btn sl-strip-more" aria-label="${esc(t('Options for slide {}', i + 1))}">${ICONS.more}</button>`;
+    <button type="button" class="sl-icon-btn sl-strip-more" aria-label="${esc(t('Options for slide {}', i + 1))}">${ICONS.more}</button>${openComments(s) ? `<span class="sl-strip-cmt" title="${esc(tn(openComments(s), '{} comment', '{} comments'))}">${ICONS.comment}${openComments(s)}</span>` : ''}`;
   li.setAttribute('aria-label', t('Slide {}', i + 1) + ': ' + title);
   if (stripMode === 'thumbs') $('.sl-strip-thumb', li).append(thumb(deck, s, thumbW()));
   return li;
@@ -482,6 +496,7 @@ function renderSlide() {
   paintSwatches();
   fitStage();
   $('.sl-notes-text', root).value = s.notes || '';
+  if (!$('.sl-comments', root).hidden) paintComments($('.sl-comments', root), s);
   paintToolbar();
   checkOverflow();
 }
@@ -542,7 +557,7 @@ function blockEl(b) {
   });
   return fig;
 }
-const TYPE_NAMES = { shape: 'Shape', image: 'Picture', video: 'Video', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button', sources: 'Sources', table: 'Table', card: 'Box', toggle: 'Toggle', tabs: 'Tabs' };
+const TYPE_NAMES = { timer: 'Timer', picker: 'Name picker', seating: 'Seating chart', tally: 'Hands-up tally', gameboard: 'Review game board', flashcards: 'Flashcards', shape: 'Shape', image: 'Picture', video: 'Video', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button', sources: 'Sources', table: 'Table', card: 'Box', toggle: 'Toggle', tabs: 'Tabs' };
 
 // A ProseMirror editor for some text inside a block. `key` names it in `views` (the block id for
 // the main text, so focusing and the / menu work the same everywhere).
@@ -719,8 +734,8 @@ function checkOverflow() {
   $('.sl-overflow', root).hidden = !over;
   if (!fmt().fixed) fitStage();
 }
-const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape']);
-const EDITABLE = new Set(['chart', 'diagram', 'drawing', 'icon', 'embed', 'button', 'sources']);
+const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape', 'timer', 'picker', 'seating', 'tally', 'gameboard', 'flashcards']);
+const EDITABLE = new Set(['chart', 'diagram', 'drawing', 'icon', 'embed', 'button', 'sources', 'timer', 'picker', 'seating', 'tally', 'gameboard', 'flashcards']);
 function select(s) {
   selected = s;
   if (!s || s.kind !== 'text') { activeView = null; if (document.activeElement?.closest?.('.sl-textbox, .sl-boxblock') && s?.kind !== 'obj' && s?.kind !== 'table') document.activeElement.blur(); }
@@ -779,6 +794,9 @@ function paintToolbar() {
     $$('[data-size]', root).forEach(x => x.setAttribute('aria-pressed', String(b?.size === x.dataset.size)));
   }
   $('[data-a="notes"]', root).setAttribute('aria-pressed', String(!$('.sl-notes', root).hidden));
+  $('[data-a="comments"]', root).setAttribute('aria-pressed', String(!$('.sl-comments', root).hidden));
+  const nc = slide() ? openComments(slide()) : 0;
+  $('.sl-cm-count', root).textContent = nc ? String(nc) : '';
   const fb = $('[data-a="free"]', root);
   fb.hidden = !fmt().fixed;
   fb.setAttribute('aria-pressed', String(isFree()));
@@ -839,6 +857,14 @@ async function toolbarAction(b) {
       stripMode = stripMode === 'list' ? 'thumbs' : 'list';
       try { localStorage.setItem('slides:strip', stripMode); } catch { /* */ }
       paintStripMode(); renderStrip(); break;
+    case 'comments': {
+      const c = $('.sl-comments', root);
+      c.hidden = !c.hidden;
+      if (!c.hidden) paintComments(c, slide());
+      paintToolbar(); fitStage();
+      if (!c.hidden) $('.sl-cm-add textarea', c)?.focus();
+      break;
+    }
     case 'notes': {
       const n = $('.sl-notes', root);
       n.hidden = !n.hidden;
@@ -921,6 +947,17 @@ function setLayout(id) {
 async function chooseTheme() {
   const r = await themePicker(deck, slide());
   if (!r) return;
+  // a school's or company's colours and fonts, from one of their PowerPoints (or Google Slides, through Drive)
+  if (r.brand) {
+    const file = await (shareHooks.brandFile || (async () => (await pickFile({ accept: '.pptx,.potx,application/vnd.openxmlformats-officedocument.presentationml.presentation' }))[0]))();
+    if (!file) return;
+    let b;
+    try { b = await brandFromPptx(file); } catch { toast(t("Couldn't read the colours from that file. Is it a PowerPoint (.pptx)?"), 5000); return; }
+    if (b.missing.length) toast(t('{} isn’t one of the fonts here, so a similar one is used. You can add the font file in the theme builder.', b.missing.join(', ')), 7000);
+    const th = await themeBuilder(deck, slide(), { name: b.name, src: b.src });
+    if (th && th !== 'deleted') setTheme('custom', th);
+    return;
+  }
   if ('build' in r) {
     const th = await themeBuilder(deck, slide(), r.build, { match: r.match });
     if (th && th !== 'deleted') setTheme('custom', th);
@@ -1045,6 +1082,7 @@ const INSERT = [
   ['Pictures', [['picture', 'Picture'], ['camera', 'Camera'], ['video', 'Video'], ['illustration', 'ClassMap pictures'], ['pixel', 'Pixel art'], ['icon', 'Icon'], ['drawing', 'Drawing']]],
   ['Data', [['table', 'Table'], ['chart', 'Chart']]],
   ['Diagrams', DIAGRAM_KINDS.map(([k, l]) => ['diagram:' + k, l])],
+  ['Classroom', [['timer', 'Timer'], ['picker', 'Name picker'], ['seating', 'Seating chart'], ['tally', 'Hands-up tally'], ['gameboard', 'Review game board'], ['flashcards', 'Flashcards'], ['slide:bell', 'Bell ringer slide'], ['slide:exit', 'Exit ticket slide']]],
   ['Shapes', [['shape:rect', 'Rectangle'], ['shape:roundRect', 'Rounded rectangle'], ['shape:ellipse', 'Circle'], ['shape:triangle', 'Triangle'], ['shape:rightArrow', 'Arrow'], ['shape:star5', 'Star'], ['shape:line', 'Line']]],
   ['Interactive', [['button', 'Button'], ['embed', 'Embed'], ['toggle', 'Toggle'], ['tabs', 'Tabs'], ['card', 'Box']]],
   ['More', [['sources', 'Sources'], ['text', 'Text']]],
@@ -1100,6 +1138,11 @@ async function runInsert(v, { after, slot } = {}) {
     return;
   }
   if (v === 'table') return insertBlock(newTable(), at);
+  // classroom
+  const cl = { timer: editTimer, picker: editPicker, seating: editSeating, tally: editTally, gameboard: editGame, flashcards: editCards }[v];
+  if (cl) { const r = await cl(); if (r) insertBlock({ type: v, ...r, size: v === 'timer' || v === 'picker' ? 'm' : 'l' }, at); return; }
+  if (v === 'slide:bell') return addSlide(bellRingerSlide());
+  if (v === 'slide:exit') return addSlide(exitTicketSlide());
   if (v.startsWith('shape:')) {
     const k = v.slice(6);
     return insertBlock({ type: 'shape', shape: k, fill: k === 'line' ? null : 'accent', line: k === 'line' ? 'ink' : null, lw: 4, ar: k === 'line' ? 40 : ['ellipse', 'star5', 'triangle'].includes(k) ? 1 : 1.6, ...(k === 'line' ? { flat: 'h' } : {}), size: k === 'line' ? 'l' : 's' }, at);
@@ -1130,6 +1173,12 @@ async function editBlock(id) {
   else if (b.type === 'embed') r = await editEmbed(b);
   else if (b.type === 'button') r = await editButton(deck, b);
   else if (b.type === 'sources') { const items = await editSources(b); if (items) r = { items }; }
+  else if (b.type === 'timer') r = await editTimer(b);
+  else if (b.type === 'picker') r = await editPicker(b);
+  else if (b.type === 'seating') r = await editSeating(b);
+  else if (b.type === 'tally') r = await editTally(b);
+  else if (b.type === 'gameboard') r = await editGame(b);
+  else if (b.type === 'flashcards') r = await editCards(b);
   if (!r) return;
   touch(false);
   Object.assign(b, r);
@@ -1207,12 +1256,40 @@ export async function deckMenu(btn) {
     { label: t('Make a Sources slide'), value: 'sources' },
     { label: t('Add slides from text…'), value: 'paste' },
     { sep: true },
+    { label: t('Share or download…'), value: 'share' },
+    { label: t('Version history…'), value: 'history' },
+    { sep: true },
     { label: t('Make a copy as…'), value: 'remix' },
     { label: t('Save as a template'), value: 'template', hidden: !!deck.template },
     { label: t('Copy all slides'), value: 'copy-all' },
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
   ]);
+  if (v === 'share') shareDeck();
+  if (v === 'history') {
+    flush();
+    const r = await historyDialog(deck);
+    if (r?.restore) {
+      // the version now becomes a snapshot first, so restoring can itself be undone
+      await snapshot(deck, { force: true, why: 'before-restore' }).catch(() => {});
+      const id = deck.id, keep = { folder: deck.folder, tags: deck.tags, createdAt: deck.createdAt };
+      const back = { ...structuredClone(r.restore), id, ...keep, updatedAt: Date.now() };
+      touch(false);
+      deck.slides = back.slides; deck.title = back.title; deck.format = back.format; deck.theme = back.theme; deck.customTheme = back.customTheme; deck.setup = back.setup;
+      if (!deck.customTheme) delete deck.customTheme;
+      $('.sl-deck-title').value = deck.title;
+      cur = Math.min(cur, deck.slides.length - 1);
+      renderStrip(); renderSlide(); changed();
+      toast(t('Restored the version from {}', r.when));
+    }
+    if (r?.copy) {
+      const copy = { ...structuredClone(r.copy), id: uid(), title: t('{} (copy)', r.copy.title || t('Untitled deck')), createdAt: Date.now(), updatedAt: Date.now() };
+      try { await saveDeck(copy); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+      toast(t('Made “{}”', copy.title));
+      history.pushState(null, '', '#/deck/' + copy.id);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }
+  }
   if (v === 'setup') setupPage();
   if (v === 'theme') chooseTheme();
   if (v === 'copy-all') copySlides(deck.slides.map((_, i) => i));
@@ -1271,6 +1348,13 @@ export function formatPicker(value) {
   });
   return wrap;
 }
+// Share: every way the deck can leave this device (sharedlg.js); Send & receive and Drive plug in here
+export function shareDeck() {
+  if (!deck) return;
+  if (burst) endBurst();
+  return shareDialog(deck, { cur, flush: () => flushSave(), send: shareHooks.send && (() => shareHooks.send(deck)), drive: shareHooks.drive?.() || null });
+}
+export const shareHooks = { send: null, drive: null };
 export function startPresenting() {
   if (!deck) return;
   if (burst) endBurst();

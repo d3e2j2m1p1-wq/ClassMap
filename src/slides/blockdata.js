@@ -14,7 +14,7 @@
 // ═══════════════════════════════════════════════
 import { outlineWords } from './diagrams.js';
 
-export const VISUAL = new Set(['image', 'video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape']);
+export const VISUAL = new Set(['image', 'video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 'shape', 'timer', 'picker', 'seating', 'tally', 'gameboard', 'flashcards']);
 export const isVisual = b => VISUAL.has(b?.type);
 export const SIZES = ['s', 'm', 'l', 'full'];
 const str = (x, max = 4000) => String(x ?? '').slice(0, max);
@@ -42,6 +42,13 @@ export function fixBlock(b) {
     case 'tabs': { const tabs = (Array.isArray(b.tabs) ? b.tabs : []).filter(Boolean).slice(0, 8).map(x => ({ label: str(x.label, 60), doc: isDoc(x.doc) ? x.doc : emptyDoc() })); return tabs.length ? { ...b, tabs } : null; }
     case 'card': return { ...b, doc: isDoc(b.doc) ? b.doc : emptyDoc(), tone: b.tone === 'accent' ? 'accent' : 'plain' };
     case 'shape': return { ...b, shape: str(b.shape || 'rect', 20), fill: b.fill ? str(b.fill, 20) : null, line: b.line ? str(b.line, 20) : null, lw: Math.max(0, +b.lw || 2), ar: Math.min(200, Math.max(0.005, +b.ar || 1.6)), ...(b.doc && !isDoc(b.doc) ? { doc: undefined } : {}), size: size(b.size, 'm') };
+    // classroom blocks
+    case 'timer': return { ...b, seconds: Math.min(5940, Math.max(5, Math.round(+b.seconds || 300))), label: str(b.label, 120) };
+    case 'picker': return { ...b, classId: str(b.classId, 80), names: str(b.names, 6000) };
+    case 'seating': return { ...b, classId: str(b.classId, 80) };
+    case 'tally': return { ...b, options: (Array.isArray(b.options) ? b.options : []).map(x => str(x, 60)).filter(Boolean).slice(0, 8) };
+    case 'gameboard': return { ...b, step: Math.max(1, +b.step || 100), cats: (Array.isArray(b.cats) ? b.cats : []).slice(0, 6).map(c => ({ name: str(c?.name, 60), items: (Array.isArray(c?.items) ? c.items : []).slice(0, 8).map(i => ({ q: str(i?.q, 400), a: str(i?.a, 400) })) })) };
+    case 'flashcards': return { ...b, cards: (Array.isArray(b.cards) ? b.cards : []).slice(0, 200).map(c => ({ front: str(c?.front, 400), back: str(c?.back, 400) })) };
     default: return null;
   }
 }
@@ -59,6 +66,10 @@ export function blockWords(b, docText) {
     case 'toggle': return b.title + '\n' + docText(b.doc);
     case 'tabs': return b.tabs.map(x => x.label + '\n' + docText(x.doc)).join('\n');
     case 'image': case 'video': return b.alt || '';
+    case 'timer': return b.label || '';
+    case 'tally': return b.options.join('\n');
+    case 'gameboard': return b.cats.flatMap(c => [c.name, ...c.items.flatMap(i => [i.q, i.a])]).join('\n');
+    case 'flashcards': return b.cards.flatMap(c => [c.front, c.back]).join('\n');
     default: return '';
   }
 }

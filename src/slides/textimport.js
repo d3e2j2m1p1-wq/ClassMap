@@ -236,9 +236,11 @@ export async function docxItems(file) {
 }
 
 // ── PDF, with PDF.js (Apache licence): each page as a picture, or its text ──
+// The "legacy" build: the plain one needs the very newest browsers (Map.getOrInsertComputed);
+// this one also works in older Chrome and in Safari on iPads.
 async function pdfjs() {
-  const lib = await import('pdfjs-dist');
-  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const lib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const worker = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
   lib.GlobalWorkerOptions.workerSrc = worker;
   return lib;
 }

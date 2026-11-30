@@ -1,0 +1,15 @@
+# Keep test files and binary files byte-for-byte. Without this, Git on Windows treats some of them
+# (a plain-text PDF, the .txt fixtures) as text and changes their line endings when it checks them out.
+tests/fixtures/** -text
+*.pdf binary
+*.pptx binary
+*.docx binary
+*.xlsx binary
+*.zip binary
+*.cmslides binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.woff binary
+*.woff2 binary

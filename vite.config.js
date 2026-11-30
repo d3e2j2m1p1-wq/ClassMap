@@ -12,6 +12,11 @@ const guides = Object.fromEntries(
 export default defineConfig({
   // Relative paths, so the built site works in any folder
   base: './',
+  // The dev server (and so the tests) prepares these big libraries when it starts, instead of the
+  // first time a page asks for one (which reloads the page halfway through, e.g. a PDF import).
+  optimizeDeps: {
+    include: ['jszip', 'pdfjs-dist/legacy/build/pdf.mjs', 'mammoth/mammoth.browser.js', 'modern-screenshot', 'pdf-lib', 'qrcode-generator'],
+  },
   build: {
     outDir: 'dist',
     // One JS file and one CSS file per page, with a content hash in their names. A new release

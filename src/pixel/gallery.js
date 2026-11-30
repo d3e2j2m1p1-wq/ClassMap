@@ -14,6 +14,7 @@ import { openDialog, confirmBox, promptBox, toast, popover, esc, seg, bindContro
 import { thumbnail, download, openExport } from './ui/export.js';
 import { loadLibrary, saveLibrary } from './ui/palette.js';
 import { state, saveSettings, TOOL_DEFAULTS } from './editor/state.js';
+import { openShare, pickArtwork } from './ui/share.js';
 
 let root, openArt;
 const sortKey = 'pixel:sort';
@@ -35,6 +36,7 @@ export function initGallery(el, onOpen) {
           <option value="createdAt-desc">Newest</option>
           <option value="size-desc">Largest</option>
         </select>
+        <button type="button" class="px-btn px-btn-ghost px-share-btn">${ICONS.share}<span>Send or receive</span></button>
         <button type="button" class="px-btn px-btn-ghost px-backup">${ICONS.download}<span>Back up everything</span></button>
         <button type="button" class="px-btn px-btn-ghost px-restore">${ICONS.upload}<span>Restore</span></button>
         <button type="button" class="px-btn px-btn-ghost px-open">${ICONS.open}<span>Open file</span></button>
@@ -50,6 +52,7 @@ export function initGallery(el, onOpen) {
   sort.addEventListener('change', () => { try { localStorage.setItem(sortKey, sort.value); } catch { /* */ } render(); });
   root.querySelector('.px-new').addEventListener('click', newArtwork);
   root.querySelector('.px-backup').addEventListener('click', backupAll);
+  root.querySelector('.px-share-btn').addEventListener('click', openShare);
   const file = root.querySelector('.px-restore-file');
   root.querySelector('.px-restore').addEventListener('click', () => file.click());
   file.addEventListener('change', () => { if (file.files[0]) restore(file.files[0]); file.value = ''; });
@@ -117,12 +120,13 @@ async function onGridClick(e) {
   const more = e.target.closest('.px-card-more'); if (!more) return;
   const m = document.createElement('div');
   m.className = 'px-menu';
-  m.innerHTML = `<button type="button" data-a="info">Info and versions…</button><button type="button" data-a="rename">Rename</button><button type="button" data-a="dup">Duplicate</button>
+  m.innerHTML = `<button type="button" data-a="info">Info and versions…</button><button type="button" data-a="rename">Rename</button><button type="button" data-a="dup">Duplicate</button><button type="button" data-a="send">Send to another device…</button>
     <button type="button" data-a="png">Export PNG…</button><button type="button" data-a="del" class="danger">Delete</button>`;
   const pop = popover(more, m, { side: 'below' });
   m.addEventListener('click', async ev => {
     const a = ev.target.closest('button')?.dataset.a; if (!a) return;
     pop.close();
+    if (a === 'send') { pickArtwork([id]); return; }
     try {
       const sp = await loadArtwork(id);
       if (a === 'rename') {

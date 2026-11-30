@@ -6,6 +6,9 @@
 //    straight from one to the other. Charts are encrypted in the browsers before they leave
 //    (this code never has the key), and nothing is written anywhere: no database, no logs of
 //    content. A room lasts 10 minutes at most and is gone when either side leaves.
+//  • The same rooms carry ClassMap Slides' phone clicker (?kind=clicker): a phone that moves the
+//    slides on a laptop. Its messages are tiny and locked the same way; such a room may last a
+//    class period (2 hours), and the phone may reconnect after its screen sleeps.
 //  • /api/lospec/<slug> passes on one public palette from lospec.com (for ClassMap Pixel's
 //    "Lospec palette" import, when the browser can't fetch it from Lospec directly). It only
 //    ever asks Lospec for that palette name; nothing about the person is sent or kept.
@@ -15,6 +18,7 @@ import { DurableObject } from 'cloudflare:workers';
 const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_MESSAGE = 512 * 1024;                          // the browser sends big charts in pieces
+const CLICKER = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 64 * 1024 };
 
 export default {
   async fetch(request, env) {
@@ -53,7 +57,9 @@ async function lospec(slug) {
 // One room per share code. Holds at most one sender and one receiver, only while they're connected.
 export class ShareRoom extends DurableObject {
   async fetch(request) {
-    const role = new URL(request.url).searchParams.get('role');
+    const q = new URL(request.url).searchParams;
+    const role = q.get('role');
+    const clicker = q.get('kind') === 'clicker';
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const reject = (code, why) => {
@@ -68,15 +74,18 @@ export class ShareRoom extends DurableObject {
     } else {
       if (!senders.length) return reject(4004, 'no such code');
       const s = senders[0].deserializeAttachment() || {};
-      if (Date.now() - (s.at || 0) > MAX_AGE_MS) {
+      if (Date.now() - (s.at || 0) > (s.clicker ? CLICKER.maxAge : MAX_AGE_MS)) {
         senders.forEach(ws => ws.close(4010, 'expired'));
         return reject(4010, 'expired');
       }
-      if (receivers.length) return reject(4008, 'busy');
+      if (s.clicker !== clicker) return reject(4004, 'no such code');
+      // a clicker phone that woke up again takes the place of its old connection
+      if (receivers.length && clicker) receivers.forEach(ws => { try { ws.close(4011, 'replaced'); } catch { /* closed */ } });
+      else if (receivers.length) return reject(4008, 'busy');
     }
     // Hibernating WebSockets: the room costs nothing while both sides are just waiting
     this.ctx.acceptWebSocket(server, [role]);
-    server.serializeAttachment({ role, at: Date.now() });
+    server.serializeAttachment({ role, at: role === 'send' ? Date.now() : (this.ctx.getWebSockets('send')[0]?.deserializeAttachment() || {}).at || Date.now(), clicker });
     if (role === 'recv') this.send(senders, { t: 'joined' });
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -88,13 +97,11 @@ export class ShareRoom extends DurableObject {
 
   // Pass every message to the other side, unchanged
   async webSocketMessage(ws, message) {
-    const me = (ws.deserializeAttachment() || {}).role;
+    const a = ws.deserializeAttachment() || {};
+    const me = a.role;
     const size = typeof message === 'string' ? message.length : message.byteLength;
-    if (size > MAX_MESSAGE) { ws.close(4013, 'too big'); return; }
-    if (me === 'send') {
-      const at = (ws.deserializeAttachment() || {}).at || 0;
-      if (Date.now() - at > MAX_AGE_MS) { this.closeAll(4010, 'expired'); return; }
-    }
+    if (size > (a.clicker ? CLICKER.maxMessage : MAX_MESSAGE)) { ws.close(4013, 'too big'); return; }
+    if (Date.now() - (a.at || 0) > (a.clicker ? CLICKER.maxAge : MAX_AGE_MS)) { this.closeAll(4010, 'expired'); return; }
     const others = this.ctx.getWebSockets(me === 'send' ? 'recv' : 'send');
     others.forEach(o => { try { o.send(message); } catch { /* gone */ } });
   }

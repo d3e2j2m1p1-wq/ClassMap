@@ -5,6 +5,8 @@
 //  but never learns the key. The chart is compressed, locked (AES-GCM) and sent in pieces; the
 //  Worker only ever handles locked bytes and keeps nothing. Both screens show the same two
 //  check words, so the teachers can see they're connected to each other and nobody else.
+//  Used by all four apps (seating charts, Pixel, Notes, Slides). Each side says which app it has open,
+//  so a Pixel artwork can't land in seating charts by mistake.
 // ═══════════════════════════════════════════════
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // no 0/O, 1/I/L
 export const CODE_LEN = 6;
@@ -22,10 +24,10 @@ export function newCode() {
 export const formatCode = c => c.slice(0, 3) + '-' + c.slice(3);
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^23456789A-Z]/g, '').split('').filter(ch => ALPHABET.includes(ch)).join('').slice(0, CODE_LEN);
 
-export function relayUrl(code, role) {
+export function relayUrl(code, role, kind = '') {
   const base = (import.meta.env && import.meta.env.VITE_SHARE_URL) ||
     `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/share/`;
-  return `${base}${code}?role=${role}`;
+  return `${base}${code}?role=${role}${kind ? '&kind=' + kind : ''}`;
 }
 export const receiveLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#receive=${code}`;
 
@@ -75,13 +77,15 @@ async function gzip(bytes, how) {
   const s = new Blob([bytes]).stream().pipeThrough(new (how === 'd' ? DecompressionStream : CompressionStream)('gzip'));
   return { bytes: new Uint8Array(await new Response(s).arrayBuffer()), z: true };
 }
-async function lock(key, obj) {
+// for ClassMap Slides' phone clicker, which talks over the same rooms with the same locks
+export { newKeyPair, sharedKey, checkWords };
+export async function lock(key, obj) {
   const { bytes, z } = await gzip(enc.encode(JSON.stringify(obj)));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
   return { iv: b64(iv), z, data: b64(ct) };
 }
-async function unlock(key, { iv, z, data }) {
+export async function unlock(key, { iv, z, data }) {
   const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(data)));
   const bytes = z ? (await gzip(plain, 'd')).bytes : plain;
   return JSON.parse(dec.decode(bytes));
@@ -95,9 +99,24 @@ const WHY = {
 };
 const NET = "Couldn't reach ClassMap's sharing service. Check the internet connection and try again.";
 
+// Which app is on each end. Older copies of the seating app don't say, which counts as seating charts.
+export const APPS = {
+  seating: { name: 'ClassMap seating charts', where: 'open ClassMap and type the code in Got a code? under the class list' },
+  pixel: { name: 'ClassMap Pixel', where: 'open ClassMap Pixel and choose Send or receive → Receive' },
+  notes: { name: 'ClassMap Notes', where: 'open ClassMap Notes and choose Send or receive (at the top of any page) → Receive' },
+  slides: { name: 'ClassMap Slides', where: 'open ClassMap Slides and choose Receive (under Your decks)' },
+};
+export const sameApp = (mine, theirs) => (theirs || 'seating') === mine;
+export const wrongAppMessage = (theirs, mine, sending) => {
+  const t = APPS[theirs || 'seating'] || { name: 'another app' }, m = APPS[mine];
+  return sending
+    ? `The other device is receiving in ${t.name}. Ask them to ${m.where}.`
+    : `This was sent from ${t.name}, so it has to be received there. On this device, ${t.where}.`;
+};
+
 // ── Sender ──
-// events: code(code, expiresAt) · peer(name, words) · left() · progress(0..1) · sent() · declined() · error(msg)
-export function startSending(payload, on = {}) {
+// events: code(code, expiresAt) · peer(name, words, theirApp) · left() · progress(0..1) · sent() · declined(theirApp?) · error(msg)
+export function startSending(payload, on = {}, app = 'seating') {
   let ws, key = null, keys, code, closed = false, done = false, expiry, tries = 0;
   const emit = (e, ...a) => on[e] && on[e](...a);
   const open = async () => {
@@ -113,14 +132,24 @@ export function startSending(payload, on = {}) {
       emit('code', code, at);
     };
     ws.onmessage = async ev => {
+      if (closed || done) return;
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hello' && m.pub) {
+        const theirApp = typeof m.app === 'string' ? m.app : undefined;
+        if (!sameApp(app, theirApp)) {
+          // say which app this is (so their screen can explain), then end this code: nothing is sent
+          closed = true; clearTimeout(expiry);
+          try { ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app })); } catch { /* closed */ }
+          setTimeout(() => { try { ws.close(1000); } catch { /* closed */ } }, 300);
+          emit('declined', theirApp || 'seating');
+          return;
+        }
         key = await sharedKey(keys.kp, m.pub, code);
-        ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub }));
-        emit('peer', String(m.name || 'Another device').slice(0, 60), await checkWords(code, keys.pub, m.pub));
+        ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app }));
+        emit('peer', String(m.name || 'Another device').slice(0, 60), await checkWords(code, keys.pub, m.pub), theirApp);
       } else if (m.t === 'left') { key = null; emit('left'); }
       else if (m.t === 'got') { done = true; emit('sent'); stop(); }
-      else if (m.t === 'decline') { key = null; emit('declined'); }
+      else if (m.t === 'decline') { key = null; emit('declined', m.why === 'app' ? (m.app || 'seating') : undefined); }
     };
     ws.onclose = ev => {
       if (closed || done) return;
@@ -152,8 +181,9 @@ export function startSending(payload, on = {}) {
 }
 
 // ── Receiver ──
-// events: connected(name, words) · progress(0..1) · data(payload) · error(msg)
-export function startReceiving(codeIn, on = {}) {
+// events: connected(name, words, theirApp) · progress(0..1) · data(payload) · wrongApp(theirApp) · error(msg)
+// A sender in a different app is turned away before anything is sent.
+export function startReceiving(codeIn, on = {}, app = 'seating') {
   const code = cleanCode(codeIn);
   let ws, key = null, keys, closed = false, done = false, incoming = null;
   const emit = (e, ...a) => on[e] && on[e](...a);
@@ -161,12 +191,19 @@ export function startReceiving(codeIn, on = {}) {
     keys = await newKeyPair();
     ws = new WebSocket(relayUrl(code, 'recv'));
     let opened = false;
-    ws.onopen = () => { opened = true; ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub })); };
+    ws.onopen = () => { opened = true; ws.send(JSON.stringify({ t: 'hello', name: deviceName(), pub: keys.pub, app })); };
     ws.onmessage = async ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'hello' && m.pub) {
+        const theirApp = typeof m.app === 'string' ? m.app : undefined;
+        if (!sameApp(app, theirApp)) {
+          closed = true;
+          try { ws.send(JSON.stringify({ t: 'decline', why: 'app', app })); ws.close(1000); } catch { /* closed */ }
+          emit('wrongApp', theirApp || 'seating');
+          return;
+        }
         key = await sharedKey(keys.kp, m.pub, code);
-        emit('connected', String(m.name || 'Another device').slice(0, 60), await checkWords(code, keys.pub, m.pub));
+        emit('connected', String(m.name || 'Another device').slice(0, 60), await checkWords(code, keys.pub, m.pub), theirApp);
       } else if (m.t === 'begin') { incoming = { iv: m.iv, z: m.z, parts: m.parts, got: [] }; emit('progress', 0); }
       else if (m.t === 'part' && incoming) {
         incoming.got[m.i] = m.d;

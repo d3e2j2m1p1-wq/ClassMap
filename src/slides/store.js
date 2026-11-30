@@ -3,7 +3,10 @@
 //    decks  { id, …deck }          the whole deck
 //    meta   { id, title, … }       what Your decks lists, without loading every slide
 //    assets { hash, blob, type }   pictures, stored once by fingerprint and shared by every deck
+//    snaps  { key, deckId, at, … }  automatic versions of each deck (version history)
 //  Backups: one .cmslides file (compressed JSON) with the decks and their pictures.
+//  A locked .cmslides file is the same, encrypted with a password (AES-256-GCM, key from
+//  PBKDF2-SHA-256): without the password it can't be opened, by anyone, ClassMap included.
 // ═══════════════════════════════════════════════
 import { fixDeck, metaOf, deckAssets } from './model.js';
 
@@ -13,14 +16,18 @@ let dbp = null;
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open(DB, 2);
+    req.onupgradeneeded = e => {
       const db = req.result;
-      db.createObjectStore('decks', { keyPath: 'id' });
-      db.createObjectStore('meta', { keyPath: 'id' });
-      db.createObjectStore('assets', { keyPath: 'hash' });
+      if (e.oldVersion < 1) {
+        db.createObjectStore('decks', { keyPath: 'id' });
+        db.createObjectStore('meta', { keyPath: 'id' });
+        db.createObjectStore('assets', { keyPath: 'hash' });
+      }
+      if (e.oldVersion < 2) db.createObjectStore('snaps', { keyPath: 'key' }).createIndex('deck', 'deckId');
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onblocked = () => { /* another tab has the old version open; it closes on versionchange */ };
+    req.onsuccess = () => { const db = req.result; db.onversionchange = () => { db.close(); dbp = null; }; resolve(db); };
     req.onerror = () => reject(req.error);
   });
   return dbp;
@@ -47,10 +54,68 @@ export async function saveDeck(deck) {
 }
 export async function deleteDeck(id) {
   const db = await open();
-  const tx = db.transaction(['decks', 'meta'], 'readwrite');
+  const tx = db.transaction(['decks', 'meta', 'snaps'], 'readwrite');
   tx.objectStore('decks').delete(id);
   tx.objectStore('meta').delete(id);
+  tx.objectStore('snaps').delete(IDBKeyRange.bound(id + ':', id + ':\uffff'));
   await done(tx);
+}
+
+// ── Version history: a snapshot of the deck now and then while it's edited ──
+// Kept: every snapshot from the last day, then one a day for 30 days; at most 60 per deck.
+const SNAP_GAP = 10 * 60 * 1000;
+export async function listSnapshots(deckId) {
+  const db = await open();
+  const all = await get(db.transaction('snaps').objectStore('snaps').index('deck').getAll(deckId));
+  return all.map(({ deck, ...m }) => m).sort((a, b) => b.at - a.at);
+}
+export async function getSnapshot(key) {
+  const db = await open();
+  const s = await get(db.transaction('snaps').objectStore('snaps').get(key));
+  return s ? { ...s, deck: fixDeck(s.deck) } : null;
+}
+// force: take one even if the last is recent (before a restore, an import over the deck…)
+export async function snapshot(deck, { force = false, why = '' } = {}) {
+  const db = await open();
+  const list = await listSnapshots(deck.id);
+  const now = Date.now();
+  if (!force && list[0] && now - list[0].at < SNAP_GAP) return false;
+  if (list[0] && list[0].updatedAt === deck.updatedAt) return false;     // nothing changed since
+  const tx = db.transaction('snaps', 'readwrite');
+  const os = tx.objectStore('snaps');
+  os.put({ key: `${deck.id}:${String(now).padStart(15, '0')}`, deckId: deck.id, at: now, why, updatedAt: deck.updatedAt, title: deck.title, slides: deck.slides.length, deck: structuredClone(deck) });
+  // thin out the old ones
+  const day = 86400000, keep = new Set(), seenDay = new Set();
+  for (const s of [{ at: now }, ...list]) {
+    if (now - s.at < day) { keep.add(s.at); continue; }
+    const d = Math.floor(s.at / day);
+    if (now - s.at < 30 * day && !seenDay.has(d)) { seenDay.add(d); keep.add(s.at); }
+  }
+  [...list].filter((s, i) => !keep.has(s.at) || i >= 59).forEach(s => os.delete(s.key));
+  await done(tx);
+  return true;
+}
+
+// ── Locked files ──
+const MAGIC = new TextEncoder().encode('CMSLOCK1');
+const ITER = 600000;
+export const isLocked = bytes => bytes.length > 40 && MAGIC.every((b, i) => bytes[i] === b);
+async function pwKey(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pw).normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+export async function lockBytes(bytes, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: MAGIC }, await pwKey(pw, salt), bytes));
+  const out = new Uint8Array(MAGIC.length + 28 + ct.length);
+  out.set(MAGIC); out.set(salt, 8); out.set(iv, 24); out.set(ct, 36);
+  return out;
+}
+export async function unlockBytes(bytes, pw) {
+  if (!isLocked(bytes)) return bytes;
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(24, 36), additionalData: MAGIC }, await pwKey(pw, bytes.slice(8, 24)), bytes.slice(36)));
+  } catch { throw new Error('wrong-password'); }
 }
 
 // ── Pictures ──
@@ -93,16 +158,23 @@ async function gzip(bytes, back) {
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = str => { const s = atob(str); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 
-// Decks (whole) plus every picture they use, as one compressed file
-export async function encodeDecks(decks) {
+// Decks plus their pictures as one plain object (a backup file, or what Send & receive sends)
+export async function bundleDecks(decks) {
   const hashes = [...new Set(decks.flatMap(deckAssets))];
   const assets = [];
   for (const h of hashes) {
     const a = await getAsset(h).catch(() => null);
     if (a) assets.push({ hash: h, type: a.type, data: b64(new Uint8Array(await a.blob.arrayBuffer())) });
   }
-  const json = JSON.stringify({ kind: KIND, v: 1, exportedAt: new Date().toISOString(), decks, assets });
-  return gzip(new TextEncoder().encode(json));
+  return { kind: KIND, v: 1, exportedAt: new Date().toISOString(), decks, assets };
+}
+export const readBundle = o => {
+  if (o?.kind !== KIND || !Array.isArray(o.decks)) throw new Error('not-backup');
+  return { decks: o.decks.map(fixDeck), assets: Array.isArray(o.assets) ? o.assets : [] };
+};
+// Decks (whole) plus every picture they use, as one compressed file
+export async function encodeDecks(decks) {
+  return gzip(new TextEncoder().encode(JSON.stringify(await bundleDecks(decks))));
 }
 export async function allDecks() {
   const db = await open();
@@ -111,8 +183,7 @@ export async function allDecks() {
 export async function decodeDecks(bytes) {
   let o;
   try { o = JSON.parse(new TextDecoder().decode(await gzip(bytes, true))); } catch { throw new Error('not-backup'); }
-  if (o?.kind !== KIND || !Array.isArray(o.decks)) throw new Error('not-backup');
-  return { decks: o.decks.map(fixDeck), assets: Array.isArray(o.assets) ? o.assets : [] };
+  return readBundle(o);
 }
 export async function putAssetsFromBackup(assets) {
   const db = await open();
