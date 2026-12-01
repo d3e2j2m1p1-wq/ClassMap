@@ -953,6 +953,8 @@ export default {
   "open ClassMap Pixel and choose Send or receive → Receive": "abre ClassMap Pixel y elige Enviar o recibir → Recibir",
   "open ClassMap Notes and choose Send or receive (at the top of any page) → Receive": "abre ClassMap Notes y elige Enviar o recibir (arriba en cualquier página) → Recibir",
   "open ClassMap Slides and choose Receive (under Your decks)": "abre ClassMap Slides y elige Recibir (en Tus presentaciones)",
+  "ClassMap Library": "ClassMap Library",
+  "open ClassMap Library and choose ⋯ → Receive a library": "abre ClassMap Library y elige ⋯ → Recibir una biblioteca",
   "That code isn't active. Check it, or ask for a new one.": "Ese código no está activo. Revísalo o pide uno nuevo.",
   "Someone else is already connected with this code.": "Otra persona ya está conectada con este código.",
   "That code has expired. Ask for a new one.": "Ese código caducó. Pide uno nuevo.",

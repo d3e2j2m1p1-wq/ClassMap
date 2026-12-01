@@ -105,6 +105,7 @@ export const APPS = {
   pixel: { name: 'ClassMap Pixel', where: 'open ClassMap Pixel and choose Send or receive → Receive' },
   notes: { name: 'ClassMap Notes', where: 'open ClassMap Notes and choose Send or receive (at the top of any page) → Receive' },
   slides: { name: 'ClassMap Slides', where: 'open ClassMap Slides and choose Receive (under Your decks)' },
+  library: { name: 'ClassMap Library', where: 'open ClassMap Library and choose ⋯ → Receive a library' },
 };
 export const sameApp = (mine, theirs) => (theirs || 'seating') === mine;
 export const wrongAppMessage = (theirs, mine, sending) => {

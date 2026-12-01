@@ -24,6 +24,7 @@ export const ICONS = {
   download: svg('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 16.5v2A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>'),
   upload: svg('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4.5 16.5v2A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>'),
   list: svg('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),
+  headphones: svg('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.5"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.5"/>'),
   book: svg('<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>'),
 };
 
@@ -125,6 +126,17 @@ export function pickFile({ accept = '', capture = '' } = {}) {
     i.click();
   });
 }
+// Several files, or a whole folder
+export function pickFiles({ accept = '', folder = false } = {}) {
+  return new Promise(resolve => {
+    const i = el('input', { type: 'file', accept: folder ? null : accept, multiple: true, webkitdirectory: folder || null, hidden: true });
+    i.addEventListener('change', () => { resolve([...i.files]); i.remove(); });
+    i.addEventListener('cancel', () => { resolve([]); i.remove(); });
+    document.body.append(i);
+    i.click();
+  });
+}
+export const canPickFolder = () => 'webkitdirectory' in document.createElement('input') && !/iPad|iPhone|iPod/.test(navigator.userAgent);
 export function download(blob, name) {
   const a = el('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();

@@ -14,19 +14,27 @@ import '../styles/theme-switch.css';
 import './library.css';
 
 import { t, tn, getLang, setLang } from './i18n.js';
-import { $, $$, el, esc, ICONS, openDialog, confirmBox, toast, menu, pickFile, download } from './ui.js';
+import { $, $$, el, esc, ICONS, openDialog, confirmBox, toast, menu, pickFile, pickFiles, canPickFolder, download } from './ui.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
-import { listBooks, saveBook, deleteBook, saveCover, coverURL, fixBook, backupBlob, readBackup, restore, persist } from './store.js';
+import { listBooks, saveBook, deleteBook, saveLoan, audioSummary, listTracks, getListen, addTracks, deleteAudio, isAudioFile, saveCover, fixBook, backupBlob, readBackup, restore, persist, listLoans, listLogs } from './store.js';
+import { loadClasses } from './classes.js';
+import * as STORE from './store.js';
+import { checkOut, giveBack, renderOut, dueText, isLate } from './loans.js';
+import { renderReaders } from './readers.js';
+import { sendLibrary, receiveLibrary } from './send.js';
+import { shareCard } from './cards.js';
+import { bookTalk } from './booktalk.js';
+import { listen, refresh as refreshPlayer, nowPlaying, chapterName, clock, hours, megabytes } from './player.js';
 import { findIsbn, search, fetchCover, shrinkImage } from './lookup.js';
 import { cleanIsbn, validIsbn, isbn13, looksLikeIsbn, genresFrom, GENRES } from './books.js';
 import { canScan, scanIsbn } from './scan.js';
+import { state, hooks, titleKey, lastName, letterOf, cmp, byLine, norm, genreWord, paletteFor, coverHTML, paintCovers, openLoans, loansOf, available, studentName, leftClass } from './common.js';
 
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
 document.documentElement.classList.remove('pre-light');
 document.documentElement.lang = getLang();
 
 const main = $('#lib');
-const state = { books: [], view: { shelves: 'author', sort: 'title', fav: false, q: '' } };
 try { Object.assign(state.view, JSON.parse(localStorage.getItem('cm-lib-view') || '{}'), { q: '' }); } catch { /* defaults */ }
 const saveView = () => { try { const { q, ...v } = state.view; localStorage.setItem('cm-lib-view', JSON.stringify(v)); } catch { /* private mode */ } };
 
@@ -47,41 +55,13 @@ lang.value = getLang();
 lang.addEventListener('change', () => { setLang(lang.value); location.reload(); });
 initThemeSwitch();
 
-// ── helpers ──
-const ARTICLES = /^(the|a|an|el|la|los|las|un|una|unos|unas)\s+/i;
-const titleKey = b => b.title.replace(ARTICLES, '').toLocaleLowerCase();
-const lastName = a => (a || '').trim().split(/\s+/).at(-1).toLocaleLowerCase();
-const letterOf = a => { const c = norm(lastName(a).replace(/^[^\p{L}\d]+/u, ''))[0] || ''; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
-const cmp = (a, b) => a.localeCompare(b, getLang(), { numeric: true, sensitivity: 'base' });
-const byLine = b => b.authors.length ? b.authors.join(', ') : t('Unknown author');
-const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-// the genres Library suggests are shown in the current language; genres people typed stay as typed
-const genreWord = g => (GENRES.some(([en]) => en === g) ? t(g) : g);
-
-// Covers drawn in ClassMap's colours when a book has no picture
-const PALETTES = [['#0E8A9E', '#0A5F6E'], ['#F25F6B', '#B23A45'], ['#1C8C5E', '#11603F'], ['#6E4FC0', '#4B3389'], ['#B86E0C', '#7F4B06'], ['#2B1D1A', '#120B09'], ['#0B7D90', '#0E434D']];
-const paletteFor = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return PALETTES[Math.abs(h) % PALETTES.length]; };
-
-function coverHTML(b, big = false) {
-  const [a, d] = paletteFor(b.title || '?');
-  return `<span class="lb-cover${big ? ' big' : ''}" style="--c1:${a};--c2:${d}">
-    <span class="lb-cover-drawn"><i></i><b>${esc(b.title)}</b><small>${esc(b.authors[0] || '')}</small></span>
-    ${b.cover ? `<img alt="" data-cover="${b.cover}" hidden>` : ''}
-    <span class="lb-cover-spine"></span><span class="lb-cover-pages"></span></span>`;
-}
-// fill in the pictures once they're read from storage
-async function paintCovers(root = document) {
-  for (const img of $$('img[data-cover]', root)) {
-    const u = await coverURL(img.dataset.cover);
-    if (u) { img.src = u; img.hidden = false; img.closest('.lb-cover')?.classList.add('has-pic'); }
-  }
-}
-
 // ── the library ──
 async function load() {
-  state.books = await listBooks();
+  [state.books, state.loans, state.logs, state.classes, state.audio] = await Promise.all([listBooks(), listLoans(), listLogs(), loadClasses(), audioSummary()]);
   render();
 }
+hooks.reload = load;
+hooks.saveView = saveView;
 
 function visible() {
   const { q, fav } = state.view;
@@ -117,9 +97,10 @@ function shelves(list) {
 }
 
 function bookButton(b) {
-  const extra = [b.copies !== 1 ? `<span class="lb-copies" title="${esc(tn(b.copies, '{} copy', '{} copies'))}">×${b.copies}</span>` : '', b.favorite ? `<span class="lb-fav" title="${esc(t('Favourite'))}">${ICONS.star}</span>` : ''].join('');
-  return `<button type="button" class="lb-book" data-id="${esc(b.id)}" aria-label="${esc(t('{} by {}', b.title, byLine(b)))}">
-    ${coverHTML(b)}${extra}
+  const extra = [state.audio?.has(b.id) ? `<span class="lb-has-audio" title="${esc(t('Audiobook'))}">${ICONS.headphones}</span>` : '', b.copies !== 1 ? `<span class="lb-copies" title="${esc(tn(b.copies, '{} copy', '{} copies'))}">×${b.copies}</span>` : '', b.favorite ? `<span class="lb-fav" title="${esc(t('Favourite'))}">${ICONS.star}</span>` : ''].join('');
+  const gone = b.copies > 0 && available(b) === 0;
+  return `<button type="button" class="lb-book${gone ? ' all-out' : ''}" data-id="${esc(b.id)}" aria-label="${esc(t('{} by {}', b.title, byLine(b)) + (gone ? ' · ' + t('All checked out') : ''))}">
+    ${coverHTML(b)}${extra}${gone ? `<span class="lb-ribbon" aria-hidden="true">${esc(t('All out'))}</span>` : ''}
     <span class="lb-book-title">${esc(b.title)}</span><span class="lb-book-by">${esc(b.authors[0] || '')}</span></button>`;
 }
 
@@ -128,16 +109,21 @@ function render() {
   const copies = all.reduce((n, b) => n + b.copies, 0);
   const list = visible();
   const v = state.view;
+  const out = openLoans(), late = out.filter(isLate).length;
+  const tab = all.length ? v.tab : 'shelves';
   main.innerHTML = `
     <div class="lb-head">
       <div><h1>${esc(t('Class library'))}</h1>
-        <p class="lb-sub">${all.length ? esc(t('{} · {}', tn(all.length, '{} book', '{} books'), tn(copies, '{} copy', '{} copies'))) : esc(t('Every book in your classroom, on one shelf. It stays on this device.'))}</p></div>
+        <p class="lb-sub">${all.length ? esc([tn(all.length, '{} book', '{} books'), tn(copies, '{} copy', '{} copies'), out.length ? t('{} checked out', out.length) : ''].filter(Boolean).join(' · ')) : esc(t('Every book in your classroom, on one shelf. It stays on this device.'))}</p></div>
       <div class="lb-head-actions">
         <button type="button" class="lb-btn lb-btn-primary lb-add">${ICONS.plus}<span>${esc(t('Add a book'))}</span></button>
         <button type="button" class="lb-btn lb-btn-ghost lb-more" aria-label="${esc(t('More'))}" title="${esc(t('More'))}">${ICONS.more}</button>
       </div>
     </div>
-    ${all.length ? `<div class="lb-tools">
+    ${all.length ? `<div class="lb-tabs" role="tablist" aria-label="${esc(t('Library'))}">
+      ${[['shelves', t('Shelves')], ['out', t('Checked out')], ['readers', t('Readers')]].map(([k, w]) => `<button type="button" role="tab" class="lb-tab" data-tab="${k}" aria-selected="${tab === k}" tabindex="${tab === k ? 0 : -1}">${esc(w)}${k === 'out' && out.length ? ` <small class="lb-tab-n${late ? ' late' : ''}" title="${esc(late ? tn(late, '{} late', '{} late') : '')}">${out.length}</small>` : ''}</button>`).join('')}
+    </div>` : ''}
+    ${all.length && tab === 'shelves' ? `<div class="lb-tools">
       <label class="lb-search">${ICONS.search}<input type="search" class="lb-q" placeholder="${esc(t('Search titles, authors, levels…'))}" aria-label="${esc(t('Search the library'))}" value="${esc(v.q)}"></label>
       <label class="lb-pick"><span>${esc(t('Shelves'))}</span><select class="lb-shelves">
         ${[['author', 'By author'], ['level', 'By level'], ['genre', 'By genre'], ['one', 'One shelf']].map(([k, w]) => `<option value="${k}"${v.shelves === k ? ' selected' : ''}>${esc(t(w))}</option>`).join('')}</select></label>
@@ -148,6 +134,15 @@ function render() {
     <div class="lb-shelf-area"></div>`;
 
   const area = $('.lb-shelf-area', main);
+  wireHead(all);
+  $$('.lb-tab', main).forEach(b => b.addEventListener('click', () => { state.view.tab = b.dataset.tab; saveView(); render(); $(`.lb-tab[data-tab="${b.dataset.tab}"]`, main).focus(); }));
+  $('.lb-tabs', main)?.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const tabs = $$('.lb-tab', main), i = tabs.indexOf(document.activeElement);
+    tabs.at((i + (e.key === 'ArrowRight' ? 1 : -1)) % tabs.length).click();
+  });
+  if (tab === 'out') { area.classList.add('lb-out'); renderOut(area); return; }
+  if (tab === 'readers') { area.classList.add('lb-readers-area'); renderReaders(area); return; }
   if (!all.length) {
     area.innerHTML = `<div class="lb-empty">
       <div class="lb-empty-shelf" aria-hidden="true">${['#0E8A9E', '#F25F6B', '#1C8C5E', '#B86E0C', '#6E4FC0'].map((c, i) => `<i style="--c:${c};--h:${[78, 92, 70, 86, 64][i]}px"></i>`).join('')}</div>
@@ -167,25 +162,35 @@ function render() {
   }
 
   // wiring
-  $$('.lb-add', main).forEach(b => b.addEventListener('click', () => addBook()));
+  $$('.lb-add', area).forEach(b => b.addEventListener('click', () => addBook()));
   $('.lb-restore', main)?.addEventListener('click', restoreBackup);
-  $('.lb-more', main).addEventListener('click', async e => {
-    const r = await menu(e.currentTarget, [
-      { label: t('Add a list of ISBNs'), value: 'bulk' },
-      { sep: true },
-      { label: t('Back up the library'), value: 'backup', hidden: !all.length },
-      { label: t('Restore from a backup'), value: 'restore' },
-    ]);
-    if (r === 'bulk') addMany();
-    if (r === 'backup') backup();
-    if (r === 'restore') restoreBackup();
-  });
   const q = $('.lb-q', main);
   q?.addEventListener('input', () => { state.view.q = q.value; const at = q.selectionStart; render(); const n = $('.lb-q', main); n.focus(); n.setSelectionRange(at, at); });
   $('.lb-shelves', main)?.addEventListener('change', e => { state.view.shelves = e.target.value; saveView(); render(); });
   $('.lb-sort', main)?.addEventListener('change', e => { state.view.sort = e.target.value; saveView(); render(); });
   $('.lb-fav-only', main)?.addEventListener('click', () => { state.view.fav = !state.view.fav; saveView(); render(); $('.lb-fav-only', main).focus(); });
   area.addEventListener('click', e => { const b = e.target.closest('.lb-book'); if (b) openBook(b.dataset.id); });
+}
+
+// the title's buttons, on every tab
+function wireHead(all) {
+  $$('.lb-add', main).forEach(b => b.addEventListener('click', () => addBook()));
+  $('.lb-more', main).addEventListener('click', async e => {
+    const r = await menu(e.currentTarget, [
+      { label: t('Add a list of ISBNs'), value: 'bulk' },
+      { sep: true },
+      { label: t('Send the library to another device'), value: 'send', hidden: !all.length },
+      { label: t('Receive a library'), value: 'receive' },
+      { sep: true },
+      { label: t('Back up the library'), value: 'backup', hidden: !all.length },
+      { label: t('Restore from a backup'), value: 'restore' },
+    ]);
+    if (r === 'bulk') addMany();
+    if (r === 'send') sendLibrary();
+    if (r === 'receive') receiveLibrary();
+    if (r === 'backup') backup();
+    if (r === 'restore') restoreBackup();
+  });
 }
 
 // "/" jumps to the search box
@@ -197,6 +202,10 @@ addEventListener('keydown', e => {
 async function openBook(id) {
   const b = state.books.find(x => x.id === id);
   if (!b) return;
+  const tracks = await listTracks(b.id);
+  const left = tracks.length ? await getListen(b.id) : null;
+  const audioSize = tracks.reduce((n, x) => n + x.size, 0), audioTime = tracks.reduce((n, x) => n + (x.duration || 0), 0);
+  const resumeAt = left && (left.track || left.time > 5) && tracks[left.track] ? t('Resume at {}, {}', chapterName(tracks[left.track], left.track, tracks), clock(left.time)) : '';
   const facts = [[t('ISBN'), b.isbn], [t('Level'), b.level], [t('Publisher'), b.publisher], [t('Year'), b.year], [t('Pages'), b.pages]].filter(([, v]) => v);
   const body = el('div', { class: 'lb-sheet' }, `
     <div class="lb-sheet-cover">${coverHTML(b, true)}</div>
@@ -207,6 +216,25 @@ async function openBook(id) {
       ${facts.length ? `<dl class="lb-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       <div class="lb-copies-row"><span class="lb-mini-label">${esc(t('Copies in the classroom'))}</span>
         <div class="lb-stepper"><button type="button" class="lb-icon-btn lb-less" aria-label="${esc(t('One copy fewer'))}">${ICONS.minus}</button><output class="lb-count" aria-live="polite">${b.copies}</output><button type="button" class="lb-icon-btn lb-more-copies" aria-label="${esc(t('One more copy'))}">${ICONS.plus}</button></div></div>
+      <div class="lb-loans">
+        <button type="button" class="lb-btn lb-btn-primary lb-lend"${available(b) < 1 ? ' disabled' : ''}>${ICONS.book}<span>${esc(t('Check out'))}</span></button>
+        <span class="lb-avail">${esc(b.copies ? t('{} of {} on the shelf', available(b), b.copies) : t('No copies in the classroom'))}</span>
+        ${loansOf(b.id).length ? `<ul class="lb-mini-list">${loansOf(b.id).sort((x, y) => x.due.localeCompare(y.due)).map(l => `<li data-id="${esc(l.id)}"><b>${esc(studentName(l))}</b>${leftClass(l) ? ` <em>(${esc(t('left the class'))})</em>` : ''}<span class="${isLate(l) ? 'late' : ''}">${esc(dueText(l))}</span><button type="button" class="lb-btn lb-btn-ghost lb-b-return">${esc(t('Return'))}</button></li>`).join('')}</ul>` : ''}
+      </div>
+      <div class="lb-audio-box">
+        <span class="lb-mini-label">${ICONS.headphones}${esc(t('Audiobook'))}</span>
+        ${tracks.length ? `<p class="lb-audio-sum">${esc([tn(tracks.length, '{} chapter', '{} chapters'), audioTime ? hours(audioTime) : '', megabytes(audioSize)].filter(Boolean).join(' · '))}</p>
+          <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-primary lb-listen">${ICONS.headphones}<span>${esc(resumeAt ? t('Listen') : t('Listen from the start'))}</span></button>
+          ${resumeAt ? `<span class="lb-audio-resume">${esc(resumeAt)}</span>` : ''}</div>
+          <p class="lb-audio-more"><button type="button" class="lb-link-btn lb-audio-add">${esc(t('Add more files'))}</button> · <button type="button" class="lb-link-btn lb-audio-del">${esc(t('Delete the audio'))}</button></p>`
+        : `<p>${esc(t('Add the book’s audio files to play it here, even offline. They stay on this device.'))}</p>
+          <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-ghost lb-audio-add">${ICONS.upload}<span>${esc(t('Add audio files'))}</span></button>
+          ${canPickFolder() ? `<button type="button" class="lb-btn lb-btn-ghost lb-audio-folder">${esc(t('Add a folder'))}</button>` : ''}</div>`}
+      </div>
+      <div class="lb-sheet-extra">
+        <button type="button" class="lb-btn lb-btn-ghost lb-card-btn">${esc(t('Book of the week card'))}</button>
+        <button type="button" class="lb-btn lb-btn-ghost lb-talk-btn">${esc(t('Book talk slides'))}</button>
+      </div>
       <button type="button" class="lb-chip lb-star${b.favorite ? ' on' : ''}" aria-pressed="${b.favorite}">${ICONS.star}<span>${esc(b.favorite ? t('A favourite') : t('Mark as a favourite'))}</span></button>
       ${b.notes ? `<p class="lb-notes">${esc(b.notes)}</p>` : ''}
     </div>`);
@@ -217,16 +245,26 @@ async function openBook(id) {
     Object.assign(b, saved);
     render();
   };
-  $('.lb-less', body).addEventListener('click', async () => { if (b.copies > 0) { await change({ copies: b.copies - 1 }); $('.lb-count', body).textContent = b.copies; } });
-  $('.lb-more-copies', body).addEventListener('click', async () => { if (b.copies < 999) { await change({ copies: b.copies + 1 }); $('.lb-count', body).textContent = b.copies; } });
+  const shelfNow = () => { $('.lb-count', body).textContent = b.copies; $('.lb-avail', body).textContent = b.copies ? t('{} of {} on the shelf', available(b), b.copies) : t('No copies in the classroom'); $('.lb-lend', body).disabled = available(b) < 1; };
+  $('.lb-less', body).addEventListener('click', async () => { if (b.copies > 0) { await change({ copies: b.copies - 1 }); shelfNow(); } });
+  $('.lb-more-copies', body).addEventListener('click', async () => { if (b.copies < 999) { await change({ copies: b.copies + 1 }); shelfNow(); } });
   $('.lb-star', body).addEventListener('click', async e => {
     const s = e.currentTarget;
     await change({ favorite: !b.favorite });
     s.classList.toggle('on', b.favorite); s.setAttribute('aria-pressed', b.favorite);
     $('span', s).textContent = b.favorite ? t('A favourite') : t('Mark as a favourite');
   });
+  let api = null;
+  $('.lb-lend', body).addEventListener('click', () => { api.close('lend'); });
+  $$('.lb-b-return', body).forEach(x => x.addEventListener('click', () => { api.close('return:' + x.closest('li').dataset.id); }));
+  $('.lb-listen', body)?.addEventListener('click', () => api.close('listen'));
+  $('.lb-card-btn', body).addEventListener('click', () => api.close('card'));
+  $('.lb-talk-btn', body).addEventListener('click', () => api.close('talk'));
+  $('.lb-audio-add', body)?.addEventListener('click', () => api.close('audio-files'));
+  $('.lb-audio-folder', body)?.addEventListener('click', () => api.close('audio-folder'));
+  $('.lb-audio-del', body)?.addEventListener('click', () => api.close('audio-delete'));
   const r = await openDialog({
-    title: b.title, body, className: 'lb-book-dialog',
+    title: b.title, body, className: 'lb-book-dialog', onOpen: (ov, a) => { api = a; },
     actions: [
       { label: t('Delete'), value: 'delete', className: 'lb-btn-del' },
       { label: t('Edit'), value: 'edit' },
@@ -234,11 +272,63 @@ async function openBook(id) {
     ],
   });
   if (r === 'edit') editBook(b);
-  if (r === 'delete' && await confirmBox(t('Delete this book?'), t('“{}” comes off the shelf on this device. This can’t be undone, unless you have a backup.', b.title), { ok: t('Delete'), danger: true })) {
+  if (r === 'lend') checkOut(b);
+  if (r === 'listen') listen(b);
+  if (r === 'card') shareCard(b);
+  if (r === 'talk') {
+    let id;
+    try { id = await bookTalk(b); } catch { toast(t('The slides couldn’t be made. Please try again.')); return; }
+    if (await confirmBox(t('Book talk slides are ready'), t('“{}” is in ClassMap Slides now: a title slide, the cover, questions with a timer, and a class vote.', t('Book talk: {}', b.title)), { ok: t('Open in Slides') })) location.href = '/slides/#/deck/' + id;
+  }
+  if (r === 'audio-files' || r === 'audio-folder') { if (await importAudio(b, r === 'audio-folder')) openBook(b.id); }
+  if (r === 'audio-delete' && await confirmBox(t('Delete the audio?'), t('The audio of “{}” comes off this device and frees {}. The book stays on the shelf.', b.title, megabytes(audioSize)), { ok: t('Delete the audio'), danger: true })) {
+    const freed = await deleteAudio(b.id);
+    await refreshPlayer(b.id);
+    toast(t('Freed {}', megabytes(freed)));
+    await load();
+  }
+  if (typeof r === 'string' && r.startsWith('return:')) giveBack(state.loans.find(l => l.id === r.slice(7)));
+  if (r === 'delete' && await confirmBox(t('Delete this book?'), t('“{}” comes off the shelf on this device. This can’t be undone, unless you have a backup.', b.title) + (loansOf(b.id).length ? ' ' + t('Its checkouts are marked returned; reading logs keep its title.') : ''), { ok: t('Delete'), danger: true })) {
+    for (const l of loansOf(b.id)) await saveLoan({ ...l, back: Date.now() });
     await deleteBook(b.id);
     toast(t('Deleted “{}”', b.title));
     load();
   }
+}
+
+// ── audiobooks ──
+// how long a file plays (read from the file itself, on this device)
+function durationOf(file) {
+  return new Promise(res => {
+    const a = new Audio(), u = URL.createObjectURL(file);
+    const end = d => { URL.revokeObjectURL(u); a.removeAttribute('src'); res(Number.isFinite(d) ? d : 0); };
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => end(a.duration);
+    a.onerror = () => end(0);
+    setTimeout(() => end(0), 8000);
+    a.src = u;
+  });
+}
+async function importAudio(book, folder) {
+  const files = (await pickFiles({ accept: 'audio/*,.m4b', folder })).filter(isAudioFile);
+  if (!files.length) return false;
+  const size = files.reduce((n, f) => n + f.size, 0);
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (est?.quota && est.usage + size > est.quota * 0.95) { toast(t('There isn’t room on this device for {} of audio.', megabytes(size)), 5000); return false; }
+  } catch { /* can't tell: try anyway */ }
+  const list = [];
+  for (const f of files) list.push({ file: f, duration: await durationOf(f) });
+  try {
+    await addTracks(book.id, list, n => toast(t('Adding the audio: {} of {}…', n, files.length), 60000));
+  } catch {
+    toast(t('The audio couldn’t be saved. The device may be out of space.'), 5000);
+    return false;
+  }
+  toast(tn(files.length, 'Added {} audio file', 'Added {} audio files'));
+  await refreshPlayer(book.id);
+  await load();
+  return true;
 }
 
 // ── adding ──
@@ -484,9 +574,10 @@ function addMany() {
 // ── backups ──
 async function backup() {
   const blob = await backupBlob();
+  const audio = state.audio?.size;
   const d = new Date();
   download(blob, `${t('Class library')} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.cmlibrary`);
-  toast(t('Backup downloaded. Keep it somewhere safe.'));
+  toast(audio ? t('Backup downloaded. Audio files aren’t in it (they’re too big): keep your copies of them.') : t('Backup downloaded. Keep it somewhere safe.'), audio ? 5000 : 2800);
 }
 async function restoreBackup() {
   const f = await pickFile({ accept: '.cmlibrary,application/octet-stream' });
@@ -504,8 +595,14 @@ async function restoreBackup() {
 
 // ── start ──
 persist();
-load();
+// a QR code from Send the library to another device (on opening, or with Library already open)
+const receiveFromLink = () => {
+  const rc = location.hash.match(/^#receive=([\w-]+)/);
+  if (rc) { history.replaceState(null, '', location.pathname); receiveLibrary(rc[1]); }
+};
+load().then(receiveFromLink);
+addEventListener('hashchange', receiveFromLink);
 if ('serviceWorker' in navigator && !import.meta.env?.DEV) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // for the tests
-window.__lib = { state, load, addBook };
+window.__lib = { state, load, addBook, store: STORE };

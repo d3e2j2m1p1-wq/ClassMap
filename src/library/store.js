@@ -3,7 +3,18 @@
 //    books  { id, title, subtitle, authors[], isbn, publisher, year, pages, level, genres[],
 //             copies, notes, favorite, cover, addedAt, updatedAt }
 //    covers { hash, blob, type }   cover pictures, stored once by fingerprint
-//  Backups: one .cmlibrary file (compressed JSON) with the books and their covers.
+//    loans  { id, bookId, title, classId, studentId, name, out, due, back, updatedAt }
+//           a copy checked out to a student (back = when it came back; null while it's out)
+//    logs   { id, classId, studentId, name, bookId, title, date, pages, minutes, stars, finished, note, updatedAt }
+//           a student's reading log
+//    tracks { id, bookId, index, name, size, type, duration }   an audiobook's files, in chapter order
+//    audio  { id, blob }                                         the audio itself (big; kept apart)
+//    listen { bookId, track, time, rate, pausedAt, updatedAt }   where listening stopped
+//    marks  { id, bookId, track, time, note, at }                bookmarks
+//  Students come from the seating chart's classes on this device; each loan and log keeps the
+//  student's name too, so it still reads right after the student leaves the class.
+//  Backups: one .cmlibrary file (compressed JSON) with the books, covers, loans, logs, bookmarks and
+//  where each audiobook was left. Not the audio files (too big): the teacher keeps those.
 // ═══════════════════════════════════════════════
 
 const DB = 'library:books';
@@ -12,11 +23,23 @@ let dbp = null;
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open(DB, 3);
+    req.onupgradeneeded = e => {
       const db = req.result;
-      db.createObjectStore('books', { keyPath: 'id' });
-      db.createObjectStore('covers', { keyPath: 'hash' });
+      if (e.oldVersion < 1) {
+        db.createObjectStore('books', { keyPath: 'id' });
+        db.createObjectStore('covers', { keyPath: 'hash' });
+      }
+      if (e.oldVersion < 2) {
+        db.createObjectStore('loans', { keyPath: 'id' });
+        db.createObjectStore('logs', { keyPath: 'id' });
+      }
+      if (e.oldVersion < 3) {
+        db.createObjectStore('tracks', { keyPath: 'id' }).createIndex('book', 'bookId');
+        db.createObjectStore('audio', { keyPath: 'id' });
+        db.createObjectStore('listen', { keyPath: 'bookId' });
+        db.createObjectStore('marks', { keyPath: 'id' }).createIndex('book', 'bookId');
+      }
     };
     req.onsuccess = () => { const db = req.result; db.onversionchange = () => { db.close(); dbp = null; }; resolve(db); };
     req.onerror = () => reject(req.error);
@@ -75,8 +98,158 @@ export async function deleteBook(id) {
   const tx = db.transaction('books', 'readwrite');
   tx.objectStore('books').delete(id);
   await done(tx);
+  await deleteAudio(id);
   await dropUnusedCovers();
 }
+
+// ── Audiobooks ──
+// "Chapter 2" before "Chapter 10" (Vetro's natural order)
+export function naturalOrder(a, b) {
+  let i = 0, j = 0;
+  const dig = c => c >= '0' && c <= '9';
+  const runEnd = (s, k, d) => { while (k < s.length && dig(s[k]) === d) k++; return k; };
+  while (i < a.length && j < b.length) {
+    if (dig(a[i]) && dig(b[j])) {
+      const ae = runEnd(a, i, true), be = runEnd(b, j, true);
+      const an = a.slice(i, ae).replace(/^0+/, '') || '0', bn = b.slice(j, be).replace(/^0+/, '') || '0';
+      if (an.length !== bn.length) return an.length - bn.length;
+      if (an !== bn) return an < bn ? -1 : 1;
+      i = ae; j = be;
+    } else {
+      const ca = a[i].toLowerCase(), cb = b[j].toLowerCase();
+      if (ca !== cb) return ca < cb ? -1 : 1;
+      i++; j++;
+    }
+  }
+  if (i === a.length && j === b.length) return a < b ? -1 : a > b ? 1 : 0;
+  return (a.length - i) - (b.length - j);
+}
+export const isAudioFile = f => /^audio\//.test(f.type) || /\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac|webm)$/i.test(f.name);
+
+export async function listTracks(bookId) {
+  const db = await open();
+  return (await get(db.transaction('tracks').objectStore('tracks').index('book').getAll(bookId))).sort((a, b) => a.index - b.index);
+}
+// every book's audio, briefly: Map(bookId → { count, size, duration })
+export async function audioSummary() {
+  const db = await open();
+  const m = new Map();
+  for (const t of await get(db.transaction('tracks').objectStore('tracks').getAll())) {
+    const s = m.get(t.bookId) || { count: 0, size: 0, duration: 0 };
+    s.count++; s.size += t.size; s.duration += t.duration || 0;
+    m.set(t.bookId, s);
+  }
+  return m;
+}
+export async function getAudio(id) {
+  const db = await open();
+  return (await get(db.transaction('audio').objectStore('audio').get(id)))?.blob || null;
+}
+// Add files to a book's audio: all its files end up in natural order by name.
+// files: [{ file, duration }]; onEach(n) after each one is stored
+export async function addTracks(bookId, files, onEach = () => {}) {
+  const have = await listTracks(bookId);
+  const added = [];
+  let n = 0;
+  for (const { file, duration } of files) {
+    const id = newId().replace(/^b/, 'a');
+    const db = await open();
+    const tx = db.transaction(['audio', 'tracks'], 'readwrite');
+    tx.objectStore('audio').put({ id, blob: file });
+    const rec = { id, bookId, index: 0, name: String(file.webkitRelativePath || file.name).slice(0, 300), size: file.size, type: file.type || '', duration: Number.isFinite(duration) ? duration : 0 };
+    tx.objectStore('tracks').put(rec);
+    await done(tx);
+    added.push(rec);
+    onEach(++n);
+  }
+  const all = [...have, ...added].sort((a, b) => naturalOrder(a.name, b.name));
+  const db = await open();
+  const tx = db.transaction('tracks', 'readwrite');
+  all.forEach((t, i) => { t.index = i; tx.objectStore('tracks').put(t); });
+  await done(tx);
+  return all;
+}
+// The audio goes; the book stays. → bytes freed
+export async function deleteAudio(bookId) {
+  const tracks = await listTracks(bookId);
+  const db = await open();
+  const tx = db.transaction(['tracks', 'audio', 'listen', 'marks'], 'readwrite');
+  for (const t of tracks) { tx.objectStore('tracks').delete(t.id); tx.objectStore('audio').delete(t.id); }
+  tx.objectStore('listen').delete(bookId);
+  try { localStorage.removeItem(quickKey(bookId)); } catch { /* fine */ }
+  const mk = tx.objectStore('marks').index('book').getAllKeys(bookId);
+  mk.onsuccess = () => mk.result.forEach(k => tx.objectStore('marks').delete(k));
+  await done(tx);
+  return tracks.reduce((n, t) => n + t.size, 0);
+}
+// Where listening stopped. Also kept in localStorage, which is written at once: a page that closes
+// or reloads right after a pause may not finish writing to IndexedDB. The newer of the two wins.
+const quickKey = id => 'cm-lib-pos-' + id;
+export async function getListen(bookId) {
+  const db = await open();
+  const slow = (await get(db.transaction('listen').objectStore('listen').get(bookId))) || null;
+  let quick = null;
+  try { quick = JSON.parse(localStorage.getItem(quickKey(bookId)) || 'null'); } catch { /* none */ }
+  return quick && (!slow || quick.updatedAt > slow.updatedAt) ? { ...quick, bookId } : slow;
+}
+export function saveListen(r) {
+  const rec = { bookId: r.bookId, track: Math.max(0, r.track | 0), time: Math.max(0, +r.time || 0), rate: +r.rate || 1, pausedAt: +r.pausedAt || 0, updatedAt: Date.now() };
+  try { localStorage.setItem(quickKey(r.bookId), JSON.stringify(rec)); } catch { /* full or private: IndexedDB still has it */ }
+  return put('listen', rec);
+}
+export async function listMarks(bookId) {
+  const db = await open();
+  return (await get(db.transaction('marks').objectStore('marks').index('book').getAll(bookId))).sort((a, b) => a.track - b.track || a.time - b.time);
+}
+export const saveMark = m => put('marks', { id: m.id || newId().replace(/^b/, 'm'), bookId: m.bookId, track: m.track | 0, time: +m.time || 0, note: String(m.note ?? '').slice(0, 200), at: m.at || Date.now() });
+export const deleteMark = id => drop('marks', id);
+
+// ── Loans and reading logs ──
+const day = /^\d{4}-\d\d-\d\d$/;
+const short = (v, n) => String(v ?? '').trim().slice(0, n);
+export function fixLoan(l = {}) {
+  return {
+    id: short(l.id, 40) || newId().replace(/^b/, 'l'),
+    bookId: short(l.bookId, 40), title: short(l.title, 200),
+    classId: short(l.classId, 60), className: short(l.className, 80), studentId: short(l.studentId, 80), name: short(l.name, 120),
+    out: +l.out || Date.now(), due: day.test(l.due) ? l.due : '', back: +l.back || null,
+    updatedAt: +l.updatedAt || Date.now(),
+  };
+}
+export function fixLog(g = {}) {
+  const int = (v, max) => (Number.isFinite(+v) && +v > 0 ? Math.min(max, Math.round(+v)) : null);
+  return {
+    id: short(g.id, 40) || newId().replace(/^b/, 'g'),
+    classId: short(g.classId, 60), studentId: short(g.studentId, 80), name: short(g.name, 120),
+    bookId: short(g.bookId, 40), title: short(g.title, 200),
+    date: day.test(g.date) ? g.date : '', pages: int(g.pages, 100000), minutes: int(g.minutes, 10000),
+    stars: Math.max(0, Math.min(5, Math.round(+g.stars || 0))), finished: !!g.finished, note: String(g.note ?? '').slice(0, 1000),
+    updatedAt: +g.updatedAt || Date.now(),
+  };
+}
+async function all(store, fix) {
+  const db = await open();
+  return (await get(db.transaction(store).objectStore(store).getAll())).map(fix);
+}
+async function put(store, rec) {
+  const db = await open();
+  const tx = db.transaction(store, 'readwrite');
+  tx.objectStore(store).put(rec);
+  await done(tx);
+  return rec;
+}
+async function drop(store, id) {
+  const db = await open();
+  const tx = db.transaction(store, 'readwrite');
+  tx.objectStore(store).delete(id);
+  await done(tx);
+}
+export const listLoans = () => all('loans', fixLoan);
+export const saveLoan = l => put('loans', fixLoan({ ...l, updatedAt: Date.now() }));
+export const deleteLoan = id => drop('loans', id);
+export const listLogs = () => all('logs', fixLog);
+export const saveLog = g => put('logs', fixLog({ ...g, updatedAt: Date.now() }));
+export const deleteLog = id => drop('logs', id);
 
 // ── Covers ──
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -87,6 +260,10 @@ export async function saveCover(blob) {
   tx.objectStore('covers').put({ hash, blob, type: blob.type || 'image/jpeg' });
   await done(tx);
   return hash;
+}
+export async function coverBlob(hash) {
+  const db = await open();
+  return (await get(db.transaction('covers').objectStore('covers').get(hash)))?.blob || null;
 }
 const urls = new Map();
 export async function coverURL(hash) {
@@ -118,13 +295,21 @@ const unb64 = (s, type) => { const bin = atob(s); const a = new Uint8Array(bin.l
 const gzip = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const gunzip = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
-export async function backupBlob() {
+// Everything in the library but the audio, as one object (for backups and Send & receive)
+export async function libraryObject() {
   const db = await open();
   const books = (await get(db.transaction('books').objectStore('books').getAll())).map(fixBook);
   const used = new Set(books.map(b => b.cover).filter(Boolean));
   const covers = [];
   for (const c of await get(db.transaction('covers').objectStore('covers').getAll())) if (used.has(c.hash)) covers.push({ hash: c.hash, type: c.type, data: await b64(c.blob) });
-  const json = JSON.stringify({ kind: KIND, version: 1, exportedAt: new Date().toISOString(), books, covers });
+  const loans = (await get(db.transaction('loans').objectStore('loans').getAll())).map(fixLoan);
+  const logs = (await get(db.transaction('logs').objectStore('logs').getAll())).map(fixLog);
+  const listen = await get(db.transaction('listen').objectStore('listen').getAll());
+  const marks = await get(db.transaction('marks').objectStore('marks').getAll());
+  return { kind: KIND, version: 3, exportedAt: new Date().toISOString(), books, covers, loans, logs, listen, marks };
+}
+export async function backupBlob() {
+  const json = JSON.stringify(await libraryObject());
   return new Blob([await gzip(new TextEncoder().encode(json))], { type: 'application/octet-stream' });
 }
 
@@ -134,16 +319,33 @@ export async function readBackup(file) {
   try { if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes); } catch { throw new Error('not-a-backup'); }
   let o;
   try { o = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('not-a-backup'); }
+  return readLibraryObject(o);
+}
+// a library object (from a backup or another device) → checked parts (throws 'not-a-backup')
+export function readLibraryObject(o) {
   if (o?.kind !== KIND || !Array.isArray(o.books)) throw new Error('not-a-backup');
-  return { books: o.books.slice(0, 20000).map(fixBook).filter(b => b.title), covers: Array.isArray(o.covers) ? o.covers : [] };
+  const list = (a, fix, n) => (Array.isArray(a) ? a.slice(0, n).map(fix) : []);
+  return { books: o.books.slice(0, 20000).map(fixBook).filter(b => b.title), covers: Array.isArray(o.covers) ? o.covers : [], loans: list(o.loans, fixLoan, 100000), logs: list(o.logs, fixLog, 200000),
+    listen: list(o.listen, r => ({ bookId: String(r?.bookId || ''), track: Math.max(0, r?.track | 0), time: Math.max(0, +r?.time || 0), rate: +r?.rate || 1, pausedAt: +r?.pausedAt || 0, updatedAt: +r?.updatedAt || 0 }), 20000).filter(r => r.bookId),
+    marks: list(o.marks, m => ({ id: String(m?.id || ''), bookId: String(m?.bookId || ''), track: m?.track | 0, time: +m?.time || 0, note: String(m?.note ?? '').slice(0, 200), at: +m?.at || 0 }), 100000).filter(m => m.id && m.bookId) };
 }
 
 // Add a backup's books: new ones are added, ones already here are kept unless the backup's is newer
-export async function restore({ books, covers }) {
+export async function restore({ books, covers, loans = [], logs = [], listen = [], marks = [] }) {
   const db = await open();
   const have = new Map((await get(db.transaction('books').objectStore('books').getAll())).map(b => [b.id, b]));
   let added = 0, updated = 0;
-  const tx = db.transaction(['books', 'covers'], 'readwrite');
+  const tx = db.transaction(['books', 'covers', 'loans', 'logs', 'listen', 'marks'], 'readwrite');
+  for (const r of listen) { const os = tx.objectStore('listen'); const q = os.get(r.bookId); q.onsuccess = () => { if (!q.result || r.updatedAt > (q.result.updatedAt || 0)) os.put(r); }; }
+  for (const m of marks) tx.objectStore('marks').put(m);
+  // loans and logs: the newer copy of each wins
+  for (const [store, recs] of [['loans', loans], ['logs', logs]]) {
+    const os = tx.objectStore(store);
+    for (const r of recs) {
+      const q = os.get(r.id);
+      q.onsuccess = () => { if (!q.result || r.updatedAt > (q.result.updatedAt || 0)) os.put(r); };
+    }
+  }
   for (const c of covers) {
     if (typeof c?.hash !== 'string' || !/^[0-9a-f]{64}$/.test(c.hash) || typeof c.data !== 'string') continue;
     try { tx.objectStore('covers').put({ hash: c.hash, blob: unb64(c.data, /^image\/(jpeg|png|webp|gif)$/.test(c.type) ? c.type : 'image/jpeg'), type: c.type }); } catch { /* a broken picture: the book keeps no cover */ }
