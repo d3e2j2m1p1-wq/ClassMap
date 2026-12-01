@@ -9,6 +9,11 @@
 //  • The same rooms carry ClassMap Slides' phone clicker (?kind=clicker): a phone that moves the
 //    slides on a laptop. Its messages are tiny and locked the same way; such a room may last a
 //    class period (2 hours), and the phone may reconnect after its screen sleeps.
+//  • They also carry ClassMap Notes' live boards (?kind=live): one host and up to 4 guests on one
+//    whiteboard. Here the room mostly just introduces the devices: once they can reach each other
+//    directly (WebRTC) the board goes device to device and never passes through here. When a
+//    network blocks that, the room passes the board's locked messages along instead. Either way
+//    it can't read them and keeps nothing. A live room lasts 2 hours at most.
 //  • /api/lospec/<slug> passes on one public palette from lospec.com (for ClassMap Pixel's
 //    "Lospec palette" import, when the browser can't fetch it from Lospec directly). It only
 //    ever asks Lospec for that palette name; nothing about the person is sent or kept.
@@ -22,6 +27,8 @@ const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_MESSAGE = 512 * 1024;                          // the browser sends big charts in pieces
 const CLICKER = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 64 * 1024 };
+const LIVE = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 256 * 1024, maxPeople: 5 };
+const PEER = /^[a-z0-9]{8}$/;                            // each device's id in a live room, made by the browser
 
 export default {
   async fetch(request, env) {
@@ -31,7 +38,9 @@ export default {
       if (!CODE.test(code)) return new Response('Not found', { status: 404 });
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
       const role = url.searchParams.get('role');
-      if (role !== 'send' && role !== 'recv') return new Response('Bad request', { status: 400 });
+      const live = url.searchParams.get('kind') === 'live';
+      const ok = live ? (role === 'host' || role === 'guest') && PEER.test(url.searchParams.get('id') || '') : role === 'send' || role === 'recv';
+      if (!ok) return new Response('Bad request', { status: 400 });
       return env.SHARE_ROOMS.get(env.SHARE_ROOMS.idFromName(code)).fetch(request);
     }
     if (url.pathname.startsWith('/api/lospec/')) return lospec(url.pathname.slice('/api/lospec/'.length));
@@ -58,7 +67,8 @@ async function lospec(slug) {
   }
 }
 
-// One room per share code. Holds at most one sender and one receiver, only while they're connected.
+// One room per share code. Holds at most one sender and one receiver, only while they're connected
+// (or, for a live board, one host and a few guests).
 export class ShareRoom extends DurableObject {
   async fetch(request) {
     const q = new URL(request.url).searchParams;
@@ -71,6 +81,9 @@ export class ShareRoom extends DurableObject {
       server.close(code, why);
       return new Response(null, { status: 101, webSocket: client });
     };
+    const liveNow = this.ctx.getWebSockets().some(ws => (ws.deserializeAttachment() || {}).live);
+    if (q.get('kind') === 'live') return this.liveJoin(q, server, client, reject);
+    if (liveNow) return role === 'send' ? reject(4009, 'code in use') : reject(4004, 'no such code');
     const senders = this.ctx.getWebSockets('send');
     const receivers = this.ctx.getWebSockets('recv');
     if (role === 'send') {
@@ -102,6 +115,7 @@ export class ShareRoom extends DurableObject {
   // Pass every message to the other side, unchanged
   async webSocketMessage(ws, message) {
     const a = ws.deserializeAttachment() || {};
+    if (a.live) return this.liveMessage(ws, a, message);
     const me = a.role;
     const size = typeof message === 'string' ? message.length : message.byteLength;
     if (size > (a.clicker ? CLICKER.maxMessage : MAX_MESSAGE)) { ws.close(4013, 'too big'); return; }
@@ -111,13 +125,88 @@ export class ShareRoom extends DurableObject {
   }
 
   async webSocketClose(ws, code) {
-    const me = (ws.deserializeAttachment() || {}).role;
+    const a0 = ws.deserializeAttachment() || {};
+    if (a0.live) return this.liveClose(ws, a0, code);
+    const me = a0.role;
     if (me === 'send') this.closeAll(1000, 'sender left');
     else this.send(this.ctx.getWebSockets('send'), { t: 'left' });
     try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch { /* closed */ }
   }
 
   async webSocketError(ws) { await this.webSocketClose(ws, 1011); }
+
+  // ── Live boards ──
+  // Every message is "<to>\n<body>". The room reads only the part before the line break:
+  //  • from the host, <to> is one guest's id or * for every guest;
+  //  • from a guest, it always goes to the host, and the host sees "<guest id>\n<body>";
+  //  • guests see the host's messages as "h\n<body>", and the room's own news as "@\n{…}".
+  // The body (introductions, and the board when devices can't connect directly) is locked by the
+  // browsers; the room passes it along unread.
+  liveJoin(q, server, client, reject) {
+    const role = q.get('role');
+    const id = q.get('id');
+    const sockets = this.ctx.getWebSockets();
+    if (sockets.some(ws => !(ws.deserializeAttachment() || {}).live)) return reject(4009, 'code in use');
+    const people = sockets.map(ws => ({ ws, a: ws.deserializeAttachment() || {} })).filter(p => !p.a.replaced);
+    const host = people.find(p => p.a.role === 'host');
+    const startedAt = people[0]?.a.at || Date.now();
+    if (people.length && Date.now() - startedAt > LIVE.maxAge) {
+      this.closeAll(4010, 'expired');
+      return reject(4010, 'expired');
+    }
+    if (role === 'host') {
+      if (host && host.a.id !== id) return reject(4009, 'code in use');
+    } else {
+      // a new guest needs the host there; a guest coming back may wait while the host is away
+      const returning = people.some(p => p.a.id === id);
+      if (!host && !(returning || people.length)) return reject(4004, 'no such code');
+      if (host && host.a.id === id) return reject(4009, 'code in use');
+      const others = people.filter(p => p.a.id !== id);
+      if (others.length >= LIVE.maxPeople) return reject(4008, 'full');
+    }
+    // the same device connecting again (after its screen slept, or a network change) takes its old place
+    // (it's told so too, in case the close doesn't reach it)
+    people.filter(p => p.a.id === id).forEach(p => {
+      try { p.ws.send('@\n{"t":"replaced"}'); } catch { /* closed */ }
+      p.ws.serializeAttachment({ ...p.a, replaced: true });
+      try { p.ws.close(4011, 'replaced'); } catch { /* closed */ }
+    });
+    this.ctx.acceptWebSocket(server, [role]);
+    server.serializeAttachment({ live: true, role, id, at: startedAt });
+    if (role === 'guest') this.liveSend(this.ctx.getWebSockets('host'), '@', { t: 'join', id });
+    else this.liveSend(this.ctx.getWebSockets('guest'), '@', { t: 'host' });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  liveSend(list, from, msg) {
+    const text = from + '\n' + (typeof msg === 'string' ? msg : JSON.stringify(msg));
+    list.forEach(ws => {
+      if ((ws.deserializeAttachment() || {}).replaced) return;
+      try { ws.send(text); } catch { /* already closed */ }
+    });
+  }
+
+  liveMessage(ws, a, message) {
+    if (a.replaced) return;
+    if (typeof message !== 'string' || message.length > LIVE.maxMessage) { ws.close(4013, 'too big'); return; }
+    if (Date.now() - (a.at || 0) > LIVE.maxAge) { this.closeAll(4010, 'expired'); return; }
+    const nl = message.indexOf('\n');
+    if (nl < 1 || nl > 8) return;
+    const to = message.slice(0, nl);
+    const body = message.slice(nl + 1);
+    if (a.role === 'guest') { this.liveSend(this.ctx.getWebSockets('host'), a.id, body); return; }
+    const guests = this.ctx.getWebSockets('guest');
+    this.liveSend(to === '*' ? guests : guests.filter(g => (g.deserializeAttachment() || {}).id === to), 'h', body);
+  }
+
+  liveClose(ws, a, code) {
+    if (!a.replaced) {
+      // the host stepping away doesn't end the board straight away: guests wait a minute for it
+      if (a.role === 'host') this.liveSend(this.ctx.getWebSockets('guest'), '@', { t: 'away' });
+      else this.liveSend(this.ctx.getWebSockets('host'), '@', { t: 'leave', id: a.id });
+    }
+    try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch { /* closed */ }
+  }
 
   closeAll(code, why) {
     this.ctx.getWebSockets().forEach(ws => { try { ws.close(code, why); } catch { /* closed */ } });
