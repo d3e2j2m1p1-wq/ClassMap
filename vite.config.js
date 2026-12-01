@@ -31,6 +31,7 @@ export default defineConfig({
         contact: resolve(__dirname, 'contact/index.html'),    // contact page     →  /contact/
         pixel: resolve(__dirname, 'pixel/index.html'),        // ClassMap Pixel   →  /pixel/
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
+        library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/
         ...guides,                                            // each guide       →  /guides/<name>/
       },
     },

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ClassMap Library — your class library</title>
+<meta name="description" content="Catalogue your classroom library: scan or type an ISBN, sort books onto shelves by author, level or genre. Free, no account, works offline, and it stays on your device.">
+<link rel="canonical" href="https://classmap.dev/library/">
+<meta name="theme-color" content="#0E8A9E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Library">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ClassMap">
+<meta property="og:title" content="ClassMap Library — your class library">
+<meta property="og:description" content="Catalogue your classroom library. Free, no account, works offline, and it stays on your device.">
+<meta property="og:image" content="https://classmap.dev/og-image.png">
+<link rel="manifest" href="/library-manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<script>try { if (localStorage.getItem('classmap_theme') !== 'dark') document.documentElement.className = 'pre-light'; } catch (e) {}</script>
+</head>
+<body class="lb-body">
+
+<header class="lb-top">
+  <a class="lb-brand" href="/" aria-label="ClassMap home"><img src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em>Library</em></a>
+  <div class="lb-top-spacer"></div>
+  <nav class="lb-top-links" aria-label="ClassMap apps">
+    <a href="/notes/">Notes</a>
+    <a href="/slides/">Slides</a>
+    <a href="/app/">Seating charts</a>
+  </nav>
+  <select class="lb-lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option></select>
+  <button class="theme-switch" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
+</header>
+
+<main id="lib" class="lb-main"></main>
+
+<noscript><p style="padding:24px;font-family:system-ui">ClassMap Library needs JavaScript to run.</p></noscript>
+<script type="module" src="/src/library/main.js"></script>
+</body>
+</html>

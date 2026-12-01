@@ -17,11 +17,16 @@
 //  • /api/lospec/<slug> passes on one public palette from lospec.com (for ClassMap Pixel's
 //    "Lospec palette" import, when the browser can't fetch it from Lospec directly). It only
 //    ever asks Lospec for that palette name; nothing about the person is sent or kept.
+//  • /api/books/… passes on one public book record, search or cover from Open Library (for
+//    ClassMap Library's "Find a book", when the browser can't reach Open Library directly). It
+//    only ever asks for that ISBN, those search words or that cover; nothing about the person is
+//    sent or kept, and only the few fields Library uses are passed on.
 //  • /models/… passes on the files of ClassMap Slides' optional AI helper model (models.js): a
 //    fixed list from one pinned revision. It's the only address the helper ever downloads from.
 // ═══════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 import { models } from './models.js';
+import { validIsbn, isbn13, isbnUrl, searchUrl, coverUrl, fromIsbnAnswer, fromSearchAnswer } from '../src/library/books.js';
 
 const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -44,6 +49,7 @@ export default {
       return env.SHARE_ROOMS.get(env.SHARE_ROOMS.idFromName(code)).fetch(request);
     }
     if (url.pathname.startsWith('/api/lospec/')) return lospec(url.pathname.slice('/api/lospec/'.length));
+    if (url.pathname.startsWith('/api/books/')) return books(url);
     if (url.pathname.startsWith('/models/')) return models(request, url);
     return env.ASSETS.fetch(request);
   },
@@ -64,6 +70,43 @@ async function lospec(slug) {
     return json({ name: String(o.name || slug).slice(0, 80), author: String(o.author || '').slice(0, 80), colors });
   } catch {
     return json({ error: 'lospec unavailable' }, 502);
+  }
+}
+
+// ClassMap Library's book lookup: /api/books/isbn/<isbn>, /api/books/search?q=…, /api/books/cover/<id>
+async function books(url) {
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': status === 200 ? 'public, max-age=86400' : 'no-store' } });
+  const ask = u => fetch(u, { cf: { cacheTtl: 86400, cacheEverything: true }, headers: { Accept: 'application/json', 'User-Agent': 'ClassMapLibrary/1.0 (+https://classmap.dev/library/)' } });
+  const path = url.pathname.slice('/api/books/'.length);
+  try {
+    if (path.startsWith('isbn/')) {
+      const isbn = isbn13(decodeURIComponent(path.slice(5)));
+      if (!isbn || !validIsbn(isbn)) return json({ error: 'bad isbn' }, 400);
+      const res = await ask(isbnUrl(isbn));
+      if (!res.ok) return json({ error: 'lookup unavailable' }, 502);
+      const book = fromIsbnAnswer(await res.json(), isbn);
+      return book ? json({ book }) : json({ error: 'not found' }, 404);
+    }
+    if (path === 'search') {
+      const q = (url.searchParams.get('q') || '').trim();
+      if (q.length < 2 || q.length > 100) return json({ error: 'bad query' }, 400);
+      const res = await ask(searchUrl(q));
+      if (!res.ok) return json({ error: 'lookup unavailable' }, 502);
+      return json({ books: fromSearchAnswer(await res.json()) });
+    }
+    const m = /^cover\/(\d{1,12})$/.exec(path);
+    if (m) {
+      const res = await fetch(coverUrl(m[1]), { cf: { cacheTtl: 604800, cacheEverything: true } });
+      const type = res.headers.get('Content-Type') || '';
+      const len = +(res.headers.get('Content-Length') || 0);
+      if (!res.ok || !/^image\/(jpeg|png|gif|webp)$/.test(type) || len > 2_000_000) return json({ error: 'no cover' }, 404);
+      const body = await res.arrayBuffer();
+      if (body.byteLength > 2_000_000) return json({ error: 'no cover' }, 404);
+      return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=604800' } });
+    }
+    return json({ error: 'not found' }, 404);
+  } catch {
+    return json({ error: 'lookup unavailable' }, 502);
   }
 }
 
