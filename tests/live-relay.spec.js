@@ -8,8 +8,8 @@ const newCode = () => Array.from({ length: 6 }, () => ALPHABET[Math.floor(Math.r
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
 // One connection: remembers every message and how it closed
-function connect(code, role, id, kind = 'live') {
-  const ws = new WebSocket(`${BASE}${code}?kind=${kind}&role=${role}${id ? '&id=' + id : ''}`);
+function connect(code, role, id, kind = 'live', extra = '') {
+  const ws = new WebSocket(`${BASE}${code}?kind=${kind}&role=${role}${id ? '&id=' + id : ''}${extra}`);
   const c = { ws, id, got: [], closed: null };
   ws.onmessage = e => c.got.push(String(e.data));
   ws.onclose = e => { c.closed = e.code; };
@@ -137,4 +137,30 @@ test('live room: too-big messages close only that connection; the send/receive r
   const live = connect(code2, 'guest', newId());
   expect(await live.closedWith()).toBe(4009);
   s.ws.close(1000); r.ws.close(1000);
+});
+
+test('live room for a class: the host asks for up to 40 people; never more', async () => {
+  const code = newCode();
+  const host = connect(code, 'host', newId(), 'live', '&max=40');
+  await host.open;
+  const guests = [];
+  for (let i = 0; i < 39; i++) guests.push(connect(code, 'guest', newId()));
+  expect((await Promise.all(guests.map(g => g.open))).every(Boolean)).toBe(true);
+  const fortyFirst = connect(code, 'guest', newId());
+  expect(await fortyFirst.closedWith()).toBe(4008);
+  // one message from the host to everyone
+  host.send('*\nhello class');
+  for (const g of guests) await g.next('hello class');
+  [host, ...guests].forEach(c => c.ws.close(1000));
+
+  // asking for more than 40 still means 40
+  const code2 = newCode();
+  const big = connect(code2, 'host', newId(), 'live', '&max=500');
+  await big.open;
+  const many = [];
+  for (let i = 0; i < 40; i++) many.push(connect(code2, 'guest', newId()));
+  const opened = await Promise.all(many.map(g => g.open));
+  await new Promise(r => setTimeout(r, 500));
+  expect(opened.filter(Boolean).length - many.filter(g => g.closed === 4008).length).toBe(39);
+  [big, ...many].forEach(c => { try { c.ws.close(1000); } catch {} });
 });

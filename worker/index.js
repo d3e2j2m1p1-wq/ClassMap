@@ -10,7 +10,7 @@
 //    slides on a laptop. Its messages are tiny and locked the same way; such a room may last a
 //    class period (2 hours), and the phone may reconnect after its screen sleeps.
 //  • They also carry ClassMap Notes' live boards (?kind=live): one host and up to 4 guests on one
-//    whiteboard. Here the room mostly just introduces the devices: once they can reach each other
+//    whiteboard, or a whole class (up to 40 people) when the host asks for it (&max=40). Here the room mostly just introduces the devices: once they can reach each other
 //    directly (WebRTC) the board goes device to device and never passes through here. When a
 //    network blocks that, the room passes the board's locked messages along instead. Either way
 //    it can't read them and keeps nothing. A live room lasts 2 hours at most.
@@ -27,7 +27,7 @@ const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_MESSAGE = 512 * 1024;                          // the browser sends big charts in pieces
 const CLICKER = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 64 * 1024 };
-const LIVE = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 256 * 1024, maxPeople: 5 };
+const LIVE = { maxAge: 2 * 60 * 60 * 1000, maxMessage: 256 * 1024, maxPeople: 5, classPeople: 40 };
 const PEER = /^[a-z0-9]{8}$/;                            // each device's id in a live room, made by the browser
 
 export default {
@@ -150,6 +150,9 @@ export class ShareRoom extends DurableObject {
     const people = sockets.map(ws => ({ ws, a: ws.deserializeAttachment() || {} })).filter(p => !p.a.replaced);
     const host = people.find(p => p.a.role === 'host');
     const startedAt = people[0]?.a.at || Date.now();
+    // how many people fit: the host says (a class: up to 40); guests keep what the host set
+    const asked = Number(q.get('max')) || LIVE.maxPeople;
+    const max = role === 'host' ? Math.max(2, Math.min(LIVE.classPeople, asked)) : people[0]?.a.max || LIVE.maxPeople;
     if (people.length && Date.now() - startedAt > LIVE.maxAge) {
       this.closeAll(4010, 'expired');
       return reject(4010, 'expired');
@@ -162,7 +165,7 @@ export class ShareRoom extends DurableObject {
       if (!host && !(returning || people.length)) return reject(4004, 'no such code');
       if (host && host.a.id === id) return reject(4009, 'code in use');
       const others = people.filter(p => p.a.id !== id);
-      if (others.length >= LIVE.maxPeople) return reject(4008, 'full');
+      if (others.length >= max) return reject(4008, 'full');
     }
     // the same device connecting again (after its screen slept, or a network change) takes its old place
     // (it's told so too, in case the close doesn't reach it)
@@ -172,7 +175,7 @@ export class ShareRoom extends DurableObject {
       try { p.ws.close(4011, 'replaced'); } catch { /* closed */ }
     });
     this.ctx.acceptWebSocket(server, [role]);
-    server.serializeAttachment({ live: true, role, id, at: startedAt });
+    server.serializeAttachment({ live: true, role, id, at: startedAt, max });
     if (role === 'guest') this.liveSend(this.ctx.getWebSockets('host'), '@', { t: 'join', id });
     else this.liveSend(this.ctx.getWebSockets('guest'), '@', { t: 'host' });
     return new Response(null, { status: 101, webSocket: client });
