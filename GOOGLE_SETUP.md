@@ -89,6 +89,14 @@ Like the client ID, the API key is not a secret: it only works on your site and 
 Without these two, everything else in Slides and Drive still works; the "Open another file from
 Drive" button just doesn't appear.
 
+## 8. ClassMap Library and Drive
+**Nothing more to set up.** With the client ID from step 5, Library shows **Sync with Google Drive**
+(top right, and in Library's Settings). It keeps one file, `ClassMap Library.json`, in the teacher's
+own Drive, with the collection and the Class shelf. Same `drive.file` permission, so no new scope.
+
+With the two Picker values from step 7, every "add" pop-up in Library (and a manga's chapters, a
+title's videos and a Class shelf book's audiobook) also gets a **Google Drive** button.
+
 ## How it behaves
 - Signing in uploads the classes on this device. Signing in on a second device merges both.
 - Changes upload a few seconds after each save. Other devices pick them up when you return to the

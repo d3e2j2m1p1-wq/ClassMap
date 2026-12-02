@@ -11,9 +11,10 @@ import {
   type TitleItem
 } from "@/types/media";
 import { createTitle } from "@/db/titleRepository";
-import { addBookFromSearch } from "@/db/audiobookRepository";
 import { MotionTokens } from "@/theme/motion";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
+import { AttachFiles, emptyPicked } from "@/components/files/AttachFiles";
+import { attachToTitle, kindFor, nothing } from "@/lib/files/sources";
 
 interface SearchPreviewSheetProps {
   item: SearchResultItem | null;
@@ -30,10 +31,12 @@ export function SearchPreviewSheet({
   const { notify } = useMiniNotification();
   const [addedId, setAddedId] = useState<string | null>(null);
   const [addPhase, setAddPhase] = useState<"idle" | "saving" | "wave" | "added">("idle");
+  const [picked, setPicked] = useState(emptyPicked);
 
   useEffect(() => {
     setAddPhase(existingMatch ? "added" : "idle");
     setAddedId(existingMatch?.id ?? null);
+    setPicked(emptyPicked());
   }, [item?.key, existingMatch]);
 
   const handleAdd = async () => {
@@ -56,6 +59,12 @@ export function SearchPreviewSheet({
       imdbId: item.imdbId
     });
 
+    let kept = "";
+    if (!nothing(picked)) {
+      try { kept = await attachToTitle(created.id, item.mediaType, picked); }
+      catch { notify({ title: "The files couldn't be saved", subtitle: "The device may be out of space.", tone: "error", expanded: true }); }
+    }
+
     // NameDrop-inspired pull & lens wave shimmer (Vetro v3.6.4)
     setAddedId(created.id);
     setAddPhase("wave");
@@ -64,7 +73,7 @@ export function SearchPreviewSheet({
       notify({
         title: "Added to Collection",
         tag: MEDIA_TYPE_LABELS[item.mediaType],
-        subtitle: item.title,
+        subtitle: kept ? `${item.title}, with ${kept}` : item.title,
         tone: "success",
         expanded: true
       });
@@ -166,6 +175,9 @@ export function SearchPreviewSheet({
             </div>
           )}
 
+          {/* your own files for it, from this computer, Google Drive or a link */}
+          {addPhase === "idle" && <AttachFiles kind={item.isBook ? "audio" : kindFor(item.mediaType)} value={picked} onChange={setPicked} />}
+
           {/* Animated "+ Add" Pill or Book Phase 4 Notice */}
           <div className="pt-1">
             {item.isBook ? (
@@ -173,21 +185,23 @@ export function SearchPreviewSheet({
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 transition={MotionTokens.press}
+                disabled={addPhase !== "idle"}
                 onClick={async () => {
-                  const created = await addBookFromSearch(item);
-                  notify({
-                    title: "Added to Bookshelves",
-                    subtitle: item.title,
-                    tone: "success",
-                    expanded: true
-                  });
-                  onClose();
-                  router.push(`/books/${created.workId}`);
+                  setAddPhase("saving");
+                  try {
+                    const { addToClassShelf } = await import("../../../library/quickadd.js");
+                    const { tracks } = await addToClassShelf(item, picked.files);
+                    notify({ title: "Added to the Class shelf", subtitle: tracks ? `${item.title}, with ${tracks} audio file${tracks === 1 ? "" : "s"}` : item.title, tone: "success", expanded: true });
+                    onClose();
+                    router.push("/books");
+                  } catch {
+                    setAddPhase("idle");
+                    notify({ title: "The book couldn't be saved", subtitle: "The device may be out of space.", tone: "error", expanded: true });
+                  }
                 }}
                 className="relative overflow-hidden flex w-full items-center justify-center gap-2 rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white shadow-sm vetro-pill-glint"
               >
-                <BookOpen className="h-4 w-4" />
-                <span>Add to Bookshelves</span>
+                {addPhase === "saving" ? <Loader2 className="h-5 w-5 animate-spin" /> : <><BookOpen className="h-4 w-4" /><span>Add to the Class shelf</span></>}
               </motion.button>
             ) : (
               <motion.button

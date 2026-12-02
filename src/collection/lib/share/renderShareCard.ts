@@ -330,7 +330,7 @@ export async function renderShareCardToCanvas(
   ctx.textBaseline = "middle";
   ctx.fillText("V", leftX + 8.5, cursorY + 18.5);
 
-  const displayNick = input.nick.trim() || "My collection";
+  const displayNick = input.nick.trim() || "My library";
   ctx.fillStyle = textPrimary;
   ctx.font = `700 14px ${FONT}`;
   ctx.textBaseline = "top";

@@ -1,7 +1,7 @@
 // ClassMap Library · My collection — ClassMap's look (D1): the frame, the fanned cards, the list and the feature card
 import { test, expect } from '@playwright/test';
 
-const PAGE = '/library/collection/';
+const PAGE = '/library/';
 async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -15,8 +15,8 @@ async function open(page) {
 
 test('home: keep-going cards, a list with round buttons, and the feature card that follows the list', async ({ page }) => {
   const errors = await open(page);
-  // ClassMap's colours, not Vetro's orange
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim())).toBe('63 224 208');
+  // ClassMap's colours, not Vetro's orange (light by default, like the rest of ClassMap)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim())).toBe('14 138 158');
   await expect(page.getByTestId('fan-card')).toHaveCount(4);
   const feature = page.getByTestId('feature-card');
   await expect(feature).toBeVisible();
@@ -47,11 +47,11 @@ test('home: keep-going cards, a list with round buttons, and the feature card th
   expect(errors).toEqual([]);
 });
 
-test('light mode, and phones: no frame, the feature card on top, the dock at the bottom', async ({ page }) => {
+test('dark mode, and phones: no frame, the feature card on top, the dock at the bottom', async ({ page }) => {
   const errors = await open(page);
-  await page.getByRole('button', { name: 'Light mode' }).click();
-  await expect(page.locator('html')).not.toHaveClass(/dark/);
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim())).toBe('14 138 158');
+  await page.locator('.cm-lens').click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim())).toBe('63 224 208');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('nav[aria-label="Shortcuts"]')).toBeHidden();
   await expect(page.locator('nav[aria-label="Primary navigation"]')).toBeVisible();
@@ -66,9 +66,13 @@ test('light mode, and phones: no frame, the feature card on top, the dock at the
   expect(errors).toEqual([]);
 });
 
-test('sign-in page: ClassMap, not Vetro', async ({ page }) => {
+test('no email sign-in: Google Drive sync instead, in the header and Settings', async ({ page }) => {
   await page.goto(PAGE + '#/login');
-  await expect(page.getByRole('heading', { name: /ClassMap/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByText(/VETRO/)).toHaveCount(0);
-  await expect(page.getByText("Signing in isn't set up on this site.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/password/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sync with Google Drive' })).toBeVisible();
+  await page.goto(PAGE + '#/settings');
+  await expect(page.getByText('Google Drive sync', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Supabase/)).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { readFileSync } from 'fs';
 import JSZip from 'jszip';
 import { PDFDocument, rgb } from 'pdf-lib';
 
-const PAGE = '/library/collection/';
+const PAGE = '/library/';
 const PNG = readFileSync(new URL('./fixtures/cover.png', import.meta.url));
 
 async function cbz(n = 3) {
@@ -36,13 +36,14 @@ const navTo = (page, name) => page.locator(`nav[aria-label="Sections"] a:has-tex
 
 test('the menu has the V2 pages; Settings shows its parts', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Search', 'Books', 'Calendar', 'Statistics']);
+  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
   await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret Vault"]')).toBeVisible();
   await navTo(page, 'Settings');
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.getByText('Appearance & Layout')).toBeVisible();
   await expect(page.getByText('Local Storage & Backup')).toBeVisible();
   await expect(page.getByText('Account & Cloud Sync')).toHaveCount(0);
+  await expect(page.getByText('Google Drive sync', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -114,9 +115,9 @@ test('manga from your own files: CBZ and PDF chapters, in order, read and rememb
   await starters(page);
   await page.locator('[data-testid=title-list] a', { hasText: 'SPY x FAMILY' }).click();   // open it from the list
   await expect(page.getByTestId('manga-files')).toBeVisible();
-  // no online reader any more; official places to read it instead
+  // no online reader, and no links to other sites
   await expect(page.getByText(/MangaDex|Remanga/)).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /MANGA Plus/ })).toHaveAttribute('href', /mangaplus\.shueisha\.co\.jp/);
+  await expect(page.getByTestId('manga-files').locator('a[href^="http"]')).toHaveCount(0);
   const ch = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Add files' }).click();
   await (await ch).setFiles([

@@ -61,6 +61,8 @@ import { CardCommentSheet } from "@/components/details/CardCommentSheet";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
 import { MangaFilesPanel } from "@/manga/MangaFilesPanel";
 import { VideoPlayerModal } from "@/components/video/VideoPlayerModal";
+import { VideoFilesPanel } from "@/components/video/VideoFilesPanel";
+import { listVideos, videoURL } from "@/video/files";
 
 export default function TitleDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -111,7 +113,18 @@ export default function TitleDetailsPage() {
   const [commentSheetOpen, setCommentSheetOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [playerTarget, setPlayerTarget] = useState<{ season: number; episode: number; title?: string } | null>(null);
+  const [playerTarget, setPlayerTarget] = useState<{ season: number; episode: number; title?: string; url?: string | null } | null>(null);
+  // an episode of your own (from the file names) plays straight away; else the player asks for a source
+  const play = async (t: { season: number; episode: number; title?: string }) => {
+    let url: string | null = null;
+    try {
+      const mine = await listVideos(titleId);
+      const hit = item?.mediaType === "MOVIE" && mine.length === 1 ? mine[0]
+        : mine.find((v) => v.episode === t.episode && (v.season == null || v.season === t.season));
+      if (hit) url = await videoURL(hit.id);
+    } catch { /* no saved videos */ }
+    setPlayerTarget({ ...t, url });
+  };
   const [descExpanded, setDescExpanded] = useState(false);
   const [commentDeleting, setCommentDeleting] = useState(false);
   const [confirmCommentDelete, setConfirmCommentDelete] = useState(false);
@@ -559,7 +572,7 @@ export default function TitleDetailsPage() {
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     transition={MotionTokens.press}
-                    onClick={() => setPlayerTarget({ season: 1, episode: Math.max(1, watchedRows.length + 1) })}
+                    onClick={() => void play({ season: 1, episode: Math.max(1, watchedRows.length + 1) })}
                     className="inline-flex items-center gap-2 rounded-full bg-vetro-orange px-5 py-2.5 text-xs font-semibold text-white shadow-sm"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
@@ -666,7 +679,8 @@ export default function TitleDetailsPage() {
       )}
 
       {/* Online Manga Reader Chapters (for Manga titles) */}
-      {item.mediaType === "MANGA" && <MangaFilesPanel item={item} />}
+      {item.mediaType === "MANGA" ? <MangaFilesPanel item={item} />
+        : <VideoFilesPanel item={item} onPlay={async (v) => setPlayerTarget({ season: v.season ?? 1, episode: v.episode ?? 1, title: v.name, url: await videoURL(v.id) })} />}
 
       {/* Seasons & Episodes Tracking Accordion */}
       <section className="space-y-3">
@@ -711,7 +725,7 @@ export default function TitleDetailsPage() {
             void handleRateEpisode(season, ep, score)
           }
           onPlayEpisode={(season, ep, epTitle) =>
-            setPlayerTarget({ season, episode: ep, title: epTitle })
+            void play({ season, episode: ep, title: epTitle })
           }
         />
       </section>
@@ -1010,7 +1024,8 @@ export default function TitleDetailsPage() {
         episodeTitle={playerTarget?.title}
         totalEpisodes={totalUnits}
         isFinishedAiring={isFinishedAiring}
-        onClose={() => setPlayerTarget(null)}
+        startUrl={playerTarget?.url ?? null}
+        onClose={() => { if (playerTarget?.url?.startsWith("blob:")) URL.revokeObjectURL(playerTarget.url); setPlayerTarget(null); }}
       />
 
       <ShareCardModal

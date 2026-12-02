@@ -1,14 +1,12 @@
-// ClassMap Library · My collection (Vetro) — Phase V3: the secret folder, sign-in and sync,
-// AI comments with your own key, and Audiobookshelf audiobooks in ClassMap Library
+// ClassMap Library · My collection (Vetro) — Phase V3: the secret folder, AI comments with your
+// own key, and Audiobookshelf audiobooks in ClassMap Library (sync is Google Drive's now: library-merge.spec.js)
 import { test, expect } from '@playwright/test';
 
-const PAGE = '/library/collection/';
-const SUPA = 'https://pretend.supabase.co';
+const PAGE = '/library/';
 
-async function open(page, { supabase = false } = {}) {
+async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  if (supabase) await page.addInitScript(url => localStorage.setItem('cm-test-supabase', JSON.stringify({ url, key: 'pretend-anon-key' })), SUPA);
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
   await page.goto(PAGE);
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
@@ -20,9 +18,9 @@ async function starters(page) {
 }
 const navTo = (page, name) => page.locator(`nav[aria-label="Sections"] a:has-text("${name}"), nav[aria-label="Shortcuts"] a[aria-label="${name}"]`).first().click();
 
-test('V3 is on: the secret folder is in the menu; sign-in stays hidden until the site has Supabase set up', async ({ page }) => {
+test('V3 is on: the secret folder is in the menu; no email sign-in', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Search', 'Books', 'Calendar', 'Statistics']);
+  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
   await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret Vault"]')).toBeVisible();
   await expect(page.getByRole('link', { name: /Sign In/i })).toHaveCount(0);
   await navTo(page, 'Settings');
@@ -98,55 +96,6 @@ test('AI comments with your own key: the key stays in the browser, only numbers 
   expect(errors).toEqual([]);
 });
 
-test('sign-in and sync (a pretend Supabase): sign in with email, the collection goes up, secret titles stay here', async ({ page }) => {
-  const calls = [];
-  const user = { id: '11111111-2222-3333-4444-555555555555', aud: 'authenticated', role: 'authenticated', email: 'miguel@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
-  await page.route(`${SUPA}/**`, async route => {
-    const req = route.request(), url = new URL(req.url());
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    calls.push({ method: req.method(), path: url.pathname, search: url.search, body: req.postData() });
-    if (url.pathname === '/auth/v1/token') return route.fulfill({ headers: cors, json: { access_token: 'pretend.jwt.token', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'pretend-refresh', user } });
-    if (url.pathname === '/auth/v1/user') return route.fulfill({ headers: cors, json: user });
-    if (url.pathname.startsWith('/rest/v1/')) return route.fulfill({ headers: cors, status: req.method() === 'GET' ? 200 : 201, json: req.method() === 'GET' ? [] : [] });
-    return route.fulfill({ headers: cors, status: 404, json: {} });
-  });
-  const errors = await open(page, { supabase: true });
-  await starters(page);
-  // one title goes in the secret folder first
-  await page.locator('[data-testid=title-list] a', { hasText: 'Severance' }).click();   // open it from the list
-  await page.getByRole('button', { name: 'Move to Secret Folder' }).click();
-  await navTo(page, 'Settings');
-  await expect(page.getByText('Account & Cloud Sync')).toBeVisible();
-  await page.goto(PAGE + '#/login');
-  await expect(page.getByTestId('login-privacy')).toContainText('Titles in the secret folder stay on this device');
-  await page.getByText('Sign in with Email').click();
-  await page.getByPlaceholder('Email address').fill('miguel@example.com');
-  await page.getByPlaceholder('Password').fill('a-pretend-password');
-  await page.locator('form button[type=submit]').click();
-  await expect(page.getByText('Welcome back!')).toBeVisible();
-  // the first sync pushes the titles
-  await expect.poll(() => calls.find(c => c.method === 'POST' && c.path === '/rest/v1/anime')).toBeTruthy();
-  const pushed = JSON.parse(calls.find(c => c.method === 'POST' && c.path === '/rest/v1/anime').body);
-  const titles = pushed.map(r => r.title);
-  expect(titles).toEqual(expect.arrayContaining(['SPY x FAMILY', 'Dune: Part Two']));
-  expect(titles).not.toContain('Severance');
-  expect(pushed.every(r => r.user_id === user.id)).toBe(true);
-  expect(errors).toEqual([]);
-});
-
-test('coming back from Google or GitHub: a failed sign-in says so and tidies the address', async ({ page }) => {
-  await page.route(`${SUPA}/**`, route => route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { error: 'invalid_grant' } }));
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(url => localStorage.setItem('cm-test-supabase', JSON.stringify({ url, key: 'pretend-anon-key' })), SUPA);
-  await page.goto(PAGE + '?error=access_denied&error_description=The+user+said+no');
-  await expect(page.getByText("Sign-in didn't finish")).toBeVisible();
-  await expect(page.getByText('The user said no')).toBeVisible();
-  await expect(page).toHaveURL(/\/library\/collection\/#\/settings$/);
-  expect(errors).toEqual([]);
-});
-
 // ── ClassMap Library: audiobooks from Audiobookshelf ──
 const ABS = 'https://books.example.org';
 const ITEMS = [
@@ -173,7 +122,7 @@ async function absServer(page, { cors = true } = {}) {
 async function library(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/library/');
+  await page.goto('/library/#/books');
   await page.waitForFunction(() => window.__lib);
   return errors;
 }

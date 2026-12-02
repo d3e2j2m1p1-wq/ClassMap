@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Clock, ExternalLink } from "lucide-react";
+import { Clock } from "lucide-react";
 import type { NextAiringInfo } from "@/types/media";
 
 function formatCountdown(msRemaining: number): string {
@@ -30,7 +30,7 @@ export function NextReleaseCard({
     return () => clearInterval(id);
   }, [nextAiring]);
 
-  if (!nextAiring && externalLinks.length === 0) return null;
+  if (!nextAiring) return null;   // (ClassMap shows no links to streaming or store sites)
 
   return (
     <div className="rounded-ios-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3">
@@ -50,25 +50,6 @@ export function NextReleaseCard({
         </div>
       )}
 
-      {externalLinks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--divider-inset)] first:border-t-0 first:pt-0">
-          <span className="text-xs font-medium text-[var(--text-secondary)] mr-1">
-            Links:
-          </span>
-          {externalLinks.map((link) => (
-            <a
-              key={link.url}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-black/5 dark:bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-vetro-orange/15 hover:text-vetro-orange transition-colors"
-            >
-              <span>{link.label}</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

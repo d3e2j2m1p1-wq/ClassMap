@@ -16,7 +16,7 @@ async function open(page, { lang = 'en' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(l => { try { if (!sessionStorage.getItem('lb-init')) { localStorage.setItem('cm-lang', l); sessionStorage.setItem('lb-init', '1'); } } catch {} }, lang);
-  await page.goto('/library/');
+  await page.goto('/library/#/books');
   await page.waitForFunction(() => window.__lib);
   await page.evaluate(async () => {
     const { saveBook } = await import('/src/library/store.js');

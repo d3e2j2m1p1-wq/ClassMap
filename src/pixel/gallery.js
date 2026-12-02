@@ -265,7 +265,10 @@ export function newArtwork() {
   });
   return openDialog({
     title: 'New artwork', body, className: 'px-new-dialog',
-    onOpen: ov => setTimeout(() => ov.querySelector('.px-na-name').select(), 0),
+    onOpen: ov => setTimeout(() => {   // select "Untitled", unless typing has already started somewhere
+      const n = ov.querySelector('.px-na-name'), a = document.activeElement;
+      if (n.value === 'Untitled' && (a === n || !ov.contains(a))) n.select();
+    }, 0),
     actions: [{ label: 'Cancel', value: null }, {
       label: 'Create', kind: 'primary', onClick: async () => {
         const name = $('.px-na-name').value.trim() || 'Untitled';

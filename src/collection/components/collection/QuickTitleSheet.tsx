@@ -13,9 +13,9 @@ import {
 } from "@/types/media";
 import { createTitle, updateTitle } from "@/db/titleRepository";
 import { compressCoverFile } from "@/lib/imageCompress";
-import { uploadCoverToR2 } from "@/lib/supabase/r2Attachments";
-import { useVetroAuth } from "@/components/providers/AuthProvider";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
+import { AttachFiles, emptyPicked } from "@/components/files/AttachFiles";
+import { attachToTitle, kindFor, nothing } from "@/lib/files/sources";
 
 interface QuickTitleSheetProps {
   open: boolean;
@@ -25,7 +25,6 @@ interface QuickTitleSheetProps {
 
 export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps) {
   const { notify } = useMiniNotification();
-  const { authMode } = useVetroAuth();
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const [title, setTitle] = useState("");
@@ -42,11 +41,13 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
   const [pendingBlob, setPendingBlob] = useState<Blob | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState(emptyPicked);
 
   // Clean state hydration (v3.6.5: new form never inherits previous cover; IMDb ID survives)
   useEffect(() => {
     if (!open) return;
     setPendingBlob(null);
+    setPicked(emptyPicked());
     if (editing) {
       setTitle(editing.title);
       setMediaType(editing.mediaType);
@@ -110,17 +111,6 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
 
       let finalImagePath = imagePath.trim() || null;
 
-      // Best-effort R2 upload when signed in and user uploaded a local cover image
-      if (pendingBlob && authMode === "authenticated") {
-        try {
-          const attachmentId = editing?.id ?? crypto.randomUUID();
-          const uploaded = await uploadCoverToR2(attachmentId, pendingBlob, "cover.jpg");
-          finalImagePath = uploaded.r2Key;
-        } catch {
-          // Local coverDataUrl still renders offline if R2 Edge Functions aren't deployed
-        }
-      }
-
       const payload = {
         title: title.trim(),
         mediaType,
@@ -136,13 +126,15 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
         isFavorite
       };
 
-      if (editing) {
-        await updateTitle(editing.id, payload);
-        notify({ title: "Title updated", tone: "success" });
-      } else {
-        await createTitle(payload);
-        notify({ title: "Added to collection", tone: "success" });
+      let id: string;
+      if (editing) { await updateTitle(editing.id, payload); id = editing.id; }
+      else id = (await createTitle(payload)).id;
+      let kept = "";
+      if (!nothing(picked)) {
+        try { kept = await attachToTitle(id, mediaType, picked); }
+        catch { notify({ title: "The files couldn't be saved", subtitle: "The device may be out of space.", tone: "error", expanded: true }); }
       }
+      notify({ title: editing ? "Title updated" : "Added to collection", subtitle: kept ? `With ${kept}, kept on this device` : undefined, tone: "success", expanded: !!kept });
       onClose();
     } finally {
       setSaving(false);
@@ -371,6 +363,8 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
             className="h-4 w-4 accent-[#E85002]"
           />
         </label>
+
+        <AttachFiles kind={kindFor(mediaType)} value={picked} onChange={setPicked} />
 
         <button
           type="submit"

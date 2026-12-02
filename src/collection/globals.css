@@ -232,7 +232,7 @@
 .cm-bar-switch a:hover { color: var(--text-primary); }
 .cm-bar-switch a[aria-current="page"] { background: #FFF8EC; color: #2B1D1A; }
 .cm-bar-switch a, .cm-brand em { white-space: nowrap; }
-@media (max-width: 560px) { .cm-brand em { display: none; } }
+@media (max-width: 560px) { .cm-brand em { font-size: 1.25rem; } }
 @media (max-width: 420px) { .cm-brand b { font-size: 1.15rem; } .cm-brand img { width: 28px; } .cm-bar-switch a { padding: 6px 10px; font-size: 0.75rem; } }
 /* on dark, accent buttons get dark ink: aqua with white text is hard to read */
 .dark .bg-vetro-orange.text-white { color: #04161A; }
@@ -240,3 +240,8 @@
 .cm-fan > * { transition: transform 0.25s ease, box-shadow 0.25s ease; }
 .cm-fan > *:hover { transform: translateY(-6px) rotate(0deg) !important; z-index: 5; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ClassMap's light / dark lens in Library's header, in the glass look */
+.cm-lens.theme-switch { --ink: #2B1D1A; --cream: #FFF8EC; height: 36px; width: 92px; border: 1px solid var(--cm-round-border); box-shadow: none; }
+.cm-lens.theme-switch:hover { transform: none; box-shadow: 0 0 0 3px rgb(var(--cm-accent) / 0.18); }
+body:not(.light) .cm-lens.theme-switch { border-color: var(--cm-round-border); box-shadow: none; }

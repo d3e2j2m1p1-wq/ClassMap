@@ -52,6 +52,8 @@ interface VideoPlayerModalProps {
   episodeTitle?: string;
   totalEpisodes?: number | null;
   isFinishedAiring?: boolean;
+  /** a video of your own to start with (a saved file's blob: address, or a saved link) */
+  startUrl?: string | null;
   onClose: () => void;
 }
 
@@ -63,6 +65,7 @@ export function VideoPlayerModal({
   episodeTitle,
   totalEpisodes,
   isFinishedAiring,
+  startUrl,
   onClose
 }: VideoPlayerModalProps) {
   const { notify } = useMiniNotification();
@@ -123,7 +126,10 @@ export function VideoPlayerModal({
 
     const savedUrl = localStorage.getItem(`vetro_stream_${item.id}`) ?? "";
     setUrlInput(savedUrl);
-    if (savedUrl) {
+    if (startUrl) {
+      setSourceUrl(startUrl);
+      setIsDemoSource(false);
+    } else if (savedUrl) {
       setSourceUrl(savedUrl);
       setIsDemoSource(false);
     } else {
@@ -147,7 +153,7 @@ export function VideoPlayerModal({
         setSkipSegments(data.segments ?? []);
       })
       .catch(() => setSkipSegments([]));
-  }, [open, item.id, item.malId, item.imdbId, item.mediaType, season, episode]);
+  }, [open, item.id, item.malId, item.imdbId, item.mediaType, season, episode, startUrl]);
 
   // Attach HLS or direct MP4/local stream to <video>
   const attachSource = useCallback(

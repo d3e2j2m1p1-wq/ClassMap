@@ -1,275 +1,134 @@
-
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState
-} from "react";
-import type { User } from "@supabase/supabase-js";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/db/localDb";
-import { getSupabaseClient, isSupabaseConfigured, authReturnUrl, finishSignInFromUrl } from "@/lib/supabase/client";
-import { runTwoWaySync } from "@/lib/supabase/syncEngine";
+// ═══════════════════════════════════════════════
+//  ClassMap Library · Google Drive sync (in place of Vetro's email sign-in).
+//  Turning it on asks Google for one narrow permission (drive.file) and keeps one file, "ClassMap
+//  Library.json", in your own Drive (lib/google/librarySync.ts). The token lives in memory for
+//  about an hour; after that, or after a reload, one tap on "Reconnect" brings it back.
+//  Changes go up a few seconds after you make them; other devices' changes come down when you
+//  turn sync on, come back to the tab, or tap Sync.
+// ═══════════════════════════════════════════════
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import * as G from "../../../library/gdrive.js";
+import { syncOnce, onLocalChange } from "@/lib/google/librarySync";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 
-export type AuthMode = "loading" | "guest" | "authenticated";
-export type SyncState = "idle" | "syncing" | "synced" | "error";
+export type AuthMode = "guest" | "authenticated";
+// paused: sync is on, but Google needs a tap to carry on (after a reload or an hour)
+export type SyncState = "idle" | "syncing" | "synced" | "paused" | "error";
 
+interface SyncUser { email: string }
 interface AuthContextValue {
   authMode: AuthMode;
-  user: User | null;
+  user: SyncUser | null;
   isConfigured: boolean;
   syncState: SyncState;
   lastSyncedAt: string | null;
   lastSyncError: string | null;
   pendingCount: number;
-  continueAsGuest: () => void;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
-  sendPasswordReset: (email: string) => Promise<void>;
-  signInWithOAuth: (provider: "google" | "github") => Promise<void>;
+  signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   syncNow: (silent?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const GUEST_STORAGE_KEY = "vetro_guest_mode";
+const KEY = "cm-lib-sync";
+interface Saved { email?: string; fileId?: string; lastSyncedAt?: string }
+const read = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
+const write = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { notify } = useMiniNotification();
-  const [authMode, setAuthMode] = useState<AuthMode>("loading");
-  const [user, setUser] = useState<User | null>(null);
-  const [syncState, setSyncState] = useState<SyncState>("idle");
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved>(read);
+  const [syncState, setSyncState] = useState<SyncState>(() => (read().email ? "paused" : "idle"));
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
-  const syncInFlight = useRef(false);
-  const lastSessionUserId = useRef<string | null>(null);
+  const [pending, setPending] = useState(0);
+  const running = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
+  const timer = useRef<number>(0);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const configured = G.syncReady();
 
-  const pendingCount =
-    useLiveQuery(async () => {
-      const [t, ep, er, mp] = await Promise.all([
-        db.titles.where("pendingSync").equals(1).count(),
-        db.episodeProgress.where("pendingSync").equals(1).count(),
-        db.episodeRatings.where("pendingSync").equals(1).count(),
-        db.mangaProgress.where("pendingSync").equals(1).count()
-      ]);
-      return t + ep + er + mp;
-    }, [], 0) ?? 0;
+  const update = (s: Saved) => { write(s); savedRef.current = s; setSaved(s); };
 
-  const syncNow = useCallback(
-    async (silent = false) => {
-      const supabase = getSupabaseClient();
-      if (!supabase || !user || syncInFlight.current) return;
-
-      syncInFlight.current = true;
-      setSyncState("syncing");
-      setLastSyncError(null);
-
-      if (!silent) {
-        notify({
-          title: "Syncing…",
-          tag: "Cloud",
-          tone: "sync",
-          durationMs: 0
-        });
-      }
-
+  const run = useCallback(async (silent = true): Promise<void> => {
+    const s = savedRef.current;
+    if (!s.email) return;
+    if (!G.hasToken()) { setSyncState("paused"); return; }
+    if (running.current) { again.current = true; return running.current; }
+    setSyncState("syncing");
+    running.current = (async () => {
       try {
-        const result = await runTwoWaySync(user.id);
-        setLastSyncedAt(result.syncedAt);
+        const r = await syncOnce(s.fileId || null);
+        const next = { ...savedRef.current, fileId: r.fileId || savedRef.current.fileId, lastSyncedAt: new Date().toISOString() };
+        update(next);
+        setPending(0);
+        setLastSyncError(null);
         setSyncState("synced");
-        if (!silent) {
-          notify({
-            title: "Synced",
-            tag: "Cloud",
-            subtitle: `Pushed ${result.pushedTitles} · Pulled ${result.pulledTitles}`,
-            tone: "success",
-            expanded: result.pushedTitles > 0 || result.pulledTitles > 0
-          });
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Sync failed";
-        setLastSyncError(message);
-        setSyncState("error");
-        notify({
-          title: "Sync Error",
-          subtitle: message,
-          tone: "error",
-          expanded: true
-        });
+        if (!silent || r.pulled) notify({ title: r.pulled ? "Synced with Google Drive" : "Saved to Google Drive", subtitle: r.pulled ? `${r.pulled} ${r.pulled === 1 ? "change" : "changes"} from your other devices` : undefined, tone: "success" });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg === "expired") { setSyncState("paused"); }
+        else { setSyncState("error"); setLastSyncError(msg); if (!silent) notify({ title: "Couldn't reach Google Drive", subtitle: "Your changes are safe on this device. Try again later.", tone: "error", expanded: true }); }
       } finally {
-        syncInFlight.current = false;
+        running.current = null;
       }
-    },
-    [notify, user]
-  );
-
-  // Hydrate initial session & subscribe to Supabase auth changes (without re-syncing on token refresh — v3.6.0 fix)
-  useEffect(() => {
-    db.syncMeta.get("supabase_last_synced_at").then((row) => {
-      if (row?.value) setLastSyncedAt(row.value);
-    });
-
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      localStorage.setItem(GUEST_STORAGE_KEY, "true");
-      setAuthMode("guest");
-      return;
-    }
-
-    let mounted = true;
-    // back from Google, GitHub or an email link
-    void finishSignInFromUrl().then((r) => {
-      if (r?.error) notify({ title: "Sign-in didn't finish", subtitle: r.error, tone: "error", expanded: true });
-    });
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      if (data.session?.user) {
-        lastSessionUserId.current = data.session.user.id;
-        setUser(data.session.user);
-        setAuthMode("authenticated");
-      } else {
-        setAuthMode("guest");
-      }
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!mounted) return;
-      const nextUser = session?.user ?? null;
-      setUser(nextUser);
-
-      if (nextUser) {
-        const isNewSignIn = lastSessionUserId.current !== nextUser.id;
-        lastSessionUserId.current = nextUser.id;
-        setAuthMode("authenticated");
-        // Only trigger automatic sync on real sign-in, not silent TOKEN_REFRESHED
-        if (event === "SIGNED_IN" && isNewSignIn) {
-          setTimeout(() => {
-            void runTwoWaySync(nextUser.id)
-              .then((res) => {
-                setLastSyncedAt(res.syncedAt);
-                setSyncState("synced");
-              })
-              .catch(() => {});
-          }, 300);
-        }
-      } else {
-        lastSessionUserId.current = null;
-        setAuthMode("guest");
-      }
-    });
-
-    return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
-
-  // Realtime subscription on `public.anime` when signed in
-  useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !user) return;
-
-    const channel = supabase
-      .channel(`vetro-anime-${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "anime",
-          filter: `user_id=eq.${user.id}`
-        },
-        () => {
-          void syncNow(true);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [user, syncNow]);
-
-  const continueAsGuest = useCallback(() => {
-    localStorage.setItem(GUEST_STORAGE_KEY, "true");
-    setAuthMode("guest");
-  }, []);
-
-  const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) throw new Error("Supabase keys are missing in .env.local.");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-  }, []);
-
-  const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) throw new Error("Supabase keys are missing in .env.local.");
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: authReturnUrl()
-      }
-    });
-    if (error) throw error;
-    return { needsVerification: !data.session };
-  }, []);
-
-  const sendPasswordReset = useCallback(async (email: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) throw new Error("Supabase keys are missing in .env.local.");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: authReturnUrl()
-    });
-    if (error) throw error;
-  }, []);
-
-  const signInWithOAuth = useCallback(async (provider: "google" | "github") => {
-    const supabase = getSupabaseClient();
-    if (!supabase) throw new Error("Supabase keys are missing in .env.local.");
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: authReturnUrl()
-      }
-    });
-    if (error) throw error;
-  }, []);
-
-  const signOut = useCallback(async () => {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
-    setUser(null);
-    setAuthMode("guest");
-    setSyncState("idle");
-    notify({ title: "Signed out (Guest Mode active)", tone: "info" });
+      if (again.current) { again.current = false; await run(true); }
+    })();
+    return running.current;
   }, [notify]);
 
+  // after a change here: up to Drive a few seconds later (several quick changes → one upload)
+  useEffect(() => onLocalChange(() => {
+    if (!savedRef.current.email) return;
+    setPending((n) => n + 1);
+    if (!G.hasToken()) { setSyncState("paused"); return; }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void run(true), 4000);
+  }), [run]);
+  // coming back to the tab: pick up other devices' changes
+  useEffect(() => {
+    const vis = () => { if (document.visibilityState === "visible" && savedRef.current.email && G.hasToken()) void run(true); };
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
+  }, [run]);
+
+  // Turn sync on, or reconnect (must come from a tap: Google shows its own window)
+  const signIn = useCallback(async () => {
+    try {
+      await G.signIn(savedRef.current.email || "");
+      const email = await G.email();
+      const s = savedRef.current;
+      update(s.email && s.email !== email ? { email } : { ...s, email });   // a different account: start fresh
+      setSyncState("syncing");
+      await run(false);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!/popup_closed|access_denied/.test(msg)) notify({ title: "Google sign-in didn't work", subtitle: "Please try again.", tone: "error", expanded: true });
+      if (savedRef.current.email) setSyncState("paused");
+    }
+  }, [run, notify]);
+
+  const signOut = useCallback(async () => {
+    G.signOut();
+    update({});
+    setSyncState("idle");
+    setPending(0);
+    notify({ title: "Google Drive sync is off", subtitle: "Everything stays on this device, and the copy in your Drive stays there.", tone: "info", expanded: true });
+  }, [notify]);
+
+  const syncNow = useCallback(async (silent = false) => {
+    if (!G.hasToken()) return signIn();
+    return run(silent);
+  }, [run, signIn]);
+
   return (
-    <AuthContext.Provider
-      value={{
-        authMode,
-        user,
-        isConfigured: isSupabaseConfigured,
-        syncState,
-        lastSyncedAt,
-        lastSyncError,
-        pendingCount,
-        continueAsGuest,
-        signInWithEmail,
-        signUpWithEmail,
-        sendPasswordReset,
-        signInWithOAuth,
-        signOut,
-        syncNow
-      }}
-    >
+    <AuthContext.Provider value={{
+      authMode: saved.email ? "authenticated" : "guest",
+      user: saved.email ? { email: saved.email } : null,
+      isConfigured: configured,
+      syncState, lastSyncedAt: saved.lastSyncedAt || null, lastSyncError,
+      pendingCount: pending, signIn, signOut, syncNow
+    }}>
       {children}
     </AuthContext.Provider>
   );

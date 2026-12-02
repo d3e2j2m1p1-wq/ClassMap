@@ -10,7 +10,7 @@ async function open(page, { lang = 'en', base = '' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(l => { try { if (!sessionStorage.getItem('lb-init')) { localStorage.setItem('cm-lang', l); sessionStorage.setItem('lb-init', '1'); } } catch {} }, lang);
-  await page.goto(base + '/library/');
+  await page.goto(base + '/library/#/books');
   await page.waitForFunction(() => window.__lib);
   await page.evaluate(classes => new Promise(res => {
     const r = indexedDB.open('classmap', 1);
@@ -90,7 +90,7 @@ test('the Book of the week card: a 1080 × 1350 picture, with a line from the te
   await page.click('.lb-book');
   await page.click('.lb-card-btn');
   const img = page.locator('.lb-card-img');
-  await expect(img).toBeVisible();
+  await expect(img).toBeVisible({ timeout: 15000 });
   expect(await img.evaluate(i => [i.naturalWidth, i.naturalHeight])).toEqual([1080, 1350]);
   const first = await img.getAttribute('src');
   await page.fill('.lb-card-note', 'Our class can’t stop reading it!');
@@ -189,11 +189,11 @@ test('the home page, the guide and the guides list link to Library', async ({ pa
   await page.goto('/');
   await expect(page.locator('.nav a[href="library/"]')).toBeVisible();
   await expect(page.locator('#library .big-title')).toHaveText('Your classroom library, finally organised.');
-  await expect(page.locator('#library a[href="library/"]')).toBeVisible();
+  await expect(page.locator('#library a[href="library/#/books"]')).toBeVisible();
   await expect(page.locator('.guide-card[href="guides/classmap-library/"]')).toHaveCount(1);
   await page.click('#library a[href="guides/classmap-library/"]');
   await expect(page.locator('h1')).toHaveText('ClassMap Library: a guide for teachers');
-  await expect(page.locator('.guide-cta a[href="/library/"]')).toBeVisible();
+  await expect(page.locator('.guide-cta a[href="/library/#/books"]')).toBeVisible();
   await page.click('a[href="/privacy/#library"]');
   await expect(page.locator('#library')).toBeVisible();
   await page.goto('/guides/');
@@ -216,7 +216,7 @@ test('Spanish: tiles, card, certificate, book talk and sending are translated', 
   });
   await page.click('.lb-book');
   await page.click('.lb-card-btn');
-  await expect(page.locator('.lb-card-img')).toBeVisible();
+  await expect(page.locator('.lb-card-img')).toBeVisible({ timeout: 15000 });   // the picture is drawn on the device
   await page.keyboard.press('Escape');
   await page.click('.lb-book');
   await page.click('.lb-talk-btn');

@@ -1,0 +1,30 @@
+/* ═══════════════════════════════════════════════
+   ClassMap Library's glass look for the Class shelf. library.css draws the classroom parts in
+   the paper look; here its colours are pointed at Library's glass colours (src/collection/
+   globals.css), the offset "paper" shadows are dropped and panels get frosted, in light and dark.
+═══════════════════════════════════════════════ */
+:root, body.light {
+  --surface: var(--bg-surface); --surface2: var(--bg-surface-variant); --surface3: var(--cm-chip-bg);
+  --border: var(--border-subtle); --border2: var(--glass-outer-stroke);
+  --text: var(--text-primary); --text2: var(--text-secondary); --text3: color-mix(in srgb, var(--text-secondary) 78%, transparent);
+  --line: var(--glass-outer-stroke); --pop: transparent;
+  --top: transparent; --top-line: transparent;
+}
+.lb-embed { min-height: 50vh; }
+.lb-embed.lb-main { padding: 0; max-width: none; margin: 0; }
+.lb-embed .lb-head h1 { font-weight: 900; letter-spacing: -0.02em; }
+.lb-embed .lb-btn, .lb-embed .lb-chip, .lb-embed .lb-tab, .lb-embed .lb-search, .lb-embed .lb-pick select, .lb-embed .lb-lang,
+.lb-dialog .lb-btn, .lb-menu .lb-btn {
+  border-radius: 999px; border-color: var(--cm-round-border); box-shadow: none;
+}
+.lb-embed .lb-btn-ghost, .lb-embed .lb-chip, .lb-embed .lb-pick select, .lb-embed .lb-lang, .lb-dialog .lb-btn-ghost { background: var(--cm-round-bg); }
+.lb-embed .lb-btn-primary, .lb-dialog .lb-btn-primary { background: rgb(var(--cm-accent)); color: #fff; border-color: transparent; }
+.dark .lb-embed .lb-btn-primary, .dark .lb-dialog .lb-btn-primary { color: #03161A; }
+.lb-embed .lb-tab[aria-selected="true"] { background: var(--cm-chip-bg); border-color: var(--glass-outer-stroke); }
+.lb-embed .lb-lang { height: 40px; padding: 0 12px; font: inherit; font-weight: 700; font-size: 0.85rem; color: var(--text-primary); border: 1px solid var(--cm-round-border); }
+/* dialogs, menus and toasts from the Class shelf: frosted like Library's sheets */
+.lb-dialog, .lb-menu, .lb-toast { background: var(--glass-thick-bg) !important; backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--glass-border) !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28) !important; color: var(--text-primary); }
+.lb-dialog { border-radius: 28px !important; }
+.lb-overlay { background: rgba(3, 22, 26, 0.38) !important; }
+.lb-dialog input, .lb-dialog select, .lb-dialog textarea { background: var(--bg-surface-variant); border-color: var(--border-subtle); color: var(--text-primary); }

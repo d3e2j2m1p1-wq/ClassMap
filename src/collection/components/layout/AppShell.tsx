@@ -1,16 +1,16 @@
 // ═══════════════════════════════════════════════
-//  My collection's frame, in ClassMap's look: one big glass frame, a pill menu sitting on its top
-//  edge, a column of round icon buttons on its left edge, and ClassMap's wordmark inside.
-//  On phones: no frame; the wordmark on top and a floating dock at the bottom.
+//  ClassMap Library's frame: one big glass frame, a pill menu sitting on its top edge, a column of
+//  round icon buttons on its left edge, and ClassMap's wordmark, Google Drive sync and the light /
+//  dark lens inside. On phones: no frame; the wordmark on top and a floating dock at the bottom.
 // ═══════════════════════════════════════════════
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Library, Search, Headphones, Calendar, Settings, Sun, Moon, BarChart3, Lock, Home, UserRound, RefreshCw, Cloud } from "lucide-react";
+import { Library, Search, School, Calendar, Settings, BarChart3, Lock, Home, RefreshCw } from "lucide-react";
 import { GestureThresholds, MotionTokens } from "@/theme/motion";
-import { useVetroTheme } from "@/components/providers/ThemeProvider";
 import { useVetroAuth } from "@/components/providers/AuthProvider";
+import { addThemeSwitch, removeThemeSwitch } from "../../../ui/themeSwitch.js";
 import { cn } from "@/lib/cn";
 import { pageOn } from "@/features";
 
@@ -23,8 +23,8 @@ interface NavItem {
 // the pill menu on top of the frame
 const SECTIONS: NavItem[] = [
   { href: "/", label: "Collection", icon: Library },
+  { href: "/books", label: "Class shelf", icon: School },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/books", label: "Books", icon: Headphones },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/stats", label: "Statistics", icon: BarChart3 }
 ];
@@ -38,25 +38,50 @@ const SHORTCUTS: NavItem[] = [
 // phones
 const DOCK: NavItem[] = [
   { href: "/", label: "Collection", icon: Library },
+  { href: "/books", label: "Class shelf", icon: School },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/books", label: "Books", icon: Headphones },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/stats", label: "Statistics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings }
 ];
+
+// ClassMap's light / dark switch (the lens over the little school scene)
+function ThemeLens() {
+  const ref = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { const el = ref.current!; addThemeSwitch(el); return () => removeThemeSwitch(el); }, []);
+  return <button ref={ref} type="button" className="theme-switch cm-lens" title="Light / dark — tap, or drag the lens" aria-label="Dark mode" />;
+}
+
+const G_LOGO = (
+  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.7l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+);
+// Google Drive sync: off → "Sync with Google"; on → its state; paused → "Reconnect"
+export function SyncButton({ compact = false }: { compact?: boolean }) {
+  const { isConfigured, authMode, user, syncState, syncNow, signIn } = useVetroAuth();
+  if (!isConfigured) return null;
+  const on = authMode === "authenticated" && user;
+  const label = !on ? "Sync with Google Drive" : syncState === "syncing" ? "Syncing…" : syncState === "paused" ? "Reconnect Google Drive" : syncState === "error" ? "Sync didn't work · try again" : "Saved to Google Drive";
+  const dot = !on ? null : syncState === "paused" || syncState === "error" ? "bg-amber-400" : syncState === "synced" ? "bg-vetro-green" : null;
+  return (
+    <button type="button" onClick={() => void (on ? syncNow(false) : signIn())} aria-label={label + (on ? ` (${user!.email})` : "")} title={on ? `${label} · ${user!.email}` : label}
+      className={cn("cm-sync cm-round relative gap-2 font-bold", compact ? "h-9 w-9 !px-0" : "h-9 px-3 text-xs")}>
+      {syncState === "syncing" ? <RefreshCw className="h-4 w-4 animate-spin" /> : G_LOGO}
+      {!compact && <span className="hidden sm:inline">{!on ? "Sync" : syncState === "paused" ? "Reconnect" : syncState === "syncing" ? "Syncing…" : syncState === "error" ? "Try again" : "Synced"}</span>}
+      {dot && <i className={cn("absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--bg-surface)]", dot)} />}
+    </button>
+  );
+}
 
 const isActive = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" || pathname.startsWith("/title") : pathname.startsWith(href);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { resolvedTheme, setMode } = useVetroTheme();
-  const { authMode, user, syncState, syncNow } = useVetroAuth();
   const [dockVisible, setDockVisible] = useState(true);
   const lastScrollY = useRef(0);
   const downAccum = useRef(0);
 
-  const isFullScreenRoute = pathname.startsWith("/login") || pathname.includes("/read/");
+  const isFullScreenRoute = pathname.includes("/read/");
 
   useEffect(() => {
     if (isFullScreenRoute) return;
@@ -79,9 +104,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isFullScreenRoute) return <>{children}</>;
 
-  const dark = resolvedTheme === "dark";
-  const signedIn = authMode === "authenticated" && user;
-
   return (
     <div className="relative min-h-dvh">
       <div className="cm-ambient" aria-hidden="true" />
@@ -101,21 +123,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
-            <button type="button" onClick={() => setMode(dark ? "light" : "dark")} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/10">
-              {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-            </button>
-            {signedIn ? (
-              <button type="button" onClick={() => void syncNow()} aria-label={`Sync now (${user!.email ?? "signed in"})`} title={user!.email ?? "Signed in"}
-                className="mt-1 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-cm-teal to-cm-coral text-sm font-black text-white">
-                {syncState === "syncing" ? <RefreshCw className="h-4 w-4 animate-spin" /> : (user!.email || "?").slice(0, 1).toUpperCase()}
-              </button>
-            ) : pageOn("/login") ? (
-              <Link href="/login" aria-label="Sign in" title="Sign in"
-                className="mt-1 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-cm-teal to-cm-coral text-white">
-                <UserRound className="h-[18px] w-[18px]" />
-              </Link>
-            ) : null}
           </nav>
 
           {/* the frame */}
@@ -135,25 +142,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
 
-            {/* ClassMap's wordmark, and Classroom | My collection */}
-            <header className="mb-5 flex items-center gap-3 md:mb-7" role="navigation" aria-label="ClassMap Library">
+            {/* ClassMap's wordmark, sync and the light / dark lens */}
+            <header className="mb-5 flex items-center gap-3 md:mb-7" aria-label="ClassMap Library">
               <a className="cm-brand" href="/" aria-label="ClassMap home">
                 <img src="/art/wren.webp" width="804" height="728" alt="" />
-                <b>ClassMap</b><em>My collection</em>
+                <b>ClassMap</b><em>Library</em>
               </a>
               <div className="ml-auto flex items-center gap-2">
-                {signedIn && (
-                  <span className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                    <Cloud className="h-3.5 w-3.5 text-vetro-green" /> {syncState === "syncing" ? "Syncing…" : "Synced"}
-                  </span>
-                )}
-                <div className="cm-bar-switch">
-                  <a href="/library/">Classroom</a>
-                  <a href="/library/collection/" aria-current="page">My collection</a>
-                </div>
-                <button type="button" onClick={() => setMode(dark ? "light" : "dark")} aria-label="Toggle theme" className="cm-round h-9 w-9 md:hidden">
-                  {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
+                <SyncButton />
+                <ThemeLens />
               </div>
             </header>
 

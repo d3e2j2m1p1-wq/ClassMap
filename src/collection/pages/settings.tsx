@@ -59,6 +59,7 @@ export default function SettingsPage() {
     lastSyncedAt,
     pendingCount,
     syncNow,
+    signIn,
     signOut
   } = useVetroAuth();
   const {
@@ -210,44 +211,32 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      {pageOn("/login") && <InsetGroupedSection
-        title="Account & Cloud Sync"
-        footer={
-          isConfigured
-            ? "Optional. Signing in keeps your collection in step across your devices (and the Vetro app, if you use it). Without it, everything stays on this device."
-            : "Your collection is kept on this device."
-        }
+      {isConfigured && <InsetGroupedSection
+        title="Google Drive sync"
+        footer="Optional. Keeps your collection and your class library in step across your devices, through one file in your own Google Drive (ClassMap only sees that file). Titles in the secret folder, manga chapters, videos and audio stay on this device."
       >
         {authMode === "authenticated" && user ? (
           <>
             <InsetGroupedRow
               icon={<Cloud className="h-4 w-4" />}
               iconBg="bg-vetro-green"
-              label={user.email ?? "Signed In"}
-              subtitle={
-                lastSyncedAt
-                  ? `Last synced ${new Date(lastSyncedAt).toLocaleString()}`
-                  : "Not synced yet"
-              }
-              value={pendingCount > 0 ? `${pendingCount} pending` : "Up to date"}
+              label={user.email}
+              subtitle={lastSyncedAt ? `Last synced ${new Date(lastSyncedAt).toLocaleString()}` : "Not synced yet"}
+              value={syncState === "paused" ? "Needs a tap" : syncState === "error" ? "Didn't work" : pendingCount > 0 ? `${pendingCount} waiting` : "Up to date"}
             />
             <InsetGroupedRow
-              icon={
-                <RefreshCw
-                  className={`h-4 w-4 ${syncState === "syncing" ? "animate-spin" : ""}`}
-                />
-              }
+              icon={<RefreshCw className={`h-4 w-4 ${syncState === "syncing" ? "animate-spin" : ""}`} />}
               iconBg="bg-vetro-orange"
-              label="Sync Now"
-              subtitle="Push pending changes & tombstones, pull updates from Supabase"
+              label={syncState === "paused" ? "Reconnect" : "Sync now"}
+              subtitle={syncState === "paused" ? "Google asks again after an hour or a reload" : "Send changes up, bring other devices' changes down"}
               showChevron
               onClick={() => void syncNow()}
             />
             <InsetGroupedRow
               icon={<LogOut className="h-4 w-4" />}
               iconBg="bg-vetro-deepRed"
-              label="Sign Out"
-              subtitle="Switches back to local Guest Mode without deleting local data"
+              label="Stop syncing"
+              subtitle="Everything stays on this device, and the copy in your Drive stays there"
               showChevron
               onClick={() => void signOut()}
             />
@@ -256,15 +245,10 @@ export default function SettingsPage() {
           <InsetGroupedRow
             icon={<LogIn className="h-4 w-4" />}
             iconBg="bg-vetro-orange"
-            label="Sign In / Create Account"
-            subtitle={
-              isConfigured
-                ? "Sync your collection across Android and Web via Supabase"
-                : "Guest Mode active · Configure Supabase in .env.local to sync"
-            }
-            value={`${pendingCount} local`}
+            label="Sync with Google Drive"
+            subtitle="Sign in with Google to keep a copy in your own Drive"
             showChevron
-            onClick={() => router.push("/login")}
+            onClick={() => void signIn()}
           />
         )}
       </InsetGroupedSection>}

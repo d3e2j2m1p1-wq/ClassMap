@@ -1,34 +1,21 @@
 // ═══════════════════════════════════════════════
-//  My collection: a manga's chapters from your own files (CBZ, PDF or a folder of pictures),
-//  with read marks, and links to official places to read or buy it. Shown on a manga's page in
-//  place of Vetro's online reader.
+//  ClassMap Library: a manga's chapters from your own files (CBZ, PDF or a folder of pictures),
+//  from this computer or Google Drive, with read marks. Shown on a manga's page in place of
+//  Vetro's online reader.
 // ═══════════════════════════════════════════════
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookOpen, Check, FolderOpen, FileUp, Trash2, ExternalLink } from "lucide-react";
+import { BookOpen, Check, FolderOpen, FileUp, Trash2, Loader2 } from "lucide-react";
 import { db } from "@/db/localDb";
 import { setMangaChapterReadExplicit } from "@/db/mangaRepository";
 import type { TitleItem } from "@/types/media";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
-import { listChapters, addFiles, addFolder, deleteChapter, chapterLabel, type ChapterInfo } from "./files";
+import { listChapters, deleteChapter, chapterLabel, type ChapterInfo } from "./files";
+import { fromComputer, fromDrive, attachToTitle, canFolder, driveReady } from "@/lib/files/sources";
 
 export const fileChapterKey = (id: string) => `file:${id}`;
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
-
-function pick(folder: boolean): Promise<File[]> {
-  return new Promise((resolve) => {
-    const i = document.createElement("input");
-    i.type = "file"; i.multiple = true; i.hidden = true;
-    if (folder) i.setAttribute("webkitdirectory", "");
-    else i.accept = ".cbz,.zip,.pdf,application/pdf,application/zip";
-    i.addEventListener("change", () => { resolve([...(i.files || [])]); i.remove(); });
-    i.addEventListener("cancel", () => { resolve([]); i.remove(); });
-    document.body.append(i);
-    i.click();
-  });
-}
-const canFolder = () => "webkitdirectory" in document.createElement("input") && !/iPad|iPhone|iPod/.test(navigator.userAgent);
 
 export function MangaFilesPanel({ item }: { item: TitleItem }) {
   const { notify } = useMiniNotification();
@@ -39,15 +26,16 @@ export function MangaFilesPanel({ item }: { item: TitleItem }) {
   const progress = useLiveQuery(() => db.mangaProgress.where("animeId").equals(item.id).toArray(), [item.id], []) ?? [];
   const byKey = useMemo(() => new Map(progress.map((p) => [p.chapterKey, p])), [progress]);
   const resume = useMemo(() => (chapters || []).find((c) => !byKey.get(fileChapterKey(c.id))?.isRead), [chapters, byKey]);
-  const q = encodeURIComponent(item.titleEn || item.title);
 
-  const add = async (folder: boolean) => {
-    const files = await pick(folder);
-    if (!files.length) return;
+  const add = async (from: "files" | "folder" | "drive") => {
+    let files: File[] = [];
     setBusy(true);
+    try { files = from === "drive" ? await fromDrive("manga") : await fromComputer("manga", from === "folder"); }
+    catch (e) { if (!/popup_closed|access_denied/.test(e instanceof Error ? e.message : "")) notify({ title: "Couldn't open Google Drive", subtitle: "Try again, or pick the files from this computer." }); }
+    if (!files.length) { setBusy(false); return; }
     try {
-      const n = folder ? await addFolder(item.id, files) : await addFiles(item.id, files);
-      notify({ title: n ? `Added ${n} chapter${n === 1 ? "" : "s"}` : "No chapters found", subtitle: n ? "Kept on this device only." : "Choose CBZ, ZIP or PDF files, or a folder of pictures." });
+      const kept = await attachToTitle(item.id, "MANGA", { files, folder: from === "folder", links: [] });
+      notify({ title: kept ? `Added ${kept}` : "No chapters found", subtitle: kept ? "Kept on this device only." : "Choose CBZ, ZIP or PDF files, or a folder of pictures." });
     } catch {
       notify({ title: "The files couldn't be saved", subtitle: "The device may be out of space." });
     }
@@ -63,12 +51,18 @@ export function MangaFilesPanel({ item }: { item: TitleItem }) {
           <p className="text-xs text-[var(--text-secondary)]">CBZ, PDF or a folder of pictures, one chapter each. They stay on this device.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} onClick={() => void add(false)} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
+          {busy && <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" aria-label="Adding" />}
+          <button type="button" disabled={busy} onClick={() => void add("files")} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
             <FileUp className="h-3.5 w-3.5" /> Add files
           </button>
           {canFolder() && (
-            <button type="button" disabled={busy} onClick={() => void add(true)} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
+            <button type="button" disabled={busy} onClick={() => void add("folder")} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
               <FolderOpen className="h-3.5 w-3.5" /> Add a folder
+            </button>
+          )}
+          {driveReady() && (
+            <button type="button" disabled={busy} onClick={() => void add("drive")} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
+              From Google Drive
             </button>
           )}
         </div>
@@ -110,16 +104,9 @@ export function MangaFilesPanel({ item }: { item: TitleItem }) {
       )}
       {chapters && chapters.length === 0 && (
         <div className="rounded-ios-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 text-xs text-[var(--text-secondary)]">
-          No chapters yet. Add the files you own, or read it on an official site:
+          No chapters yet. Add the files you own from this computer{driveReady() ? " or Google Drive" : ""}.
         </div>
       )}
-      <div className="flex flex-wrap gap-2 text-xs">
-        {[["MANGA Plus", `https://mangaplus.shueisha.co.jp/search_result?keyword=${q}`], ["VIZ", `https://www.viz.com/search?search=${q}`], ["BOOK☆WALKER", `https://global.bookwalker.jp/search/?word=${q}`]].map(([label, href]) => (
-          <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 font-semibold hover:text-vetro-orange">
-            {label} <ExternalLink className="h-3 w-3" />
-          </a>
-        ))}
-      </div>
     </section>
   );
 }

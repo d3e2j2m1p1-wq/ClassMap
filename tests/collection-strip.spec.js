@@ -35,7 +35,7 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto('/library/collection/');
+  await page.goto('/library/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
   await page.locator('[data-testid=title-list] a', { hasText: 'SPY x FAMILY' }).click();
@@ -75,11 +75,15 @@ test('a Tapas folder: episodes in order, read as one seamless strip you just scr
 
   // it remembers the spot
   await strip.evaluate(e => e.scrollTo(0, 2300));
-  await page.waitForTimeout(700);
+  // wait until the spot is saved (a busy computer can take longer than a moment)
+  await expect.poll(() => page.evaluate(async () => {
+    const { db } = await import('/src/collection/db/localDb.ts');
+    return Math.max(0, ...(await db.mangaProgress.toArray()).map(r => r.pageIndex || 0));
+  }), { timeout: 15000 }).toBeGreaterThan(0);
   const before = await scrollTop(page);
   await page.reload();
   await expect(page.getByTestId('reader-scroll')).toBeVisible({ timeout: 15000 });
-  await expect.poll(() => scrollTop(page)).toBeGreaterThan(before - 40);
+  await expect.poll(() => scrollTop(page), { timeout: 15000 }).toBeGreaterThan(before - 40);
   expect(Math.abs((await scrollTop(page)) - before)).toBeLessThan(40);
 
   // the bottom: on to the next episode
@@ -96,7 +100,7 @@ test('a Tapas folder: episodes in order, read as one seamless strip you just scr
 });
 
 test('which chapters read as a strip, and which as pages', async ({ page }) => {
-  await page.goto('/library/collection/');
+  await page.goto('/library/');
   const r = await page.evaluate(async () => {
     const { looksLikeStrip } = await import('/src/collection/manga/MangaReader.tsx');
     const s = (...a) => a.map(([w, h]) => ({ w, h }));

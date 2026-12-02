@@ -95,7 +95,7 @@ export async function registerVaultPasskey(): Promise<void> {
       user: {
         id: userId,
         name: "my-collection-secret-folder",
-        displayName: "My collection secret folder"
+        displayName: "Library secret folder"
       },
       pubKeyCredParams: [
         { type: "public-key", alg: -7 },

@@ -1,5 +1,6 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Library — the class library (classmap.dev/library).
+//  ClassMap Library — the class library: the "Class shelf" section of ClassMap Library
+//  (classmap.dev/library/#/books). The Library app (src/collection) shows it with mountClassroom().
 //  Phase L1: shelves and catalogue. Add books by ISBN (typed or scanned), by searching
 //  Open Library, or by hand with a photo of the cover; shelves by author, level or genre;
 //  search, sort, favourites, copies; backups. Everything stays on this device.
@@ -10,12 +11,11 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 import '@fontsource/caveat/latin-700.css';
-import '../styles/theme-switch.css';
 import './library.css';
+import './embed.css';
 
 import { t, tn, getLang, setLang } from './i18n.js';
 import { $, $$, el, esc, ICONS, openDialog, confirmBox, toast, menu, pickFile, pickFiles, canPickFolder, download } from './ui.js';
-import { initThemeSwitch } from '../ui/themeSwitch.js';
 import { listBooks, saveBook, deleteBook, saveLoan, audioSummary, listTracks, getListen, addTracks, deleteAudio, isAudioFile, saveCover, fixBook, backupBlob, readBackup, restore, persist, listLoans, listLogs } from './store.js';
 import { loadClasses } from './classes.js';
 import * as STORE from './store.js';
@@ -29,37 +29,17 @@ import { findIsbn, search, fetchCover, shrinkImage } from './lookup.js';
 import { cleanIsbn, validIsbn, isbn13, looksLikeIsbn, genresFrom, GENRES } from './books.js';
 import { canScan, scanIsbn } from './scan.js';
 import { importFromAudiobookshelf } from './abs.js';
+import { addAudioFiles } from './quickadd.js';
+import { pickerReady, pickFiles as pickFromDrive } from './gdrive.js';
 import { state, hooks, titleKey, lastName, letterOf, cmp, byLine, norm, genreWord, paletteFor, coverHTML, paintCovers, openLoans, loansOf, available, studentName, leftClass } from './common.js';
 
-document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
-document.documentElement.classList.remove('pre-light');
-document.documentElement.lang = getLang();
-
-const main = $('#lib');
+let main = null;          // the Class shelf section's box, given by mountClassroom()
 try { Object.assign(state.view, JSON.parse(localStorage.getItem('cm-lib-view') || '{}'), { q: '' }); } catch { /* defaults */ }
 const saveView = () => { try { const { q, ...v } = state.view; localStorage.setItem('cm-lib-view', JSON.stringify(v)); } catch { /* private mode */ } };
 
-// ── words in the page itself ──
-function words() {
-  $('.lb-brand').setAttribute('aria-label', t('ClassMap home'));
-  $('.lb-top-links').setAttribute('aria-label', t('ClassMap apps'));
-  const links = $$('.lb-top-links a');
-  links[0].textContent = t('Notes'); links[1].textContent = t('Slides'); links[2].textContent = t('Seating charts');
-  const sw = $$('.lb-switch a');
-  sw[0].textContent = t('Classroom'); sw[1].textContent = t('My collection');
-  $('.lb-lang').setAttribute('aria-label', t('Language'));
-  $('#themeBtn').title = t('Light / dark — tap, or drag the lens');
-  $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
-  document.title = t('ClassMap Library — your class library');
-}
-words();
-const lang = $('.lb-lang');
-lang.value = getLang();
-lang.addEventListener('change', () => { setLang(lang.value); location.reload(); });
-initThemeSwitch();
-
 // ── the library ──
 async function load() {
+  if (!main) return;
   [state.books, state.loans, state.logs, state.classes, state.audio] = await Promise.all([listBooks(), listLoans(), listLogs(), loadClasses(), audioSummary()]);
   render();
 }
@@ -119,6 +99,7 @@ function render() {
       <div><h1>${esc(t('Class library'))}</h1>
         <p class="lb-sub">${all.length ? esc([tn(all.length, '{} book', '{} books'), tn(copies, '{} copy', '{} copies'), out.length ? t('{} checked out', out.length) : ''].filter(Boolean).join(' · ')) : esc(t('Every book in your classroom, on one shelf. It stays on this device.'))}</p></div>
       <div class="lb-head-actions">
+        <select class="lb-lang" aria-label="${esc(t('Language'))}"><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option><option value="es"${getLang() === 'es' ? ' selected' : ''}>Español</option></select>
         <button type="button" class="lb-btn lb-btn-primary lb-add">${ICONS.plus}<span>${esc(t('Add a book'))}</span></button>
         <button type="button" class="lb-btn lb-btn-ghost lb-more" aria-label="${esc(t('More'))}" title="${esc(t('More'))}">${ICONS.more}</button>
       </div>
@@ -138,6 +119,7 @@ function render() {
 
   const area = $('.lb-shelf-area', main);
   wireHead(all);
+  $('.lb-lang', main).addEventListener('change', e => { setLang(e.target.value); document.documentElement.lang = getLang(); render(); });
   $$('.lb-tab', main).forEach(b => b.addEventListener('click', () => { state.view.tab = b.dataset.tab; saveView(); render(); $(`.lb-tab[data-tab="${b.dataset.tab}"]`, main).focus(); }));
   $('.lb-tabs', main)?.addEventListener('keydown', e => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -232,7 +214,8 @@ async function openBook(id) {
           <p class="lb-audio-more">${tracks.some(x => x.remote) ? '' : `<button type="button" class="lb-link-btn lb-audio-add">${esc(t('Add more files'))}</button> · `}<button type="button" class="lb-link-btn lb-audio-del">${esc(tracks.some(x => x.remote) ? t('Remove the audio link') : t('Delete the audio'))}</button></p>`
         : `<p>${esc(t('Add the book’s audio files to play it here, even offline. They stay on this device.'))}</p>
           <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-ghost lb-audio-add">${ICONS.upload}<span>${esc(t('Add audio files'))}</span></button>
-          ${canPickFolder() ? `<button type="button" class="lb-btn lb-btn-ghost lb-audio-folder">${esc(t('Add a folder'))}</button>` : ''}</div>`}
+          ${canPickFolder() ? `<button type="button" class="lb-btn lb-btn-ghost lb-audio-folder">${esc(t('Add a folder'))}</button>` : ''}
+          ${pickerReady() ? `<button type="button" class="lb-btn lb-btn-ghost lb-audio-drive">${esc(t('From Google Drive'))}</button>` : ''}</div>`}
       </div>
       <div class="lb-sheet-extra">
         <button type="button" class="lb-btn lb-btn-ghost lb-card-btn">${esc(t('Book of the week card'))}</button>
@@ -265,6 +248,7 @@ async function openBook(id) {
   $('.lb-talk-btn', body).addEventListener('click', () => api.close('talk'));
   $('.lb-audio-add', body)?.addEventListener('click', () => api.close('audio-files'));
   $('.lb-audio-folder', body)?.addEventListener('click', () => api.close('audio-folder'));
+  $('.lb-audio-drive', body)?.addEventListener('click', () => api.close('audio-drive'));
   $('.lb-audio-del', body)?.addEventListener('click', () => api.close('audio-delete'));
   const r = await openDialog({
     title: b.title, body, className: 'lb-book-dialog', onOpen: (ov, a) => { api = a; },
@@ -283,7 +267,7 @@ async function openBook(id) {
     try { id = await bookTalk(b); } catch { toast(t('The slides couldn’t be made. Please try again.')); return; }
     if (await confirmBox(t('Book talk slides are ready'), t('“{}” is in ClassMap Slides now: a title slide, the cover, questions with a timer, and a class vote.', t('Book talk: {}', b.title)), { ok: t('Open in Slides') })) location.href = '/slides/#/deck/' + id;
   }
-  if (r === 'audio-files' || r === 'audio-folder') { if (await importAudio(b, r === 'audio-folder')) openBook(b.id); }
+  if (r === 'audio-files' || r === 'audio-folder' || r === 'audio-drive') { if (await importAudio(b, r === 'audio-folder' ? 'folder' : r === 'audio-drive' ? 'drive' : 'files')) openBook(b.id); }
   if (r === 'audio-delete' && await confirmBox(t('Delete the audio?'), t('The audio of “{}” comes off this device and frees {}. The book stays on the shelf.', b.title, megabytes(audioSize)), { ok: t('Delete the audio'), danger: true })) {
     const freed = await deleteAudio(b.id);
     await refreshPlayer(b.id);
@@ -301,31 +285,22 @@ async function openBook(id) {
 
 // ── audiobooks ──
 // how long a file plays (read from the file itself, on this device)
-function durationOf(file) {
-  return new Promise(res => {
-    const a = new Audio(), u = URL.createObjectURL(file);
-    const end = d => { URL.revokeObjectURL(u); a.removeAttribute('src'); res(Number.isFinite(d) ? d : 0); };
-    a.preload = 'metadata';
-    a.onloadedmetadata = () => end(a.duration);
-    a.onerror = () => end(0);
-    setTimeout(() => end(0), 8000);
-    a.src = u;
-  });
+const AUDIO_MIMES = ['audio/mpeg', 'audio/mp4', 'audio/x-m4b', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/flac', 'application/octet-stream'];
+// Audio files for a book: from this computer (files or a folder) or Google Drive
+async function pickAudio(from) {
+  if (from === 'drive') {
+    try { return (await pickFromDrive({ title: t('Pick audio files from Google Drive'), mimeTypes: AUDIO_MIMES, onEach: (n, all) => toast(t('Downloading {} of {}…', n, all), 60000) })).filter(isAudioFile); }
+    catch (e) { if (!/popup_closed|access_denied/.test(e.message)) toast(t('Couldn’t open Google Drive. Try again, or pick the files from this computer.'), 5000); return []; }
+  }
+  return (await pickFiles({ accept: 'audio/*,.m4b', folder: from === 'folder' })).filter(isAudioFile);
 }
-async function importAudio(book, folder) {
-  const files = (await pickFiles({ accept: 'audio/*,.m4b', folder })).filter(isAudioFile);
+async function saveAudio(book, files) {
   if (!files.length) return false;
-  const size = files.reduce((n, f) => n + f.size, 0);
   try {
-    const est = await navigator.storage?.estimate?.();
-    if (est?.quota && est.usage + size > est.quota * 0.95) { toast(t('There isn’t room on this device for {} of audio.', megabytes(size)), 5000); return false; }
-  } catch { /* can't tell: try anyway */ }
-  const list = [];
-  for (const f of files) list.push({ file: f, duration: await durationOf(f) });
-  try {
-    await addTracks(book.id, list, n => toast(t('Adding the audio: {} of {}…', n, files.length), 60000));
-  } catch {
-    toast(t('The audio couldn’t be saved. The device may be out of space.'), 5000);
+    await addAudioFiles(book.id, files, n => toast(t('Adding the audio: {} of {}…', n, files.length), 60000));
+  } catch (e) {
+    const size = files.reduce((n, f) => n + f.size, 0);
+    toast(e.message === 'no-room' ? t('There isn’t room on this device for {} of audio.', megabytes(size)) : t('The audio couldn’t be saved. The device may be out of space.'), 5000);
     return false;
   }
   toast(tn(files.length, 'Added {} audio file', 'Added {} audio files'));
@@ -333,6 +308,7 @@ async function importAudio(book, folder) {
   await load();
   return true;
 }
+async function importAudio(book, from) { return saveAudio(book, await pickAudio(from)); }
 
 // ── adding ──
 const sameIsbn = isbn => { const n = isbn13(isbn); return n ? state.books.find(b => isbn13(b.isbn) === n) : null; };
@@ -457,6 +433,12 @@ async function editBook(book, { isNew = false, coverId = null } = {}) {
         <label class="lb-field"><span>${esc(t('Notes'))}</span><textarea name="notes" rows="3" maxlength="2000">${esc(b.notes)}</textarea></label>
       </details>
       <label class="lb-check"><input type="checkbox" name="favorite"${b.favorite ? ' checked' : ''}><span>${esc(t('A favourite'))}</span></label>
+      ${isNew ? `<div class="lb-attach" role="group" aria-label="${esc(t('Audiobook (optional)'))}"><span class="lb-mini-label">${ICONS.headphones}${esc(t('Audiobook (optional)'))}</span>
+        <p class="lb-hint">${esc(t('Its audio files, if you have them. They stay on this device.'))}</p>
+        <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-ghost lb-att" data-from="files">${ICONS.upload}<span>${esc(t('This computer'))}</span></button>
+        ${canPickFolder() ? `<button type="button" class="lb-btn lb-btn-ghost lb-att" data-from="folder">${esc(t('A folder'))}</button>` : ''}
+        ${pickerReady() ? `<button type="button" class="lb-btn lb-btn-ghost lb-att" data-from="drive">${esc(t('Google Drive'))}</button>` : ''}</div>
+        <p class="lb-att-sum" aria-live="polite"></p></div>` : ''}
       <p class="lb-err" role="alert"></p>
     </div>
     <datalist id="lb-levels">${levels.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
@@ -494,6 +476,12 @@ async function editBook(book, { isNew = false, coverId = null } = {}) {
   }));
   f('genres').addEventListener('input', marks);
   marks();
+  // audio picked for a new book waits here until it's added
+  let audio = [];
+  $$('.lb-att', body).forEach(x => x.addEventListener('click', async () => {
+    audio = [...audio, ...await pickAudio(x.dataset.from)];
+    $('.lb-att-sum', body).textContent = audio.length ? tn(audio.length, '{} audio file ready', '{} audio files ready') + ' · ' + megabytes(audio.reduce((n, a) => n + a.size, 0)) : '';
+  }));
 
   // a genre typed in the current language is kept as Library's own name for it (so it reads right in both languages)
   const genreKey = g => GENRES.find(([en]) => norm(genreWord(en)) === norm(g) || norm(en) === norm(g))?.[0] || g;
@@ -521,6 +509,7 @@ async function editBook(book, { isNew = false, coverId = null } = {}) {
       });
       toast(isNew ? t('“{}” is on the shelf', saved.title) : t('Saved'));
       await load();
+      if (audio.length) await saveAudio(saved, audio);
     } }],
   });
   return r;
@@ -598,15 +587,19 @@ async function restoreBackup() {
 }
 
 // ── start ──
+// Show the class shelf in `box`. ClassMap Library calls this each time the Class shelf opens,
+// and receiveCode() for a Send & receive link (classmap.dev/library/#receive=…).
+export async function mountClassroom(box) {
+  main = box;
+  main.classList.add('lb-main');
+  document.documentElement.lang = getLang();
+  await load();
+}
+export const receiveCode = code => receiveLibrary(code);
+export function unmountClassroom(box) { if (main === box) main = null; }
+// Google Drive sync brought changes from another device
+addEventListener('cm-library-synced', () => { if (main) load(); });
 persist();
-// a QR code from Send the library to another device (on opening, or with Library already open)
-const receiveFromLink = () => {
-  const rc = location.hash.match(/^#receive=([\w-]+)/);
-  if (rc) { history.replaceState(null, '', location.pathname); receiveLibrary(rc[1]); }
-};
-load().then(receiveFromLink);
-addEventListener('hashchange', receiveFromLink);
-if ('serviceWorker' in navigator && !import.meta.env?.DEV) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // for the tests
 window.__lib = { state, load, addBook, store: STORE };

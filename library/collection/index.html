@@ -1,19 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My collection — ClassMap Library</title>
-<meta name="description" content="Track the anime, manga, movies and series you watch and read. Part of ClassMap Library.">
+<title>ClassMap Library</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0E8A9E">
-<link rel="manifest" href="/library-manifest.json">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="canonical" href="https://classmap.dev/library/">
+<!-- My collection is part of ClassMap Library now: same page, same address after the # -->
+<script>location.replace('/library/' + location.search + location.hash);</script>
 </head>
-<body>
-<div id="vetro-root"></div>
-<noscript><p style="padding:24px;font-family:system-ui">My collection needs JavaScript to run.</p></noscript>
-<script type="module" src="/src/collection/main.tsx"></script>
-</body>
+<body><p style="font-family:system-ui;padding:24px">My collection is now part of <a href="/library/">ClassMap Library</a>.</p></body>
 </html>

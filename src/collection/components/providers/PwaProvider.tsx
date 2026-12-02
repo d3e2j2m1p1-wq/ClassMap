@@ -84,7 +84,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       deferredPromptRef.current = null;
       setCanPromptInstall(false);
       setIsStandalone(true);
-      notify({ title: "My collection installed!", tone: "success" });
+      notify({ title: "Library installed!", tone: "success" });
     };
 
     window.addEventListener("online", onOnline);

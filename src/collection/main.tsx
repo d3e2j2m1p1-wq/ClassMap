@@ -1,8 +1,9 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Library · My collection — Vetro (anime, manga, movies and series) inside ClassMap.
-//  Vetro's own pages and components, on a small hash router (shims/router.tsx) instead of
-//  Next.js. Lookups go through ClassMap's worker (/api/vetro/…). Your collection stays in this
-//  browser (IndexedDB) unless you sign in to sync it.
+//  ClassMap Library (classmap.dev/library): your collection (anime, manga, movies, series, from
+//  Vetro) and the class library (the Class shelf, src/library) in one app. Vetro's pages and
+//  components run on a small hash router (shims/router.tsx) instead of Next.js. Lookups go
+//  through ClassMap's worker (/api/vetro/…). Everything stays in this browser (IndexedDB) unless
+//  you turn on Google Drive sync, which keeps a copy in your own Drive.
 // ═══════════════════════════════════════════════
 import "@fontsource/nunito/latin-400.css";
 import "@fontsource/nunito/latin-600.css";
@@ -11,6 +12,7 @@ import "@fontsource/nunito/latin-800.css";
 import "@fontsource/nunito/latin-900.css";
 import "@fontsource/caveat/latin-700.css";
 import "./globals.css";
+import "../styles/theme-switch.css";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
@@ -19,7 +21,7 @@ import { PwaProvider } from "@/components/providers/PwaProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { AudiobookPlayerProvider } from "@/components/audio/AudiobookPlayerProvider";
 import { AppShell } from "@/components/layout/AppShell";
-import { Routes, type Route } from "./shims/router";
+import { Routes, go, type Route } from "./shims/router";
 import HomePage from "./pages/home";
 import SearchPage from "./pages/search";
 import TitleDetailsPage from "./pages/title-id";
@@ -28,7 +30,7 @@ import StatsPage from "./pages/stats";
 import SettingsPage from "./pages/settings";
 import { MangaReader } from "./manga/MangaReader";
 import SecretPage from "./pages/secret";
-import LoginPage from "./pages/login";
+import ClassShelfPage from "./pages/class";
 
 const routes: Route[] = [
   { path: "/", component: HomePage },
@@ -39,7 +41,8 @@ const routes: Route[] = [
   { path: "/settings", component: SettingsPage },
   { path: "/manga/:id/read/:chapter", component: MangaReader },
   { path: "/secret", component: SecretPage },
-  { path: "/login", component: LoginPage },
+  { path: "/books", component: ClassShelfPage },
+  { path: "/books/:id", component: ClassShelfPage },
 ];
 
 function App() {
@@ -60,5 +63,21 @@ function App() {
     </ThemeProvider>
   );
 }
+
+// ClassMap pages mark light mode on <body>; the inline script in library/index.html chose it
+document.body.classList.toggle("light", !document.documentElement.classList.contains("dark"));
+document.documentElement.classList.remove("pre-light");
+
+// Library opens where you were last: your collection or the Class shelf
+// (library/index.html sends a bare /library/ to the Class shelf when that's where you were)
+window.addEventListener("hashchange", () => {
+  const p = location.hash.replace(/^#/, "").split("?")[0];
+  try { if (p === "/" || p === "" || p === "/books") localStorage.setItem("cm-lib-last", p === "/books" ? "/books" : "/"); } catch { /* */ }
+});
+// a Send & receive link opened while Library is already open
+window.addEventListener("hashchange", () => {
+  const m = location.hash.match(/^#receive=([\w-]+)/);
+  if (m) go(`/books?receive=${m[1]}`, true);
+});
 
 createRoot(document.getElementById("vetro-root")!).render(<App />);

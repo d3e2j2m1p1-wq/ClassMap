@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'fs';
 
-const PAGE = '/library/';
+const PAGE = '/library/#/books';
 
 // Open Library's answers, as it sends them (only the parts Library reads)
 const CHARLOTTE = {
@@ -354,9 +354,10 @@ test('Spanish: every word on the screens is translated', async ({ page }) => {
   await page.click('.lb-more-fields summary');
   await expect(page.locator('.lb-edit [name=genres]')).toHaveValue('Amistad');
   await page.click('.lb-edit-dialog .lb-btn-primary');
+  await expect(page.locator('.lb-book')).toHaveCount(1);          // saved before the next book goes in
   await seed(page, [{ title: 'Sin autor', genres: ['Mystery'], favorite: true }]);
   await page.selectOption('.lb-shelves', 'genre');
-  expect(await shelfNames(page)).toEqual(['Favoritos', 'Amistad', 'Misterio']);
+  await expect.poll(() => shelfNames(page)).toEqual(['Favoritos', 'Amistad', 'Misterio']);
   await page.locator('.lb-book').first().click();
   await page.click('.lb-book-dialog >> text=Editar');
   await page.keyboard.press('Escape');

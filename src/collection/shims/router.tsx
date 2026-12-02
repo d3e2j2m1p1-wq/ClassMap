@@ -1,12 +1,10 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Library · My collection: a small router in place of Next.js's.
-//  Pages live after the # (classmap.dev/library/collection/#/title/42), so the site needs no
-//  server-side routes and every page works offline and on refresh.
-//  "/books" in Vetro's links goes to ClassMap Library's own shelves (classmap.dev/library/).
+//  Pages live after the # (classmap.dev/library/#/title/42), so the site needs no server-side
+//  routes and every page works offline and on refresh. "/books" is the Class shelf.
 // ═══════════════════════════════════════════════
 import React, { createContext, useContext, useSyncExternalStore } from "react";
 
-export const CLASSROOM = "/library/";
 
 function read() {
   const h = location.hash.replace(/^#/, "") || "/";
@@ -22,7 +20,6 @@ export const useLocation = () => useSyncExternalStore((f) => { subs.add(f); retu
 // a Vetro link → where it goes in ClassMap
 export function toHref(href: string): string {
   if (/^(https?:|mailto:|tel:|#|blob:|data:)/.test(href)) return href;
-  if (href === "/books" || href.startsWith("/books/")) return CLASSROOM;
   return "#" + (href.startsWith("/") ? href : "/" + href);
 }
 export function go(href: string, replace = false) {

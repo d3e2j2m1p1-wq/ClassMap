@@ -240,7 +240,7 @@ export function AudiobookPlayerProvider({ children }: { children: React.ReactNod
         navigator.mediaSession.metadata = new MediaMetadata({
           title: `${book.title} — ${ch.title}`,
           artist: book.authors.join(", "),
-          album: book.seriesTitle ?? "My collection"
+          album: book.seriesTitle ?? "ClassMap Library"
         });
       }
     },

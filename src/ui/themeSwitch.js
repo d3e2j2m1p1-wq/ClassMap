@@ -138,11 +138,28 @@ function wire(el) {
   });
 }
 
-export function initThemeSwitch() {
-  document.querySelectorAll('.theme-switch').forEach(wire);
-  t = isDark() ? 1 : 0;
-  paint();
+let watching = false;
+function watch() {
+  if (watching) return;
+  watching = true;
   addEventListener('resize', paint);
   // switches hidden at start (e.g. the editor header) get their size once shown
   new ResizeObserver(paint).observe(document.body);
 }
+export function initThemeSwitch() {
+  document.querySelectorAll('.theme-switch').forEach(wire);
+  t = isDark() ? 1 : 0;
+  paint();
+  watch();
+}
+// For pages that add and remove their switches as they go (ClassMap Library is a React app)
+export function addThemeSwitch(el) {
+  if (!el || switches.includes(el)) return;
+  wire(el);
+  t = isDark() ? 1 : 0;
+  paint();
+  watch();
+}
+export function removeThemeSwitch(el) { const i = switches.indexOf(el); if (i >= 0) switches.splice(i, 1); }
+// The theme was changed somewhere else (a setting): move the lenses to match, without a slide
+export function syncThemeSwitches() { cancelAnimationFrame(anim); t = isDark() ? 1 : 0; paint(); }

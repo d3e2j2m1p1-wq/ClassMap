@@ -50,6 +50,25 @@ function open() {
 const done = tx => new Promise((res, rej) => { tx.oncomplete = res; tx.onabort = tx.onerror = () => rej(tx.error || new Error('Storage error')); });
 const get = req => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
 
+// ── for Google Drive sync (src/collection/lib/google/librarySync.ts) ──
+// A change to books, check-outs or reading logs says so (sync runs a few seconds later), and a
+// deletion leaves a note with its time, so another device's older copy doesn't bring it back.
+const GONE_KEY = 'cm-lib-gone';
+const SYNCED = new Set(['books', 'loans', 'logs']);
+export const changed = () => { try { dispatchEvent(new CustomEvent('cm-library-change')); } catch { /* no window */ } };
+export function gone() { try { return JSON.parse(localStorage.getItem(GONE_KEY)) || {}; } catch { return {}; } }
+export function setGone(g) { try { localStorage.setItem(GONE_KEY, JSON.stringify(g)); } catch { /* full */ } }
+function tomb(store, id) { const g = gone(); (g[store] ||= {})[id] = Date.now(); setGone(g); changed(); }
+// Records another device deleted: gone here too (no notes, no events: this is the sync itself)
+export async function dropSynced(store, ids) {
+  if (!ids.length) return;
+  const db = await open();
+  const tx = db.transaction(store, 'readwrite');
+  for (const id of ids) tx.objectStore(store).delete(id);
+  await done(tx);
+  if (store === 'books') await dropUnusedCovers();
+}
+
 export const newId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 // A book with every field, whatever it came from (an old backup, a lookup, the form)
@@ -92,6 +111,7 @@ export async function saveBook(book) {
   const tx = db.transaction('books', 'readwrite');
   tx.objectStore('books').put(b);
   await done(tx);
+  changed();
   return b;
 }
 export async function deleteBook(id) {
@@ -99,6 +119,7 @@ export async function deleteBook(id) {
   const tx = db.transaction('books', 'readwrite');
   tx.objectStore('books').delete(id);
   await done(tx);
+  tomb('books', id);
   await deleteAudio(id);
   await dropUnusedCovers();
 }
@@ -251,6 +272,7 @@ async function put(store, rec) {
   const tx = db.transaction(store, 'readwrite');
   tx.objectStore(store).put(rec);
   await done(tx);
+  if (SYNCED.has(store)) changed();
   return rec;
 }
 async function drop(store, id) {
@@ -258,6 +280,7 @@ async function drop(store, id) {
   const tx = db.transaction(store, 'readwrite');
   tx.objectStore(store).delete(id);
   await done(tx);
+  if (SYNCED.has(store)) tomb(store, id);
 }
 export const listLoans = () => all('loans', fixLoan);
 export const saveLoan = l => put('loans', fixLoan({ ...l, updatedAt: Date.now() }));
@@ -373,5 +396,6 @@ export async function restore({ books, covers, loans = [], logs = [], listen = [
     tx.objectStore('books').put(b);
   }
   await done(tx);
+  changed();
   return { added, updated };
 }

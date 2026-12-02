@@ -1,7 +1,7 @@
 // ClassMap Library · My collection (Vetro) — Phase V1: the collection, search and title pages
 import { test, expect } from '@playwright/test';
 
-const PAGE = '/library/collection/';
+const PAGE = '/library/';
 const RESULT = (over = {}) => ({
   key: 'anilist-154587', source: 'AniList', title: 'Frieren: Beyond Journey’s End', altTitle: 'Sousou no Frieren', titleEn: 'Frieren: Beyond Journey’s End', titleRu: null,
   posterUrl: null, mediaType: 'ANIME', episodes: 28, rating: 9.1, releaseYear: 2023, genres: ['Adventure', 'Drama', 'Fantasy'],
@@ -28,20 +28,39 @@ async function open(page) {
   return { errors, asked };
 }
 
-test('My collection opens inside ClassMap Library, with the Classroom switch', async ({ page }) => {
+test('one Library: the collection and the Class shelf in one menu, with the light / dark lens', async ({ page }) => {
   const { errors } = await open(page);
-  await expect(page.locator('.cm-bar-switch a[aria-current="page"]')).toHaveText('My collection');
-  await expect(page.locator('.cm-bar-switch a[href="/library/"]')).toHaveText('Classroom');
+  await expect(page.locator('.cm-bar-switch')).toHaveCount(0);
   // ClassMap's wordmark, the sections on top, the shortcuts on the left; no For You
   await expect(page.locator('.cm-brand')).toContainText('ClassMap');
+  await expect(page.locator('.cm-brand em')).toHaveText('Library');
+  await expect(page).toHaveTitle('ClassMap Library');
   const nav = page.locator('nav[aria-label="Sections"] a');
-  await expect(nav).toHaveText(['Collection', 'Search', 'Books', 'Calendar', 'Statistics']);
+  await expect(nav).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
   expect(await page.locator('nav[aria-label="Shortcuts"] a').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')))).toEqual(['Home', 'Search', 'Secret Vault', 'Settings']);
   await expect(page.getByText('For You')).toHaveCount(0);
   await expect(page.getByText(/VETRO/)).toHaveCount(0);
   await expect(page.getByText('Your collection is empty')).toBeVisible();
-  // Books is ClassMap Library's own shelves
-  await expect(nav.nth(2)).toHaveAttribute('href', '/library/');
+  // the Class shelf (the class library) opens in the same frame
+  await nav.nth(1).click();
+  await expect(page).toHaveURL(/#\/books$/);
+  await expect(page.getByRole('heading', { name: 'Class library' })).toBeVisible();
+  await expect(page.locator('.lb-add').first()).toBeVisible();
+  // light by default (ClassMap's setting); the lens switches both halves to dark, and it's remembered
+  expect(await page.evaluate(() => document.body.classList.contains('light'))).toBe(true);
+  await page.locator('.cm-lens').click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark') && !document.body.classList.contains('light'))).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('classmap_theme'))).toBe('dark');
+  await page.reload();
+  await expect(page.locator('.lb-add').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true);
+  await expect(page.locator('.cm-lens')).toHaveAttribute('aria-checked', 'true');
+  // Settings' Appearance follows the lens too
+  await page.goto(PAGE + '#/settings');
+  await page.getByRole('button', { name: /^Light/ }).first().click().catch(() => {});
+  // the old My collection address comes here
+  await page.goto('/library/collection/#/search');
+  await expect(page).toHaveURL(/\/library\/#\/search$/);
   expect(errors).toEqual([]);
 });
 
@@ -84,7 +103,7 @@ test('on a phone: the dock shows only the parts that are in', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors } = await open(page);
   await expect(page.getByText('For You')).toHaveCount(0);
-  await expect(page.locator('.cm-bar-switch')).toBeVisible();
+  await expect(page.locator('.cm-lens')).toBeVisible();
   await expect(page.locator('nav[aria-label="Primary navigation"] a')).toHaveCount(6);
   await expect(page.locator('nav[aria-label="Sections"]')).toBeHidden();
   expect(errors).toEqual([]);
@@ -98,7 +117,9 @@ test('ClassMap’s worker: /api/vetro refuses unknown routes and picture sites i
   expect((await request.get(`${W}/api/vetro/image-proxy?url=${encodeURIComponent('https://evil.example/x.png')}`)).status()).toBe(403);
   expect((await request.get(`${W}/api/vetro/image-proxy?url=${encodeURIComponent('http://image.tmdb.org/x.png')}`)).status()).toBe(403);
   expect((await request.get(`${W}/api/vetro/image-proxy`)).status()).toBe(400);
-  const page = await request.get(`${W}/library/collection/`);
+  const page = await request.get(`${W}/library/`);
   expect(page.status()).toBe(200);
   expect(await page.text()).toContain('vetro-root');
+  // the old My collection address forwards to Library
+  expect(await (await request.get(`${W}/library/collection/`)).text()).toContain("location.replace('/library/'");
 });

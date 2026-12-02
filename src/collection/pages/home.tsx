@@ -53,7 +53,7 @@ const FAV_STRIP_PREF_KEY = "vetro_show_favorites_strip";
 export default function HomePage() {
   const router = useRouter();
   const { resolvedTheme, setMode } = useVetroTheme();
-  const { authMode, user, syncState, pendingCount, syncNow } = useVetroAuth();
+  const { authMode } = useVetroAuth();
   const { notify } = useMiniNotification();
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -211,19 +211,10 @@ export default function HomePage() {
           <p className="mt-0.5 text-sm font-semibold text-[var(--text-secondary)]">
             {titles === undefined
               ? "Opening your collection…"
-              : `${titles.length} ${titles.length === 1 ? "title" : "titles"} · ${authMode === "authenticated" ? "Synced" : "On this device"}`}
+              : `${titles.length} ${titles.length === 1 ? "title" : "titles"} · ${authMode === "authenticated" ? "Synced with Google Drive" : "On this device"}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {authMode === "authenticated" && user ? (
-            <button type="button" onClick={() => void syncNow()} className="cm-round h-10 gap-1.5 px-4 text-xs font-bold">
-              {syncState === "syncing" ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5 text-vetro-green" />}
-              <span>Sync</span>
-              {pendingCount > 0 && <span className="rounded-full bg-vetro-orange px-1.5 text-[10px] text-white">{pendingCount}</span>}
-            </button>
-          ) : !pageOn("/login") ? null : (
-            <Link href="/login" className="cm-round h-10 gap-1.5 px-4 text-xs font-bold"><CloudOff className="h-3.5 w-3.5" /><span>Sign In</span></Link>
-          )}
           <motion.button type="button" whileTap={{ scale: 0.94 }} transition={MotionTokens.press}
             onClick={() => { setEditingItem(null); setSheetOpen(true); }}
             className="cm-cream h-10 gap-1.5 px-5 text-sm font-extrabold">

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ClassMap Library — your class library</title>
-<meta name="description" content="Catalogue your classroom library: scan or type an ISBN, sort books onto shelves by author, level or genre. Free, no account, works offline, and it stays on your device.">
+<title>ClassMap Library</title>
+<meta name="description" content="Your class library and your own collection in one place: books, manga, anime, movies and series, with your own files. Free, works offline, and syncs through your own Google Drive if you want.">
 <link rel="canonical" href="https://classmap.dev/library/">
 <meta name="theme-color" content="#0E8A9E">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,33 +13,29 @@
 <meta name="apple-mobile-web-app-title" content="Library">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ClassMap">
-<meta property="og:title" content="ClassMap Library — your class library">
-<meta property="og:description" content="Catalogue your classroom library. Free, no account, works offline, and it stays on your device.">
+<meta property="og:title" content="ClassMap Library">
+<meta property="og:description" content="Your class library and your own collection in one place. Free, works offline, and it stays on your device.">
 <meta property="og:image" content="https://classmap.dev/og-image.png">
 <link rel="manifest" href="/library-manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/icon-192.png" sizes="192x192">
-<script>try { if (localStorage.getItem('classmap_theme') !== 'dark') document.documentElement.className = 'pre-light'; } catch (e) {}</script>
+<script>
+// light or dark before anything draws (ClassMap's one setting, or Library's "system" choice)
+try {
+  var m = localStorage.getItem('vetro_theme_mode'), c = localStorage.getItem('classmap_theme');
+  var dark = m === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : c ? c === 'dark' : m === 'dark';
+  document.documentElement.className = dark ? 'dark' : 'pre-light';
+} catch (e) { document.documentElement.className = 'pre-light'; }
+// a Send & receive link for the class library (…/library/#receive=CODE) opens the Class shelf
+if (/^#receive=/.test(location.hash)) history.replaceState(null, '', location.pathname + '#/books?receive=' + location.hash.slice(9));
+// opening Library: back to your collection or the Class shelf, wherever you were last
+try { if (!/^#\/./.test(location.hash) && !/^#receive=/.test(location.hash) && localStorage.getItem('cm-lib-last') === '/books') history.replaceState(null, '', location.pathname + '#/books'); } catch (e) {}
+</script>
 </head>
-<body class="lb-body">
-
-<header class="lb-top">
-  <a class="lb-brand" href="/" aria-label="ClassMap home"><img src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em>Library</em></a>
-  <div class="lb-switch" role="navigation" aria-label="ClassMap Library"><a href="/library/" aria-current="page">Classroom</a><a href="/library/collection/">My collection</a></div>
-  <div class="lb-top-spacer"></div>
-  <nav class="lb-top-links" aria-label="ClassMap apps">
-    <a href="/notes/">Notes</a>
-    <a href="/slides/">Slides</a>
-    <a href="/app/">Seating charts</a>
-  </nav>
-  <select class="lb-lang" aria-label="Language"><option value="en">English</option><option value="es">Español</option></select>
-  <button class="theme-switch" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
-</header>
-
-<main id="lib" class="lb-main"></main>
-
+<body>
+<div id="vetro-root"></div>
 <noscript><p style="padding:24px;font-family:system-ui">ClassMap Library needs JavaScript to run.</p></noscript>
-<script type="module" src="/src/library/main.js"></script>
+<script type="module" src="/src/collection/main.tsx"></script>
 </body>
 </html>

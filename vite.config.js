@@ -44,7 +44,7 @@ export default defineConfig({
         pixel: resolve(__dirname, 'pixel/index.html'),        // ClassMap Pixel   →  /pixel/
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
         library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/
-        collection: resolve(__dirname, 'library/collection/index.html'), // Library · My collection (Vetro) → /library/collection/
+        collection: resolve(__dirname, 'library/collection/index.html'), // the old My collection address: forwards to /library/
         ...guides,                                            // each guide       →  /guides/<name>/
       },
     },

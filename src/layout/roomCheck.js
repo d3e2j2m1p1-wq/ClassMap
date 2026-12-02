@@ -220,6 +220,8 @@ function renderPanel(issues, stats) {
   const feet = stats.feet;
   const furnitureCount = state.layoutItems.filter(isFurniture).length;
   const levelIcon = { problem: '⚠', tip: '💡', info: 'ⓘ' };
+  // a re-check while the room width is being typed keeps what was typed (and the cursor there)
+  const typing = document.activeElement && document.activeElement.id === 'rcFeetW' ? document.activeElement.value : null;
   const list = issues.length
     ? issues.map((it, n) => `
       <li class="rc-issue ${it.level}">
@@ -248,6 +250,7 @@ function renderPanel(issues, stats) {
   p.querySelector('#rcTidy').onclick = tidyUp;
   p.querySelector('#rcArrange').onclick = () => openArrange();
   const fw = p.querySelector('#rcFeetW');
+  if (fw && typing !== null) { fw.value = typing; fw.focus(); }
   if (fw) fw.addEventListener('change', () => {
     const v = parseFloat(fw.value);
     if (v >= 8 && v <= 120) { room.feetW = v; markDirty(); runRoomCheck(); }
