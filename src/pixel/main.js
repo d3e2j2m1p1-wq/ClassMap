@@ -349,9 +349,22 @@ nameInput.addEventListener('input', () => { if (state.sprite) { state.sprite.nam
 nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
 
 // ── gallery ⇄ editor (the address keeps which one is open, so reloading stays put) ──
+// Paint pictures open in Paint mode (paint/editor.js), loaded only when first needed
+let paintMod = null;
+const paintId = () => paintMod?.currentId() || null;
+async function openPaintArt(sp) {
+  if (state.sprite) await showGallery(true);
+  paintMod ||= await import('./paint/editor.js');
+  if (paintId() && paintId() !== sp.id) await paintMod.closePaint();
+  gallery.hidden = true; editor.hidden = true;
+  if (location.hash !== '#/art/' + sp.id) history.pushState(null, '', '#/art/' + sp.id);
+  await paintMod.openPaint(sp, { onBack: () => showGallery() });
+}
 async function openArt(id) {
   try {
     const sp = await loadArtwork(id);
+    if (sp.kind === 'paint') { await openPaintArt(sp); return; }
+    if (paintId()) await paintMod.closePaint();
     anim.stop();
     state.sprite = sp; state.frameId = sp.frames[0].id; state.selectedFrames = new Set([state.frameId]); state.playTag = null;
     state.transform = null; view.floating = null; state.selection = null;
@@ -379,6 +392,7 @@ async function openArt(id) {
   }
 }
 async function showGallery(replace) {
+  if (paintId()) await paintMod.closePaint();
   anim.stop();
   if (state.transform) await applyMove();
   if (!autosave() && unsaved && state.sprite && !confirm('Leave without saving your changes?')) return;
@@ -396,7 +410,7 @@ $('.px-back').addEventListener('click', () => showGallery());
 function route() {
   if (receiveFromLink()) return;           // a receive link opened while Pixel was already open
   const m = location.hash.match(/^#\/art\/([\w-]+)/);
-  if (m) { if (state.sprite?.id !== m[1]) openArt(m[1]); } else if (state.sprite || gallery.hidden) showGallery(true);
+  if (m) { if (state.sprite?.id !== m[1] && paintId() !== m[1]) openArt(m[1]); } else if (state.sprite || paintId() || gallery.hidden) showGallery(true);
 }
 addEventListener('popstate', route);
 addEventListener('hashchange', route);
@@ -428,4 +442,4 @@ persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // tests reach the editor through this
-if (import.meta.env.DEV) window.__px = { state, view, actions, openArt, showGallery, saveNow, setActive, addReference, discardMove, anim, color: colorEd };
+if (import.meta.env.DEV) window.__px = { state, view, actions, openArt, showGallery, saveNow, setActive, addReference, discardMove, anim, color: colorEd, paint: () => paintMod };

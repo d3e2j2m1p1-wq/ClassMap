@@ -229,7 +229,7 @@ test('screen readers: every control on every screen has a name', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('a 100-slide deck stays quick on a slow device: pictures in the list drawn as needed, and kept', async ({ page }) => {
+test('a 100-slide deck stays quick on a slow device: pictures in the list drawn as needed, and kept @speed', async ({ page }) => {
   test.setTimeout(120000);
   const errors = watch(page);
   const id = await openDeck(page, 'Big deck', () => Array.from({ length: 99 }, (_, i) => ({
@@ -272,6 +272,7 @@ test('a 100-slide deck stays quick on a slow device: pictures in the list drawn 
   await expect(stage(page).locator('h2')).toContainText('typed');
   const typeMs = Date.now() - t0;
   console.log({ openMs, addMs, undoMs, typeMs });
+  // @speed tests run on their own (see the deploy scripts), so other test windows don't slow them
   expect(openMs).toBeLessThan(8000);
   expect(addMs).toBeLessThan(3000);
   expect(undoMs).toBeLessThan(3000);

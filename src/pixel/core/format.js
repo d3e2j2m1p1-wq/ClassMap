@@ -7,6 +7,7 @@
 import { hexToRgba, rgbaToHex } from './color.js';
 import { contentBounds } from './sprite.js';
 import { readRect, writeRect } from './history.js';
+import { paintToJSON, paintFromJSON } from '../paint/doc.js';
 
 export const FORMAT_VERSION = 1;
 export const BACKUP_KIND = 'classmap-pixel-backup';
@@ -34,6 +35,7 @@ export const unzlib = bytes => pipe(bytes, new DecompressionStream('deflate'));
 
 // In-memory sprite → plain object that JSON can hold
 export function spriteToJSON(sp) {
+  if (sp.kind === 'paint') return paintToJSON(sp);          // Paint pictures keep their own tiled shape
   return {
     v: FORMAT_VERSION,
     id: sp.id, name: sp.name, width: sp.width, height: sp.height, colorMode: sp.colorMode,
@@ -77,6 +79,7 @@ function readTileset(t) {
 
 // …and back. Cels are expanded to the full canvas again (simplest for drawing).
 export function spriteFromJSON(o) {
+  if (o?.kind === 'paint') return paintFromJSON(o);
   if (!o || typeof o !== 'object' || !o.width || !o.height || !Array.isArray(o.cels)) throw new Error('This file is not ClassMap Pixel artwork.');
   const W = o.width, H = o.height;
   return {

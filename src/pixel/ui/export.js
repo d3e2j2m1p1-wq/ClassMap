@@ -40,6 +40,7 @@ export function renderToCanvas(sprite, scale = 1, crop = null, frameId) {
 }
 
 export function thumbnail(sprite, max = 160) {
+  if (sprite.kind === 'paint') return sprite.thumb || '';   // Paint makes its own (paint/editor.js)
   const big = Math.max(sprite.width, sprite.height);
   const scale = big <= max ? Math.max(1, Math.floor(max / big)) : max / big;
   return renderToCanvas(sprite, scale, null, sprite.frames[0].id).toDataURL('image/png');

@@ -15,6 +15,8 @@ import { thumbnail, download, openExport } from './ui/export.js';
 import { loadLibrary, saveLibrary } from './ui/palette.js';
 import { state, saveSettings, TOOL_DEFAULTS } from './editor/state.js';
 import { openShare, pickArtwork } from './ui/share.js';
+import { createPaint, maxSide as paintMaxSide } from './paint/doc.js';
+import { gpuInfo } from './paint/gl.js';
 
 let root, openArt;
 const sortKey = 'pixel:sort';
@@ -83,7 +85,7 @@ export async function render() {
       <button type="button" class="px-card-open" aria-label="Open ${esc(m.name)}">
         <span class="px-thumb"><img src="${m.thumb || ''}" alt=""></span>
         <span class="px-card-name">${esc(m.name)}</span>
-        <span class="px-card-meta">${m.width} × ${m.height} · ${ago(m.updatedAt)}</span>
+        <span class="px-card-meta">${m.kind === 'paint' ? '<b class="px-kind">Paint</b> ' : ''}${m.width} × ${m.height} · ${ago(m.updatedAt)}</span>
       </button>
       <button type="button" class="px-icon-btn px-card-more" aria-label="More for ${esc(m.name)}">${ICONS.more}</button>
     </article>`).join('') : `
@@ -137,7 +139,7 @@ async function onGridClick(e) {
         sp.id = uid(); sp.name = sp.name + ' copy'; sp.createdAt = sp.updatedAt = Date.now();
         await saveArtwork(sp, thumbnail(sp)); render(); toast('Duplicated');
       }
-      if (a === 'png') openExport(sp);
+      if (a === 'png') { if (sp.kind === 'paint') (await import('./paint/editor.js')).exportPaint(sp); else openExport(sp); }
       if (a === 'info') infoSheet(sp);
       if (a === 'del' && await confirmBox('Delete artwork?', `"${sp.name}" will be deleted from this device. This can't be undone.`, { ok: 'Delete', danger: true })) {
         await deleteArtwork(id); render(); toast('Deleted');
@@ -151,6 +153,7 @@ async function infoSheet(sp) {
   const meta = (await listArtwork()).find(m => m.id === sp.id);
   const versions = await listVersions(sp.id).catch(() => []);
   let layers = 0; walk(sp.layers, n => { if (n.kind !== 'group') layers++; });
+  const paint = sp.kind === 'paint';
   const when = t => new Date(t).toLocaleString();
   const kb = b => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
   const body = document.createElement('div');
@@ -158,8 +161,9 @@ async function infoSheet(sp) {
   body.innerHTML = `
     <dl class="px-info-list">
       <dt>Size</dt><dd>${sp.width} × ${sp.height} pixels</dd>
-      <dt>Layers</dt><dd>${layers}</dd><dt>Frames</dt><dd>${sp.frames.length}</dd>
-      <dt>Colour mode</dt><dd>${sp.colorMode === 'indexed' ? 'Indexed' : 'RGBA'} · ${sp.palette.length} palette colours</dd>
+      <dt>Kind</dt><dd>${paint ? 'Painting' : 'Pixel art'}</dd>
+      <dt>Layers</dt><dd>${layers}</dd>${paint ? `<dt>Background</dt><dd>${sp.background ? esc(sp.background) : 'See-through'}</dd>` : `<dt>Frames</dt><dd>${sp.frames.length}</dd>
+      <dt>Colour mode</dt><dd>${sp.colorMode === 'indexed' ? 'Indexed' : 'RGBA'} · ${sp.palette.length} palette colours</dd>`}
       <dt>Created</dt><dd>${when(sp.createdAt)}</dd><dt>Changed</dt><dd>${when(sp.updatedAt)}</dd>
       <dt>On this device</dt><dd>${meta ? kb(meta.bytes) : '—'}</dd>
     </dl>
@@ -182,51 +186,100 @@ async function infoSheet(sp) {
   openDialog({ title: sp.name, body, className: 'px-col-dlg', actions: [{ label: 'Close', kind: 'primary' }] });
 }
 
-// ── New artwork ──
+// ── New artwork: pixel art (Pixel's editor) or a painting (Paint mode) ──
 const PRESETS = [[16, 16], [32, 32], [64, 64], [128, 128], [256, 256], [160, 144], [320, 180], [640, 360]];
+const PAINT_PRESETS = [[1920, 1080, 'Screen'], [2048, 2048, 'Square'], [2480, 3508, 'A4 page'], [3000, 2000, 'Photo'], [4000, 3000, 'Large']];
+const kindKey = 'pixel:newKind';
 
 export function newArtwork() {
-  let w = 32, h = 32;
+  const gpu = gpuInfo();
+  const paintMax = gpu ? Math.min(paintMaxSide(), gpu.maxTexture) : 0;
+  let kind = 'pixel';
+  try { if (localStorage.getItem(kindKey) === 'paint' && gpu) kind = 'paint'; } catch { /* */ }
+  let w = 32, h = 32, pw = 1920, ph = 1080, bg = 'white';
   const lib = loadLibrary();
   const pals = [...BUILT_IN.map((p, i) => ['b' + i, p]), ...lib.map((p, i) => ['u' + i, p])];
   const body = document.createElement('div');
   body.className = 'px-new-art';
   body.innerHTML = `
+    <div class="px-na-kind">${seg('kind', kind, [['pixel', 'Pixel art'], ['paint', 'Painting <em class="px-beta">beta</em>']])}</div>
+    <p class="px-hint px-na-kind-hint"></p>
     <label class="px-field"><span>Name</span><input type="text" class="px-na-name" maxlength="80" value="Untitled" autofocus></label>
-    <div class="px-mini-label">Size</div>
-    <div class="px-presets">${PRESETS.map(([a, b]) => `<button type="button" data-w="${a}" data-h="${b}">${a} × ${b}</button>`).join('')}</div>
-    <div class="px-wh">
-      <label class="px-field"><span>Width</span><input type="number" class="px-na-w" min="1" max="${MAX_SIDE}" value="32"></label>
-      <span class="px-wh-x">×</span>
-      <label class="px-field"><span>Height</span><input type="number" class="px-na-h" min="1" max="${MAX_SIDE}" value="32"></label>
+    <div class="px-na-pixel">
+      <div class="px-mini-label">Size</div>
+      <div class="px-presets">${PRESETS.map(([a, b]) => `<button type="button" data-w="${a}" data-h="${b}">${a} × ${b}</button>`).join('')}</div>
+      <div class="px-wh">
+        <label class="px-field"><span>Width</span><input type="number" class="px-na-w" min="1" max="${MAX_SIDE}" value="32"></label>
+        <span class="px-wh-x">×</span>
+        <label class="px-field"><span>Height</span><input type="number" class="px-na-h" min="1" max="${MAX_SIDE}" value="32"></label>
+      </div>
+      <label class="px-field"><span>Starting palette</span><select class="px-na-pal">
+        ${pals.map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="none">Empty</option></select></label>
+      <div class="px-mini-label">Colour mode</div>
+      ${seg('mode', 'rgba', [['rgba', 'RGBA (any colour)'], ['indexed', 'Indexed (palette colours only)']])}
     </div>
-    <label class="px-field"><span>Starting palette</span><select class="px-na-pal">
-      ${pals.map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="none">Empty</option></select></label>
-    <div class="px-mini-label">Colour mode</div>
-    ${seg('mode', 'rgba', [['rgba', 'RGBA (any colour)'], ['indexed', 'Indexed (palette colours only)']])}`;
-  const paint = () => body.querySelectorAll('.px-presets button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.w === w && +b.dataset.h === h)));
-  body.querySelector('.px-presets').addEventListener('click', e => {
+    <div class="px-na-paint">
+      <div class="px-mini-label">Size</div>
+      <div class="px-presets px-paint-presets">${PAINT_PRESETS.filter(([a, b]) => Math.max(a, b) <= paintMax).map(([a, b, n]) => `<button type="button" data-w="${a}" data-h="${b}"><b>${n}</b> ${a} × ${b}</button>`).join('')}</div>
+      <div class="px-wh">
+        <label class="px-field"><span>Width</span><input type="number" class="px-np-w" min="16" max="${paintMax}" value="1920"></label>
+        <span class="px-wh-x">×</span>
+        <label class="px-field"><span>Height</span><input type="number" class="px-np-h" min="16" max="${paintMax}" value="1080"></label>
+      </div>
+      <p class="px-hint">Up to ${paintMax} pixels a side on this device.</p>
+      <div class="px-mini-label">Background</div>
+      ${seg('bg', 'white', [['white', 'White'], ['clear', 'See-through'], ['color', 'Colour…']])}
+      <input type="color" class="px-np-bg" value="#fff8ec" hidden aria-label="Background colour">
+    </div>`;
+  const $ = q => body.querySelector(q);
+  const showKind = () => {
+    $('.px-na-pixel').hidden = kind !== 'pixel'; $('.px-na-paint').hidden = kind !== 'paint';
+    $('.px-na-kind-hint').textContent = kind === 'pixel'
+      ? 'Square pixels, a palette and animation frames: for sprites, game art and pixel pictures.'
+      : 'Smooth brushes with pen pressure on a big canvas: for drawings and paintings.';
+  };
+  const mark = () => {
+    body.querySelectorAll('.px-na-pixel .px-presets button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.w === w && +b.dataset.h === h)));
+    body.querySelectorAll('.px-paint-presets button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.w === pw && +b.dataset.h === ph)));
+  };
+  $('.px-na-pixel .px-presets').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    w = +b.dataset.w; h = +b.dataset.h;
-    body.querySelector('.px-na-w').value = w; body.querySelector('.px-na-h').value = h;
-    paint();
+    w = +b.dataset.w; h = +b.dataset.h; $('.px-na-w').value = w; $('.px-na-h').value = h; mark();
   });
-  for (const sel of ['.px-na-w', '.px-na-h']) body.querySelector(sel).addEventListener('input', () => {
-    w = Number(body.querySelector('.px-na-w').value); h = Number(body.querySelector('.px-na-h').value); paint();
+  $('.px-paint-presets').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    pw = +b.dataset.w; ph = +b.dataset.h; $('.px-np-w').value = pw; $('.px-np-h').value = ph; mark();
   });
-  paint();
+  for (const sel of ['.px-na-w', '.px-na-h']) $(sel).addEventListener('input', () => { w = Number($('.px-na-w').value); h = Number($('.px-na-h').value); mark(); });
+  for (const sel of ['.px-np-w', '.px-np-h']) $(sel).addEventListener('input', () => { pw = Number($('.px-np-w').value); ph = Number($('.px-np-h').value); mark(); });
+  if (!gpu) {
+    const b = body.querySelector('.px-na-kind [data-v="paint"]');
+    b.disabled = true; b.title = 'Painting needs a browser with WebGL2';
+  }
+  mark(); showKind();
   let mode = 'rgba';
-  bindControls(body, (k, v) => { if (k === 'mode') mode = v; });
+  bindControls(body, (k, v) => {
+    if (k === 'mode') mode = v;
+    if (k === 'kind') { kind = v; showKind(); try { localStorage.setItem(kindKey, v); } catch { /* */ } }
+    if (k === 'bg') { bg = v; $('.px-np-bg').hidden = v !== 'color'; }
+  });
   return openDialog({
     title: 'New artwork', body, className: 'px-new-dialog',
     onOpen: ov => setTimeout(() => ov.querySelector('.px-na-name').select(), 0),
     actions: [{ label: 'Cancel', value: null }, {
       label: 'Create', kind: 'primary', onClick: async () => {
-        if (!(w >= 1 && h >= 1 && w <= MAX_SIDE && h <= MAX_SIDE && Number.isInteger(w) && Number.isInteger(h))) { toast(`Size must be whole numbers from 1 to ${MAX_SIDE}`); return false; }
-        const k = body.querySelector('.px-na-pal').value;
-        const pal = k === 'none' ? [] : (k[0] === 'b' ? BUILT_IN : lib)[Number(k.slice(1))].colors;
-        if (mode === 'indexed' && !pal.length) { toast('Indexed artwork needs a starting palette'); return false; }
-        const sp = createSprite({ name: body.querySelector('.px-na-name').value.trim() || 'Untitled', width: w, height: h, palette: mode === 'indexed' ? pal.slice(0, 256) : pal, colorMode: mode });
+        const name = $('.px-na-name').value.trim() || 'Untitled';
+        let sp;
+        if (kind === 'paint') {
+          if (!(pw >= 16 && ph >= 16 && pw <= paintMax && ph <= paintMax && Number.isInteger(pw) && Number.isInteger(ph))) { toast(`Size must be whole numbers from 16 to ${paintMax}`); return false; }
+          sp = createPaint({ name, width: pw, height: ph, background: bg === 'white' ? '#ffffff' : bg === 'clear' ? null : $('.px-np-bg').value });
+        } else {
+          if (!(w >= 1 && h >= 1 && w <= MAX_SIDE && h <= MAX_SIDE && Number.isInteger(w) && Number.isInteger(h))) { toast(`Size must be whole numbers from 1 to ${MAX_SIDE}`); return false; }
+          const k = $('.px-na-pal').value;
+          const pal = k === 'none' ? [] : (k[0] === 'b' ? BUILT_IN : lib)[Number(k.slice(1))].colors;
+          if (mode === 'indexed' && !pal.length) { toast('Indexed artwork needs a starting palette'); return false; }
+          sp = createSprite({ name, width: w, height: h, palette: mode === 'indexed' ? pal.slice(0, 256) : pal, colorMode: mode });
+        }
         try { await saveArtwork(sp, thumbnail(sp)); } catch (err) { toast("Couldn't save: " + err.message); return false; }
         openArt(sp.id);
       },

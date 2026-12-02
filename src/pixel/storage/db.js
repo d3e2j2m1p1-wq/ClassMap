@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════
 //  The gallery on this device (IndexedDB). Two stores, so the gallery can list artwork
 //  without loading any pixels:
-//    meta: { id, name, width, height, createdAt, updatedAt, bytes, thumb }
+//    meta: { id, name, width, height, kind ('pixel' | 'paint'), createdAt, updatedAt, bytes, thumb }
 //    data: { id, bytes: Uint8Array }   ← the compressed project
 //  Since Phase 5 also:
 //    versions: { key: id:time, art, at, bytes, thumb }  ← automatic snapshots (keep the last N)
@@ -50,7 +50,7 @@ export async function saveArtwork(sprite, thumb) {
   const tx = db.transaction(['meta', 'data'], 'readwrite');
   tx.objectStore('data').put({ id: sprite.id, bytes });
   tx.objectStore('meta').put({
-    id: sprite.id, name: sprite.name, width: sprite.width, height: sprite.height,
+    id: sprite.id, name: sprite.name, width: sprite.width, height: sprite.height, kind: sprite.kind === 'paint' ? 'paint' : 'pixel',
     createdAt: sprite.createdAt, updatedAt: sprite.updatedAt, bytes: bytes.length, thumb,
   });
   await done(tx);
