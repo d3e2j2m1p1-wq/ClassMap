@@ -7,7 +7,8 @@
 //           a copy checked out to a student (back = when it came back; null while it's out)
 //    logs   { id, classId, studentId, name, bookId, title, date, pages, minutes, stars, finished, note, updatedAt }
 //           a student's reading log
-//    tracks { id, bookId, index, name, size, type, duration }   an audiobook's files, in chapter order
+//    tracks { id, bookId, index, name, size, type, duration, remote? }   an audiobook's files, in chapter order
+//      (remote = { item, ino }: the file is on the teacher's Audiobookshelf server and streams from it; see abs.js)
 //    audio  { id, blob }                                         the audio itself (big; kept apart)
 //    listen { bookId, track, time, rate, pausedAt, updatedAt }   where listening stopped
 //    marks  { id, bookId, track, time, note, at }                bookmarks
@@ -168,6 +169,20 @@ export async function addTracks(bookId, files, onEach = () => {}) {
   all.forEach((t, i) => { t.index = i; tx.objectStore('tracks').put(t); });
   await done(tx);
   return all;
+}
+// Audiobookshelf books: tracks that stream from the server instead of audio kept here
+export async function addRemoteTracks(bookId, files) {
+  const db = await open();
+  const tx = db.transaction('tracks', 'readwrite');
+  const recs = files.map((f, i) => ({ id: newId().replace(/^b/, 'a'), bookId, index: i, name: String(f.name || '').slice(0, 300), size: 0, type: f.type || '', duration: +f.duration || 0, remote: { item: String(f.item), ino: String(f.ino) } }));
+  for (const r of recs) tx.objectStore('tracks').put(r);
+  await done(tx);
+  return recs;
+}
+// the Audiobookshelf items already on the shelf
+export async function remoteItems() {
+  const db = await open();
+  return new Set((await get(db.transaction('tracks').objectStore('tracks').getAll())).filter(t => t.remote).map(t => t.remote.item));
 }
 // The audio goes; the book stays. → bytes freed
 export async function deleteAudio(bookId) {

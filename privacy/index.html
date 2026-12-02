@@ -128,13 +128,30 @@
 <li>If your network blocks Open Library, your browser asks ClassMap's server instead (classmap.dev/api/books). It passes the same question to Open Library and the answer back, without sending anything about you, and keeps nothing.</li>
 <li>A book's cover is downloaded once and kept on your device with the book, so showing your shelves never loads anything from another company.</li>
 <li><b>Audiobooks</b>: audio files you add to a book are kept in your browser on your device and played from there, even offline. They're never uploaded, and they aren't in the backup file. <b>Delete the audio</b> removes them.</li>
+<li><b>Audiobookshelf</b> (optional): if you connect your own Audiobookshelf server, its address and your API token are kept in your browser on your device. Your browser asks your server for its list of books; if your server doesn't allow that, the list goes through ClassMap's server (classmap.dev/api/vetro/abs), which passes it along and keeps nothing. The audio streams straight from your server to your browser. Backups and <em>Send &amp; receive</em> never include the address or token.</li>
 <li><b>Scan</b> uses your camera to read the barcode on a book. The picture is read inside your browser and never sent anywhere. Photos of covers you take stay on your device.</li>
+</ul>
+
+<h2 id="collection">ClassMap Library: My collection (optional)</h2>
+<p><b>My collection</b> (classmap.dev/library/collection) is a personal tracker for the anime, manga, movies and series you watch and read. It is separate from your class library, and students don't use it.</p>
+<ul>
+<li>Your collection (titles, progress, ratings and notes) is kept in your browser on your device. Unless you sign in (below), it is not sent to us.</li>
+<li><b>Signing in</b> (optional): if you create an account or sign in (with an email and password, Google or GitHub), your email address and your collection (titles, progress, episode ratings, manga reading progress and tags) are stored in My collection's database at <b>Supabase</b>, so your devices, and the Vetro app if you use it, stay in step. Titles in the secret folder, and their progress, are not uploaded. Manga files, videos and your AI key are never uploaded. Signing in with Google or GitHub shares your name and email with us from them. Supabase's own privacy policy applies to how it stores the data.</li>
+<li><b>Secret folder</b>: hides titles on this device behind a PIN (or Face ID, Touch ID or Windows Hello). Only a salted hash of the PIN is kept, on your device. It's a lock on the screen, not encryption.</li>
+<li><b>AI comments</b> (optional): only if you add your own API key from OpenRouter, Google Gemini, OpenAI or Anthropic. The key is kept in your browser. When you flip a Statistics tile, the key and that tile's numbers (counts and averages, no titles) go through ClassMap's server to the company you chose, and its privacy policy applies. ClassMap keeps nothing.</li>
+<li>When you search, the words you typed go through ClassMap's server (classmap.dev/api/vetro) to AniList, MyAnimeList (through Jikan), TMDB, TVmaze, MangaDex, Open Library and Apple's iTunes Search, which send back titles, covers and details. A title's page asks the same services for its seasons and episodes. ClassMap's server passes these on and keeps nothing; nothing about you is sent.</li>
+<li>Covers and pictures are shown straight from those services' picture sites, so your browser contacts them, and they receive your internet address like any website. Their own privacy policies apply.</li>
+<li><b>Calendar:</b> to show upcoming episodes, the names and AniList numbers of the titles in your collection go through ClassMap's server to AniList. Nothing else about you is sent.</li>
+<li><b>Video player:</b> it plays links you paste yourself (for example from your own Jellyfin or Plex server) or video files on your device; your browser contacts the link's site directly. The link is kept on your device. To offer "Skip intro", the title's MyAnimeList or IMDb number and the episode go through ClassMap's server to AniSkip and IntroDB.</li>
+<li><b>Search by frame:</b> a screenshot you choose is sent through ClassMap's server to trace.moe, which finds the anime it comes from. ClassMap's server keeps nothing; trace.moe's own privacy policy applies to the picture.</li>
+<li><b>Reading manga from your files:</b> CBZ, ZIP, PDF and picture files you add are kept in your browser on your device and opened there. They are never uploaded. "Clear local browser database" in My collection's settings removes them, with the rest of your collection.</li>
+<li><b>Backups</b> you export are saved as a file on your device; nothing is sent.</li>
 </ul>
 
 <h2>What we don't do</h2>
   <ul>
-    <li>No ClassMap accounts or databases. ClassMap's only server code passes <em>Send &amp; receive</em> transfers along, encrypted, and keeps nothing.</li>
-    <li>No AI in the cloud. Nothing you type is sent to an AI company or used to train anything. The only AI is Slides' optional helper, which runs on your device.</li>
+    <li>No ClassMap accounts or databases for your classes, students, charts, slides or library. The one exception is optional: signing in to <a href="#collection">My collection</a>, a personal tracker students don't use. ClassMap's server code otherwise passes things along (like <em>Send &amp; receive</em> transfers, encrypted) and keeps nothing.</li>
+    <li>No AI in the cloud for your classes. Nothing you type in the classroom apps is sent to an AI company or used to train anything; Slides' optional helper runs on your device. The one exception is My collection's optional AI comments, which use your own key and only your statistics' numbers (see <a href="#collection">My collection</a>).</li>
     <li>No analytics, tracking cookies or advertising.</li>
     <li>No selling or sharing of data, ever.</li>
   </ul>
@@ -147,6 +164,7 @@
   <ul>
     <li><b>On your device:</b> delete classes, charts and books in ClassMap, or clear your browser's site data for ClassMap.</li>
     <li><b>In Google Drive:</b> delete the file “ClassMap data.json”.</li>
+    <li><b>My collection account:</b> sign out in My collection's settings. To delete your account and everything stored with it, email us from the address you signed in with.</li>
     <li><b>Google access:</b> sign out in ClassMap, or remove ClassMap at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
   </ul>
 

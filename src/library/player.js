@@ -11,6 +11,7 @@
 // ═══════════════════════════════════════════════
 import { t, tn } from './i18n.js';
 import { $, $$, el, esc, ICONS, openDialog, toast } from './ui.js';
+import { absStreamUrl } from './abs.js';
 import { listTracks, getAudio, getListen, saveListen, listMarks, saveMark, deleteMark, coverURL } from './store.js';
 import { coverHTML, paintCovers } from './common.js';
 
@@ -64,11 +65,18 @@ async function loadTrack(i, time = 0) {
   const tr = P.tracks[i];
   if (!tr) return false;
   P.index = i;
-  const blob = await getAudio(tr.id);
-  if (!blob) { toast(t('This chapter’s audio is missing on this device.')); return false; }
-  if (P.url) URL.revokeObjectURL(P.url);
-  P.url = URL.createObjectURL(blob);
-  audio.src = P.url;
+  if (P.url) { URL.revokeObjectURL(P.url); P.url = ''; }
+  if (tr.remote) {
+    // streams from the teacher's Audiobookshelf server
+    const src = absStreamUrl(tr.remote);
+    if (!src) { toast(t('Connect to Audiobookshelf again to play this book (Add a book → Audiobookshelf).'), 6000); return false; }
+    audio.src = src;
+  } else {
+    const blob = await getAudio(tr.id);
+    if (!blob) { toast(t('This chapter’s audio is missing on this device.')); return false; }
+    P.url = URL.createObjectURL(blob);
+    audio.src = P.url;
+  }
   audio.playbackRate = P.rate;
   await new Promise(res => { const ok = () => { audio.removeEventListener('loadedmetadata', ok); res(); }; audio.addEventListener('loadedmetadata', ok); setTimeout(ok, 3000); });
   audio.currentTime = Math.min(time, Math.max(0, (audio.duration || tr.duration || 0) - 0.5));

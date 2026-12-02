@@ -23,34 +23,47 @@ export async function recordVideo(frames, w, h, { scale = 1, onProgress, signal,
   g.imageSmoothingEnabled = false;
   const src = document.createElement('canvas'); src.width = w; src.height = h;
   const sg = src.getContext('2d');
-  const stream = out.captureStream(0), track = stream.getVideoTracks()[0];
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
-  const chunks = [];
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  const stopped = new Promise(r => { rec.onstop = r; });
   const draw = f => {
     g.clearRect(0, 0, W, H);
     if (background) { g.fillStyle = background; g.fillRect(0, 0, W, H); }
     sg.putImageData(new ImageData(f.pixels, w, h), 0, 0);
     g.drawImage(src, 0, 0, W, H);
-    track.requestFrame?.();
   };
-  draw(frames[0]);
-  rec.start();
   const total = frames.reduce((a, f) => a + f.ms, 0);
-  let elapsed = 0;
-  for (const f of frames) {
-    if (signal?.aborted) break;
-    draw(f);
-    await new Promise(r => setTimeout(r, f.ms));
-    elapsed += f.ms;
-    onProgress?.(elapsed / total);
-  }
-  draw(frames.at(-1));
-  await new Promise(r => setTimeout(r, 120));
-  rec.stop();
-  await stopped;
-  track.stop();
+  // A busy computer can leave the browser's encoder with nothing to save from a very short clip,
+  // so: the recorder hands over its data every 200 ms, the picture on screen is offered to it
+  // again every 100 ms (a held picture is still a picture), a clip lasts at least half a second,
+  // and if nothing came out at all it records once more.
+  const once = async () => {
+    const stream = out.captureStream(0), track = stream.getVideoTracks()[0];
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r => { rec.onstop = r; });
+    const offer = () => track.requestFrame?.();
+    rec.start(200);
+    draw(frames[0]); offer();
+    const ticker = setInterval(offer, 100);
+    let elapsed = 0;
+    for (const f of frames) {
+      if (signal?.aborted) break;
+      draw(f); offer();
+      await new Promise(r => setTimeout(r, f.ms));
+      elapsed += f.ms;
+      onProgress?.(Math.min(1, elapsed / total));
+    }
+    draw(frames.at(-1)); offer();
+    await new Promise(r => setTimeout(r, Math.max(150, 500 - elapsed)));
+    clearInterval(ticker);
+    if (rec.state === 'recording') rec.requestData();
+    rec.stop();
+    await stopped;
+    track.stop();
+    return chunks;
+  };
+  let chunks = await once();
+  if (!chunks.length && !signal?.aborted) chunks = await once();
   if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+  if (!chunks.length) throw new Error("The browser didn't make a video this time. Please try again.");
   return new Blob(chunks, { type: type.split(';')[0] });
 }

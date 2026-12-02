@@ -28,6 +28,7 @@ import { listen, refresh as refreshPlayer, nowPlaying, chapterName, clock, hours
 import { findIsbn, search, fetchCover, shrinkImage } from './lookup.js';
 import { cleanIsbn, validIsbn, isbn13, looksLikeIsbn, genresFrom, GENRES } from './books.js';
 import { canScan, scanIsbn } from './scan.js';
+import { importFromAudiobookshelf } from './abs.js';
 import { state, hooks, titleKey, lastName, letterOf, cmp, byLine, norm, genreWord, paletteFor, coverHTML, paintCovers, openLoans, loansOf, available, studentName, leftClass } from './common.js';
 
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
@@ -44,6 +45,8 @@ function words() {
   $('.lb-top-links').setAttribute('aria-label', t('ClassMap apps'));
   const links = $$('.lb-top-links a');
   links[0].textContent = t('Notes'); links[1].textContent = t('Slides'); links[2].textContent = t('Seating charts');
+  const sw = $$('.lb-switch a');
+  sw[0].textContent = t('Classroom'); sw[1].textContent = t('My collection');
   $('.lb-lang').setAttribute('aria-label', t('Language'));
   $('#themeBtn').title = t('Light / dark — tap, or drag the lens');
   $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
@@ -223,10 +226,10 @@ async function openBook(id) {
       </div>
       <div class="lb-audio-box">
         <span class="lb-mini-label">${ICONS.headphones}${esc(t('Audiobook'))}</span>
-        ${tracks.length ? `<p class="lb-audio-sum">${esc([tn(tracks.length, '{} chapter', '{} chapters'), audioTime ? hours(audioTime) : '', megabytes(audioSize)].filter(Boolean).join(' · '))}</p>
+        ${tracks.length ? `<p class="lb-audio-sum">${esc([tn(tracks.length, '{} chapter', '{} chapters'), audioTime ? hours(audioTime) : '', tracks.some(x => x.remote) ? t('streams from Audiobookshelf') : megabytes(audioSize)].filter(Boolean).join(' · '))}</p>
           <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-primary lb-listen">${ICONS.headphones}<span>${esc(resumeAt ? t('Listen') : t('Listen from the start'))}</span></button>
           ${resumeAt ? `<span class="lb-audio-resume">${esc(resumeAt)}</span>` : ''}</div>
-          <p class="lb-audio-more"><button type="button" class="lb-link-btn lb-audio-add">${esc(t('Add more files'))}</button> · <button type="button" class="lb-link-btn lb-audio-del">${esc(t('Delete the audio'))}</button></p>`
+          <p class="lb-audio-more">${tracks.some(x => x.remote) ? '' : `<button type="button" class="lb-link-btn lb-audio-add">${esc(t('Add more files'))}</button> · `}<button type="button" class="lb-link-btn lb-audio-del">${esc(tracks.some(x => x.remote) ? t('Remove the audio link') : t('Delete the audio'))}</button></p>`
         : `<p>${esc(t('Add the book’s audio files to play it here, even offline. They stay on this device.'))}</p>
           <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-ghost lb-audio-add">${ICONS.upload}<span>${esc(t('Add audio files'))}</span></button>
           ${canPickFolder() ? `<button type="button" class="lb-btn lb-btn-ghost lb-audio-folder">${esc(t('Add a folder'))}</button>` : ''}</div>`}
@@ -355,7 +358,7 @@ function addBook(start = '') {
       </div>
     </form>
     <div class="lb-find-out" aria-live="polite"></div>
-    <p class="lb-find-alt"><button type="button" class="lb-link-btn lb-by-hand">${esc(t('Type it in yourself'))}</button> · <button type="button" class="lb-link-btn lb-bulk">${esc(t('Add a list of ISBNs'))}</button></p>`);
+    <p class="lb-find-alt"><button type="button" class="lb-link-btn lb-by-hand">${esc(t('Type it in yourself'))}</button> · <button type="button" class="lb-link-btn lb-bulk">${esc(t('Add a list of ISBNs'))}</button> · <button type="button" class="lb-link-btn lb-abs">${esc(t('Audiobooks from Audiobookshelf'))}</button></p>`);
   const out = $('.lb-find-out', body);
   const input = $('.lb-find-q', body);
   let api;
@@ -408,6 +411,7 @@ function addBook(start = '') {
   $('.lb-find', body).addEventListener('submit', e => { e.preventDefault(); go(); });
   $('.lb-by-hand', body).addEventListener('click', () => handTyped(looksLikeIsbn(input.value) ? { isbn: isbn13(input.value) || cleanIsbn(input.value) } : { title: input.value.trim() }));
   $('.lb-bulk', body).addEventListener('click', () => { api.close(null); addMany(); });
+  $('.lb-abs', body).addEventListener('click', () => { api.close(null); importFromAudiobookshelf(load); });
   $('.lb-scan-btn', body)?.addEventListener('click', async () => {
     const code = await scanIsbn();
     if (code === 'no-camera') { say(t('The camera isn’t available. Type the ISBN instead.')); input.focus(); return; }

@@ -10,6 +10,16 @@ const guides = Object.fromEntries(
 );
 
 export default defineConfig({
+  // ClassMap Library · My collection is Vetro's React code: JSX, "@/…" imports, and stand-ins for
+  // the two Next.js modules it uses (src/collection/shims). Nothing else on the site uses these.
+  esbuild: { jsx: 'automatic' },
+  resolve: {
+    alias: [
+      { find: /^@\//, replacement: resolve(__dirname, 'src/collection') + '/' },
+      { find: /^next\/link$/, replacement: resolve(__dirname, 'src/collection/shims/next-link.tsx') },
+      { find: /^next\/navigation$/, replacement: resolve(__dirname, 'src/collection/shims/next-navigation.ts') },
+    ],
+  },
   // Relative paths, so the built site works in any folder
   base: './',
   // The dev server (and so the tests) prepares these big libraries when it starts, instead of the
@@ -23,6 +33,8 @@ export default defineConfig({
     // gets new names, so browsers and the service worker never mix old and new code.
     assetsInlineLimit: 0,
     rollupOptions: {
+      // framer-motion (My collection) marks its files "use client" for Next.js; that means nothing here
+      onwarn(w, warn) { if (w.code !== 'MODULE_LEVEL_DIRECTIVE') warn(w); },
       input: {
         home: resolve(__dirname, 'index.html'),              // public home page →  /
         app: resolve(__dirname, 'app/index.html'),            // the app          →  /app/
@@ -32,6 +44,7 @@ export default defineConfig({
         pixel: resolve(__dirname, 'pixel/index.html'),        // ClassMap Pixel   →  /pixel/
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
         library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/
+        collection: resolve(__dirname, 'library/collection/index.html'), // Library · My collection (Vetro) → /library/collection/
         ...guides,                                            // each guide       →  /guides/<name>/
       },
     },

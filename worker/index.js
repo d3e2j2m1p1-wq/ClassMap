@@ -21,11 +21,14 @@
 //    ClassMap Library's "Find a book", when the browser can't reach Open Library directly). It
 //    only ever asks for that ISBN, those search words or that cover; nothing about the person is
 //    sent or kept, and only the few fields Library uses are passed on.
+//  • /api/vetro/… ClassMap Library's "My collection" (Vetro): title search and details from
+//    TMDB, AniList and others, and covers for share cards (worker/vetro).
 //  • /models/… passes on the files of ClassMap Slides' optional AI helper model (models.js): a
 //    fixed list from one pinned revision. It's the only address the helper ever downloads from.
 // ═══════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 import { models } from './models.js';
+import { vetro } from './vetro/index.ts';
 import { validIsbn, isbn13, isbnUrl, searchUrl, coverUrl, fromIsbnAnswer, fromSearchAnswer } from '../src/library/books.js';
 
 const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
@@ -50,6 +53,7 @@ export default {
     }
     if (url.pathname.startsWith('/api/lospec/')) return lospec(url.pathname.slice('/api/lospec/'.length));
     if (url.pathname.startsWith('/api/books/')) return books(url);
+    if (url.pathname.startsWith('/api/vetro/')) return vetro(request, url, env);
     if (url.pathname.startsWith('/models/')) return models(request, url);
     return env.ASSETS.fetch(request);
   },

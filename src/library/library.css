@@ -44,6 +44,11 @@ svg { display: block; flex-shrink: 0; }
 .lb-brand img { width: 40px; height: auto; margin: -6px 0 -6px -2px; }
 .lb-brand em { font: 700 1.6rem var(--hand); color: var(--aqua); margin-left: 2px; transform: rotate(-4deg) translateY(1px); }
 .lb-top-spacer { flex: 1; }
+.lb-switch { display: flex; gap: 4px; margin-left: 14px; background: rgba(0,0,0,0.18); border-radius: 999px; padding: 3px; }
+.lb-switch a { color: #fff; text-decoration: none; font-weight: 800; font-size: 0.85rem; padding: 5px 14px; border-radius: 999px; white-space: nowrap; }
+.lb-switch a[aria-current="page"] { background: var(--cream); color: var(--ink); }
+.lb-switch a:not([aria-current]):hover { background: rgba(255,255,255,0.15); }
+@media (max-width: 560px) { .lb-switch { margin-left: 4px; } .lb-switch a { padding: 5px 8px; font-size: 0.78rem; } .lb-brand span, .lb-brand em { display: none; } .lb-lang { padding: 5px 4px; } }
 .lb-top-links { display: flex; gap: 18px; margin-right: 10px; }
 .lb-top-links a { color: #fff; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; opacity: 0.92; }
 .lb-top-links a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; opacity: 1; }
@@ -518,3 +523,17 @@ body.lb-big-open .lb-player { visibility: hidden; }
   .lb-row { flex-wrap: wrap; overflow: visible; }
 }
 @page { margin: 12mm; }
+
+/* Audiobooks from Audiobookshelf */
+.lb-abs-box { display: grid; gap: 0.75rem; }
+.lb-abs-box > p { margin: 0; }
+.lb-abs-form { display: grid; gap: 0.6rem; }
+.lb-abs-form .lb-btn { justify-self: start; }
+.lb-abs-all { margin: 0; font-weight: 700; font-size: 0.9rem; }
+.lb-abs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 46vh; overflow: auto; }
+.lb-abs-list label { display: grid; grid-template-columns: auto 40px 1fr; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; border-radius: 10px; cursor: pointer; }
+.lb-abs-list label:hover { background: var(--bg2, rgba(0,0,0,0.04)); }
+.lb-abs-list img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; background: var(--bg2, #eee); }
+.lb-abs-list b { display: block; font-size: 0.92rem; }
+.lb-abs-list small { color: var(--text3); font-weight: 600; }
+.lb-abs-have { opacity: 0.55; cursor: default; }
