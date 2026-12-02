@@ -1,6 +1,9 @@
 // ClassMap Pixel · Paint mode (Phase 2: brushes) — browser tests
 import { test, expect } from '@playwright/test';
 
+// Painting tests draw many pointer moves: on a busy computer (8 test windows at once) they need longer than 30 s
+test.describe.configure({ timeout: 60000 });
+
 async function newPaint(page, w = 600, h = 400, bg = 'clear') {
   await page.goto('/pixel/');
   await page.click('.px-new');

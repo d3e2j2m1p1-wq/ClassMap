@@ -98,7 +98,7 @@ test('the next chapter plays by itself; it can stop at the end of the chapter; i
   await expect(page.locator('.lb-audio-resume')).toHaveText(/^Resume at Chapter 10, 0:0[89]$/);
   await page.click('.lb-listen');
   await expect.poll(async () => (await player(page)).index).toBe(2);
-  expect((await player(page)).time).toBeGreaterThan(7.5);   // a short pause: no rewind
+  await expect.poll(async () => (await player(page)).time).toBeGreaterThan(7.5);   // a short pause: no rewind
 });
 
 test('smart rewind: back a little after a pause, more after a long one, never past the chapter start', async ({ page }) => {

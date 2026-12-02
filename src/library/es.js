@@ -430,4 +430,13 @@ export default {
 "Google Drive": "Google Drive",
 "{} audio file ready": "{} archivo de audio listo",
 "{} audio files ready": "{} archivos de audio listos",
+"The audio is in Google Drive, not on this device yet.": "El audio está en Google Drive, todavía no en este dispositivo.",
+"The audio is on another device. Turn on Keep in Google Drive there to listen here.": "El audio está en otro dispositivo. Activa Guardar en Google Drive allí para escucharlo aquí.",
+"Get it from Google Drive": "Traerlo de Google Drive",
+"Keep in Google Drive": "Guardar en Google Drive",
+"A copy of the audio goes in your Drive, so your other devices can get it.": "Una copia del audio va a tu Drive, para que tus otros dispositivos puedan traerla.",
+"The audio goes up to Google Drive at the next sync.": "El audio se sube a Google Drive en la próxima sincronización.",
+"Getting the audio: {} of {}…": "Trayendo el audio: {} de {}…",
+"Got the audio from Google Drive": "El audio llegó de Google Drive",
+"Couldn’t get it from Google Drive. Check the connection and try again.": "No se pudo traer de Google Drive. Revisa la conexión e inténtalo de nuevo.",
 };

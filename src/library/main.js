@@ -16,7 +16,7 @@ import './embed.css';
 
 import { t, tn, getLang, setLang } from './i18n.js';
 import { $, $$, el, esc, ICONS, openDialog, confirmBox, toast, menu, pickFile, pickFiles, canPickFolder, download } from './ui.js';
-import { listBooks, saveBook, deleteBook, saveLoan, audioSummary, listTracks, getListen, addTracks, deleteAudio, isAudioFile, saveCover, fixBook, backupBlob, readBackup, restore, persist, listLoans, listLogs } from './store.js';
+import { listBooks, saveBook, deleteBook, saveLoan, audioSummary, listTracks, tracksHere, getListen, addTracks, deleteAudio, isAudioFile, saveCover, fixBook, backupBlob, readBackup, restore, persist, listLoans, listLogs } from './store.js';
 import { loadClasses } from './classes.js';
 import * as STORE from './store.js';
 import { checkOut, giveBack, renderOut, dueText, isLate } from './loans.js';
@@ -31,6 +31,7 @@ import { canScan, scanIsbn } from './scan.js';
 import { importFromAudiobookshelf } from './abs.js';
 import { addAudioFiles } from './quickadd.js';
 import { pickerReady, pickFiles as pickFromDrive } from './gdrive.js';
+import { keepOn, setKeep, syncOn } from './filenotes.js';
 import { state, hooks, titleKey, lastName, letterOf, cmp, byLine, norm, genreWord, paletteFor, coverHTML, paintCovers, openLoans, loansOf, available, studentName, leftClass } from './common.js';
 
 let main = null;          // the Class shelf section's box, given by mountClassroom()
@@ -187,8 +188,11 @@ addEventListener('keydown', e => {
 async function openBook(id) {
   const b = state.books.find(x => x.id === id);
   if (!b) return;
-  const tracks = await listTracks(b.id);
+  const tracks = await tracksHere(b.id);
   const left = tracks.length ? await getListen(b.id) : null;
+  // audio added on another device: got from Google Drive when it's there
+  const away = tracks.filter(x => !x.here), canGet = away.length && away.every(x => x.drive);
+  const keepable = syncOn() && tracks.length && !tracks.some(x => x.remote);
   const audioSize = tracks.reduce((n, x) => n + x.size, 0), audioTime = tracks.reduce((n, x) => n + (x.duration || 0), 0);
   const resumeAt = left && (left.track || left.time > 5) && tracks[left.track] ? t('Resume at {}, {}', chapterName(tracks[left.track], left.track, tracks), clock(left.time)) : '';
   const facts = [[t('ISBN'), b.isbn], [t('Level'), b.level], [t('Publisher'), b.publisher], [t('Year'), b.year], [t('Pages'), b.pages]].filter(([, v]) => v);
@@ -209,8 +213,11 @@ async function openBook(id) {
       <div class="lb-audio-box">
         <span class="lb-mini-label">${ICONS.headphones}${esc(t('Audiobook'))}</span>
         ${tracks.length ? `<p class="lb-audio-sum">${esc([tn(tracks.length, '{} chapter', '{} chapters'), audioTime ? hours(audioTime) : '', tracks.some(x => x.remote) ? t('streams from Audiobookshelf') : megabytes(audioSize)].filter(Boolean).join(' · '))}</p>
-          <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-primary lb-listen">${ICONS.headphones}<span>${esc(resumeAt ? t('Listen') : t('Listen from the start'))}</span></button>
-          ${resumeAt ? `<span class="lb-audio-resume">${esc(resumeAt)}</span>` : ''}</div>
+          ${away.length ? `<p class="lb-audio-away">${esc(canGet ? t('The audio is in Google Drive, not on this device yet.') : t('The audio is on another device. Turn on Keep in Google Drive there to listen here.'))}</p>
+          ${canGet ? `<div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-primary lb-audio-get">${ICONS.upload}<span>${esc(t('Get it from Google Drive'))}</span></button></div>` : ''}`
+          : `<div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-primary lb-listen">${ICONS.headphones}<span>${esc(resumeAt ? t('Listen') : t('Listen from the start'))}</span></button>
+          ${resumeAt ? `<span class="lb-audio-resume">${esc(resumeAt)}</span>` : ''}</div>`}
+          ${keepable ? `<label class="lb-audio-keep"><input type="checkbox" role="switch"${keepOn(b.id) ? ' checked' : ''}> <span><b>${esc(t('Keep in Google Drive'))}</b> ${esc(t('A copy of the audio goes in your Drive, so your other devices can get it.'))}</span></label>` : ''}
           <p class="lb-audio-more">${tracks.some(x => x.remote) ? '' : `<button type="button" class="lb-link-btn lb-audio-add">${esc(t('Add more files'))}</button> · `}<button type="button" class="lb-link-btn lb-audio-del">${esc(tracks.some(x => x.remote) ? t('Remove the audio link') : t('Delete the audio'))}</button></p>`
         : `<p>${esc(t('Add the book’s audio files to play it here, even offline. They stay on this device.'))}</p>
           <div class="lb-audio-btns"><button type="button" class="lb-btn lb-btn-ghost lb-audio-add">${ICONS.upload}<span>${esc(t('Add audio files'))}</span></button>
@@ -250,6 +257,11 @@ async function openBook(id) {
   $('.lb-audio-folder', body)?.addEventListener('click', () => api.close('audio-folder'));
   $('.lb-audio-drive', body)?.addEventListener('click', () => api.close('audio-drive'));
   $('.lb-audio-del', body)?.addEventListener('click', () => api.close('audio-delete'));
+  $('.lb-audio-get', body)?.addEventListener('click', () => api.close('audio-get'));
+  $('.lb-audio-keep input', body)?.addEventListener('change', e => {
+    setKeep('audio', b.id, e.currentTarget.checked);
+    if (e.currentTarget.checked) toast(t('The audio goes up to Google Drive at the next sync.'));
+  });
   const r = await openDialog({
     title: b.title, body, className: 'lb-book-dialog', onOpen: (ov, a) => { api = a; },
     actions: [
@@ -266,6 +278,16 @@ async function openBook(id) {
     let id;
     try { id = await bookTalk(b); } catch { toast(t('The slides couldn’t be made. Please try again.')); return; }
     if (await confirmBox(t('Book talk slides are ready'), t('“{}” is in ClassMap Slides now: a title slide, the cover, questions with a timer, and a class vote.', t('Book talk: {}', b.title)), { ok: t('Open in Slides') })) location.href = '/slides/#/deck/' + id;
+  }
+  if (r === 'audio-get') {
+    try {
+      const { getFromDrive } = await import('../collection/lib/files/cloud.ts');
+      const got = await getFromDrive(away.map(x => ({ kind: 'audio', id: x.id })), (n, all) => toast(t('Getting the audio: {} of {}…', n, all), 60000));
+      if (got) toast(t('Got the audio from Google Drive'));
+    } catch (e) { if (!/popup_closed|access_denied/.test(e.message)) toast(t('Couldn’t get it from Google Drive. Check the connection and try again.'), 5000); }
+    await refreshPlayer(b.id);
+    await load();
+    openBook(b.id);
   }
   if (r === 'audio-files' || r === 'audio-folder' || r === 'audio-drive') { if (await importAudio(b, r === 'audio-folder' ? 'folder' : r === 'audio-drive' ? 'drive' : 'files')) openBook(b.id); }
   if (r === 'audio-delete' && await confirmBox(t('Delete the audio?'), t('The audio of “{}” comes off this device and frees {}. The book stays on the shelf.', b.title, megabytes(audioSize)), { ok: t('Delete the audio'), danger: true })) {

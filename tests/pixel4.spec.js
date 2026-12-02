@@ -186,8 +186,7 @@ test('colour tools preview live; Apply is one undo step and Cancel puts it back'
   await click(page, 3, 3);
   await page.evaluate(() => { __px.state.settings.secondary = [0, 0, 255, 255]; });
   await colorTool(page, 'replace');
-  await page.waitForTimeout(80);
-  expect(await px(page, 3, 3)).toEqual([0, 0, 255, 255]);                 // preview
+  await expect.poll(() => px(page, 3, 3)).toEqual([0, 0, 255, 255]);      // preview (drawn a moment after the dialog opens)
   await page.locator('.px-dialog .px-btn-ghost').last().click();                           // Cancel
   expect(await px(page, 3, 3)).toEqual([255, 0, 0, 255]);
   // outline outside, 8-way

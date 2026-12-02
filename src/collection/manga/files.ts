@@ -1,11 +1,19 @@
 // ═══════════════════════════════════════════════
 //  My collection: manga chapters from your own files (in place of Vetro's online reader).
 //  A chapter is one CBZ (or ZIP) file, one PDF, or a folder of pictures. The files are kept in
-//  this browser (IndexedDB "collection:manga-files") and never uploaded anywhere.
+//  this browser (IndexedDB "collection:manga-files"). The list of chapters syncs (without the
+//  files); a chapter on another device has no files here ("here" is false) until it is got from
+//  Google Drive — where it is when it came from Drive, or when "Keep in Google Drive" is on.
 // ═══════════════════════════════════════════════
+import { fileGone, filesChanged } from "../../library/filenotes.js";
+
 export type ChapterKind = "cbz" | "pdf" | "images";
-export interface ChapterFile { id: string; titleId: string; name: string; kind: ChapterKind; size: number; files: Blob[]; names: string[]; addedAt: number }
-export type ChapterInfo = Omit<ChapterFile, "files">;
+// where the chapter is in Google Drive: its file(s); zip: the pictures went up as one ZIP;
+// ours: Library made the copy (so it goes in Drive's bin when the chapter is deleted)
+export interface DriveCopy { ids: string[]; zip?: boolean; ours: boolean }
+export interface ChapterFile { id: string; titleId: string; name: string; kind: ChapterKind; size: number; files: Blob[]; names: string[]; addedAt: number; updatedAt?: number; drive?: DriveCopy }
+export type ChapterMeta = Omit<ChapterFile, "files">;
+export type ChapterInfo = ChapterMeta & { here: boolean };
 
 const DB = "collection:manga-files";
 let dbp: Promise<IDBDatabase> | null = null;
@@ -31,21 +39,27 @@ export const kindOf = (f: File): ChapterKind | null =>
   /\.(cbz|zip)$/i.test(f.name) || /zip/.test(f.type) ? "cbz" : /\.pdf$/i.test(f.name) || f.type === "application/pdf" ? "pdf" : null;
 export const chapterLabel = (name: string) => name.split("/").pop()!.replace(/\.(cbz|zip|pdf)$/i, "").replace(/[_]+/g, " ").trim() || name;
 const newId = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const info = ({ files, ...meta }: ChapterFile): ChapterInfo => ({ ...meta, here: (files?.length || 0) > 0 });
+const driveOf = (fs: File[]): DriveCopy | undefined => {
+  const ids = fs.map((f) => (f as File & { driveId?: string }).driveId || "");
+  return fs.length && ids.every(Boolean) ? { ids, ours: false } : undefined;
+};
 
 export async function listChapters(titleId: string): Promise<ChapterInfo[]> {
   const db = await open();
   const all = await get(db.transaction("chapters").objectStore("chapters").index("title").getAll(titleId)) as ChapterFile[];
-  return all.map(({ files, ...info }) => info).sort((a, b) => natural(a.name, b.name));
+  return all.map(info).sort((a, b) => natural(a.name, b.name));
 }
 export async function getChapter(id: string): Promise<ChapterFile | null> {
   const db = await open();
   return ((await get(db.transaction("chapters").objectStore("chapters").get(id))) as ChapterFile) || null;
 }
-async function put(rec: ChapterFile) {
+async function put(rec: ChapterFile, quiet = false) {
   const db = await open();
   const tx = db.transaction("chapters", "readwrite");
   tx.objectStore("chapters").put(rec);
   await done(tx);
+  if (!quiet) filesChanged();
 }
 // CBZ / ZIP / PDF files: one chapter each. → how many were added
 export async function addFiles(titleId: string, files: File[]): Promise<number> {
@@ -53,7 +67,7 @@ export async function addFiles(titleId: string, files: File[]): Promise<number> 
   for (const f of files) {
     const kind = kindOf(f);
     if (!kind) continue;
-    await put({ id: newId(), titleId, name: f.name, kind, size: f.size, files: [f], names: [f.name], addedAt: Date.now() });
+    await put({ id: newId(), titleId, name: f.name, kind, size: f.size, files: [f], names: [f.name], addedAt: Date.now(), updatedAt: Date.now(), drive: driveOf([f]) });
     n++;
   }
   return n;
@@ -71,18 +85,58 @@ export async function addFolder(titleId: string, files: File[]): Promise<number>
   let n = 0;
   for (const [key, list] of groups) {
     list.sort((a, b) => natural(a.name, b.name));
-    await put({ id: newId(), titleId, name: key.split("/").pop() || key, kind: "images", size: list.reduce((s, f) => s + f.size, 0), files: list, names: list.map((f) => f.name), addedAt: Date.now() });
+    await put({ id: newId(), titleId, name: key.split("/").pop() || key, kind: "images", size: list.reduce((s, f) => s + f.size, 0), files: list, names: list.map((f) => f.name), addedAt: Date.now(), updatedAt: Date.now(), drive: driveOf(list) });
     n++;
   }
   // CBZ/PDF files inside the folder count too
   n += await addFiles(titleId, files.filter((f) => kindOf(f)));
   return n;
 }
-export async function deleteChapter(id: string) {
+export async function deleteChapter(id: string, quiet = false) {
+  const rec = quiet ? null : await getChapter(id);
   const db = await open();
   const tx = db.transaction("chapters", "readwrite");
   tx.objectStore("chapters").delete(id);
   await done(tx);
+  if (rec) fileGone("manga", rec);     // other devices delete it too
+}
+
+// ── for the sync and Google Drive (lib/files/cloud.ts) ──
+export async function allChapterMeta(): Promise<ChapterInfo[]> {
+  const db = await open();
+  return ((await get(db.transaction("chapters").objectStore("chapters").getAll())) as ChapterFile[]).map(info);
+}
+// a chapter's details from another device: the files here (if any) stay
+export async function putChapterMeta(meta: ChapterMeta) {
+  const old = await getChapter(meta.id);
+  await put({ ...meta, files: old?.files || [] } as ChapterFile, true);
+}
+export async function setChapterDrive(id: string, drive: DriveCopy) {
+  const old = await getChapter(id);
+  if (old) await put({ ...old, drive, updatedAt: Date.now() });
+}
+// The chapter as one file for Drive: a CBZ or PDF as it is; pictures packed into one ZIP
+export async function chapterUpload(id: string): Promise<{ blob: Blob; name: string; type: string; zip: boolean } | null> {
+  const c = await getChapter(id);
+  if (!c?.files.length) return null;
+  if (c.kind !== "images") return { blob: c.files[0], name: c.name, type: c.kind === "pdf" ? "application/pdf" : "application/zip", zip: false };
+  const JSZip = (await import("jszip")).default;
+  const zip = new JSZip();
+  c.files.forEach((f, i) => zip.file(String(i).padStart(4, "0") + "_" + (c.names[i] || `${i}.jpg`).split("/").pop(), f));
+  return { blob: await zip.generateAsync({ type: "blob", compression: "STORE" }), name: c.name + ".cbz", type: "application/zip", zip: true };
+}
+// The files, got from Drive, go back with the chapter (pictures out of their ZIP again)
+export async function fillChapter(id: string, blobs: Blob[]) {
+  const c = await getChapter(id);
+  if (!c) return;
+  let files = blobs;
+  if (c.kind === "images" && c.drive?.zip && blobs[0]) {
+    const JSZip = (await import("jszip")).default;
+    const z = await JSZip.loadAsync(blobs[0]);
+    const entries = Object.values(z.files).filter((e) => !e.dir).sort((a, b) => natural(a.name, b.name));
+    files = await Promise.all(entries.map(async (e) => new Blob([await e.async("arraybuffer")], { type: /\.png$/i.test(e.name) ? "image/png" : /\.webp$/i.test(e.name) ? "image/webp" : /\.gif$/i.test(e.name) ? "image/gif" : "image/jpeg" })));
+  }
+  await put({ ...c, files }, true);
 }
 export async function deleteAllChapters(titleId: string): Promise<number> {
   const list = await listChapters(titleId);

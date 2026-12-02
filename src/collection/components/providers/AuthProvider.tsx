@@ -9,6 +9,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as G from "../../../library/gdrive.js";
 import { syncOnce, onLocalChange } from "@/lib/google/librarySync";
+import { uploadPending, emptyTrash } from "@/lib/files/cloud";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 
 export type AuthMode = "guest" | "authenticated";
@@ -58,7 +59,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSyncState("syncing");
     running.current = (async () => {
       try {
-        const r = await syncOnce(s.fileId || null);
+        let r = await syncOnce(s.fileId || null);
+        // "Keep in Google Drive": copies of this device's files go up, then their places are saved
+        await emptyTrash();
+        const up = await uploadPending();
+        if (up) {
+          r = await syncOnce(r.fileId || s.fileId || null);
+          notify({ title: `Copied ${up} ${up === 1 ? "file" : "files"} to Google Drive`, subtitle: "Your other devices can get them now.", tone: "success" });
+          dispatchEvent(new CustomEvent("cm-library-synced"));
+        }
         const next = { ...savedRef.current, fileId: r.fileId || savedRef.current.fileId, lastSyncedAt: new Date().toISOString() };
         update(next);
         setPending(0);

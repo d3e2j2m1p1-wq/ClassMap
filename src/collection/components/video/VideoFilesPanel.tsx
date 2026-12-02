@@ -4,11 +4,12 @@
 //  Episodes found in the file names ("S01E05", "Episode 7") also play from the episode list.
 // ═══════════════════════════════════════════════
 import React, { useCallback, useEffect, useState } from "react";
-import { FileUp, FolderOpen, Link2, Loader2, Play, Trash2 } from "lucide-react";
+import { FileUp, FolderOpen, Link2, Loader2, Play, Trash2, Cloud, CloudDownload } from "lucide-react";
 import type { TitleItem } from "@/types/media";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { fromComputer, fromDrive, attachToTitle, canFolder, driveReady, mb } from "@/lib/files/sources";
 import { listVideos, deleteVideo, isVideoLink, type VideoInfo } from "@/video/files";
+import { CloudBar, getOne, useSyncedReload } from "@/components/files/CloudBar";
 
 export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v: VideoInfo) => void }) {
   const { notify } = useMiniNotification();
@@ -16,8 +17,20 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
   const [busy, setBusy] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState("");
+  const [getting, setGetting] = useState<string | null>(null);
   const reload = useCallback(() => { listVideos(item.id).then(setVideos); }, [item.id]);
   useEffect(reload, [reload]);
+  useSyncedReload(reload);
+  // a video on another device: from Drive, then play it
+  const tap = async (v: VideoInfo) => {
+    if (v.here) return onPlay(v);
+    if (!v.drive) { notify({ title: "This video is on another device", subtitle: "Turn on Keep in Google Drive there, and it can come here.", expanded: true }); return; }
+    setGetting(v.id);
+    const ok = await getOne("video", v.id, notify);
+    setGetting(null);
+    reload();
+    if (ok) onPlay({ ...v, here: true });
+  };
 
   const add = async (from: "files" | "folder" | "drive" | "link") => {
     let files: File[] = [];
@@ -32,7 +45,7 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
     if (files.length || links.length) {
       try {
         const kept = await attachToTitle(item.id, item.mediaType, { files, folder: from === "folder", links });
-        notify({ title: kept ? `Added ${kept}` : "No videos found", subtitle: kept ? (links.length ? "The link is kept here; the video plays from where it is." : "Kept on this device only.") : "Choose video files (MP4, WebM, MKV…)." });
+        notify({ title: kept ? `Added ${kept}` : "No videos found", subtitle: kept ? (links.length ? "The video plays from where it is, on any of your devices." : from === "drive" ? "Your other devices can get them from Google Drive too." : "Kept on this device.") : "Choose video files (MP4, WebM, MKV…)." });
         if (from === "link") { setLink(""); setLinkOpen(false); }
       } catch { notify({ title: "The files couldn't be saved", subtitle: "The device may be out of space." }); }
     }
@@ -47,7 +60,7 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-secondary)]">Watch from your files</h2>
-          <p className="text-xs text-[var(--text-secondary)]">Video files you own, or a link to stream. Files stay on this device.</p>
+          <p className="text-xs text-[var(--text-secondary)]">Video files you own, or a link to stream.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {busy && <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" aria-label="Adding" />}
@@ -65,14 +78,19 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
           <button type="button" className={btn} onClick={() => void add("link")}>Add</button>
         </div>
       )}
+      {videos && <CloudBar kind="video" ownerId={item.id} items={videos} what={["video", "videos"]} onDone={reload} />}
       {videos && videos.length > 0 && (
         <div className="overflow-hidden rounded-ios-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] divide-y divide-[var(--divider-inset)] max-h-[420px] overflow-y-auto">
           {videos.map((v) => (
             <div key={v.id} className="flex items-center gap-3 px-4 py-2.5" data-video={v.name}>
-              <button type="button" onClick={() => onPlay(v)} aria-label={`Play ${label(v)}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vetro-orange text-white"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></button>
-              <button type="button" onClick={() => onPlay(v)} className="min-w-0 flex-1 text-left">
-                <span className="block truncate text-sm font-semibold">{label(v)}</span>
-                <span className="block truncate text-[11px] text-[var(--text-secondary)]">{v.kind === "link" ? v.url : `${v.name} · ${mb(v.size || 0)}`}</span>
+              {v.here
+                ? <button type="button" onClick={() => onPlay(v)} aria-label={`Play ${label(v)}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vetro-orange text-white"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></button>
+                : <button type="button" onClick={() => void tap(v)} disabled={getting === v.id} aria-label={v.drive ? `Get ${label(v)} from Google Drive` : `${label(v)} is on another device`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                    {getting === v.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : v.drive ? <CloudDownload className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
+                  </button>}
+              <button type="button" onClick={() => void tap(v)} className="min-w-0 flex-1 text-left">
+                <span className={`block truncate text-sm font-semibold ${v.here ? "" : "text-[var(--text-secondary)]"}`}>{label(v)}</span>
+                <span className="block truncate text-[11px] text-[var(--text-secondary)]">{v.kind === "link" ? v.url : !v.here ? (getting === v.id ? "Getting it from Google Drive…" : v.drive ? `In Google Drive · ${mb(v.size || 0)} · tap to get it` : "On another device") : `${v.name} · ${mb(v.size || 0)}${v.drive ? " · in Google Drive" : ""}`}</span>
               </button>
               <button type="button" aria-label={`Delete ${v.name}`} onClick={async () => { await deleteVideo(v.id); reload(); }} className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>

@@ -537,3 +537,8 @@ body.lb-big-open .lb-player { visibility: hidden; }
 .lb-abs-list b { display: block; font-size: 0.92rem; }
 .lb-abs-list small { color: var(--text3); font-weight: 600; }
 .lb-abs-have { opacity: 0.55; cursor: default; }
+/* audio from another device (Google Drive), and Keep in Google Drive */
+.lb-audio-away { color: var(--text2) !important; }
+.lb-audio-keep { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 0.85rem; cursor: pointer; }
+.lb-audio-keep input { margin-top: 3px; accent-color: var(--accent, currentColor); }
+.lb-audio-keep b { display: block; }

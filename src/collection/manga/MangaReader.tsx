@@ -13,6 +13,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Rows3, BookOpen, Loader2, ArrowLeftRight } from "lucide-react";
+import { getFromDrive } from "@/lib/files/cloud";
+import { hasToken } from "../../library/gdrive.js";
 import { db } from "@/db/localDb";
 import { saveMangaChapterProgress } from "@/db/mangaRepository";
 import { getChapter, listChapters, openPages, chapterLabel, type ChapterInfo, type Pages } from "./files";
@@ -66,8 +68,13 @@ export function MangaReader() {
     let alive = true, opened: Pages | null = null;
     setError(""); setSrc(""); setInfo(null); setBars(true);
     (async () => {
-      const ch = await getChapter(chapterId);
+      let ch = await getChapter(chapterId);
       if (!ch || ch.titleId !== titleId) { setError("This chapter isn't on this device."); return; }
+      // on another device: straight from Google Drive when Drive is connected; else say where it is
+      if (!ch.files.length && ch.drive && hasToken()) {
+        try { await getFromDrive([{ kind: "manga", id: ch.id }]); ch = (await getChapter(chapterId)) || ch; } catch { /* said below */ }
+      }
+      if (!ch.files.length) { setError(ch.drive ? "This chapter is in Google Drive. Go back and tap it to get it." : "This chapter is on another device. Turn on Keep in Google Drive there to read it here."); return; }
       const list = await listChapters(titleId);
       const i = list.findIndex((c) => c.id === chapterId);
       const saved = await db.mangaProgress.get(`${titleId}:${fileChapterKey(chapterId)}`);

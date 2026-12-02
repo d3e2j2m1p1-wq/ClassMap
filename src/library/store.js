@@ -7,8 +7,10 @@
 //           a copy checked out to a student (back = when it came back; null while it's out)
 //    logs   { id, classId, studentId, name, bookId, title, date, pages, minutes, stars, finished, note, updatedAt }
 //           a student's reading log
-//    tracks { id, bookId, index, name, size, type, duration, remote? }   an audiobook's files, in chapter order
+//    tracks { id, bookId, index, name, size, type, duration, remote?, drive?, updatedAt }   an audiobook's files, in chapter order
 //      (remote = { item, ino }: the file is on the teacher's Audiobookshelf server and streams from it; see abs.js)
+//      (drive = { ids, ours }: the file is in Google Drive too, so other devices can get it. The list of
+//      tracks syncs; a track from another device has no audio here until it is got from Drive.)
 //    audio  { id, blob }                                         the audio itself (big; kept apart)
 //    listen { bookId, track, time, rate, pausedAt, updatedAt }   where listening stopped
 //    marks  { id, bookId, track, time, note, at }                bookmarks
@@ -17,6 +19,7 @@
 //  Backups: one .cmlibrary file (compressed JSON) with the books, covers, loans, logs, bookmarks and
 //  where each audiobook was left. Not the audio files (too big): the teacher keeps those.
 // ═══════════════════════════════════════════════
+import { fileGone, filesChanged } from './filenotes.js';
 
 const DB = 'library:books';
 let dbp = null;
@@ -178,7 +181,7 @@ export async function addTracks(bookId, files, onEach = () => {}) {
     const db = await open();
     const tx = db.transaction(['audio', 'tracks'], 'readwrite');
     tx.objectStore('audio').put({ id, blob: file });
-    const rec = { id, bookId, index: 0, name: String(file.webkitRelativePath || file.name).slice(0, 300), size: file.size, type: file.type || '', duration: Number.isFinite(duration) ? duration : 0 };
+    const rec = { id, bookId, index: 0, name: String(file.webkitRelativePath || file.name).slice(0, 300), size: file.size, type: file.type || '', duration: Number.isFinite(duration) ? duration : 0, updatedAt: Date.now(), ...(file.driveId ? { drive: { ids: [file.driveId], ours: false } } : {}) };
     tx.objectStore('tracks').put(rec);
     await done(tx);
     added.push(rec);
@@ -187,8 +190,9 @@ export async function addTracks(bookId, files, onEach = () => {}) {
   const all = [...have, ...added].sort((a, b) => naturalOrder(a.name, b.name));
   const db = await open();
   const tx = db.transaction('tracks', 'readwrite');
-  all.forEach((t, i) => { t.index = i; tx.objectStore('tracks').put(t); });
+  all.forEach((t, i) => { if (t.index !== i || added.includes(t)) { t.index = i; t.updatedAt = Date.now(); } tx.objectStore('tracks').put(t); });
   await done(tx);
+  filesChanged();
   return all;
 }
 // Audiobookshelf books: tracks that stream from the server instead of audio kept here
@@ -206,8 +210,9 @@ export async function remoteItems() {
   return new Set((await get(db.transaction('tracks').objectStore('tracks').getAll())).filter(t => t.remote).map(t => t.remote.item));
 }
 // The audio goes; the book stays. → bytes freed
-export async function deleteAudio(bookId) {
+export async function deleteAudio(bookId, quiet = false) {
   const tracks = await listTracks(bookId);
+  if (!quiet) for (const t of tracks) if (!t.remote) fileGone('audio', t);   // other devices delete it too
   const db = await open();
   const tx = db.transaction(['tracks', 'audio', 'listen', 'marks'], 'readwrite');
   for (const t of tracks) { tx.objectStore('tracks').delete(t.id); tx.objectStore('audio').delete(t.id); }
@@ -218,6 +223,46 @@ export async function deleteAudio(bookId) {
   await done(tx);
   return tracks.reduce((n, t) => n + t.size, 0);
 }
+// ── for the sync and Google Drive (src/collection/lib/files/cloud.ts) ──
+// every track kept here or in Drive (not Audiobookshelf ones), with here = its audio is on this device
+export async function allTrackMeta() {
+  const db = await open();
+  const tracks = (await get(db.transaction('tracks').objectStore('tracks').getAll())).filter(t => !t.remote);
+  const have = new Set(await get(db.transaction('audio').objectStore('audio').getAllKeys()));
+  return tracks.map(t => ({ ...t, here: have.has(t.id) }));
+}
+export async function tracksHere(bookId) {
+  const db = await open();
+  const have = new Set(await get(db.transaction('audio').objectStore('audio').getAllKeys()));
+  return (await listTracks(bookId)).map(t => ({ ...t, here: !!t.remote || have.has(t.id) }));
+}
+export async function putTrackMeta(t) {
+  const { here, ...rec } = t;
+  await put('tracks', rec);
+}
+export async function dropTrack(id) {
+  const db = await open();
+  const tx = db.transaction(['tracks', 'audio'], 'readwrite');
+  tx.objectStore('tracks').delete(id); tx.objectStore('audio').delete(id);
+  await done(tx);
+}
+export async function setTrackDrive(id, drive) {
+  const db = await open();
+  const t = await get(db.transaction('tracks').objectStore('tracks').get(id));
+  if (!t) return;
+  await put('tracks', { ...t, drive, updatedAt: Date.now() });
+  filesChanged();
+}
+export async function trackUpload(id) {
+  const db = await open();
+  const t = await get(db.transaction('tracks').objectStore('tracks').get(id));
+  const blob = await getAudio(id);
+  return t && blob ? { blob, name: t.name.split('/').pop(), type: t.type || blob.type || 'audio/mpeg', zip: false } : null;
+}
+export async function fillTrack(id, blobs) {
+  if (blobs[0]) await put('audio', { id, blob: blobs[0] });
+}
+
 // Where listening stopped. Also kept in localStorage, which is written at once: a page that closes
 // or reloads right after a pause may not finish writing to IndexedDB. The newer of the two wins.
 const quickKey = id => 'cm-lib-pos-' + id;

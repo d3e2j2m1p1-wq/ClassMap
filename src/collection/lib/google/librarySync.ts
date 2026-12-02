@@ -2,12 +2,16 @@
 //  ClassMap Library ⇄ Google Drive: one sync file in your own Drive holds your collection and
 //  the class library. Each record keeps the newer of the two copies (by its updatedAt); a record
 //  deleted on one device leaves a note with the time, so the other devices delete it too.
-//  Not synced: titles in the secret folder (and their progress), manga chapters, videos, audio
-//  files, AI keys and cache. The device copy stays the main copy, so Library works offline.
+//  Your own files (manga chapters, videos, audiobook files): only their list syncs, with where
+//  each one is in Google Drive, if it is (lib/files/cloud.ts); the files don't go in this file.
+//  Not synced: titles in the secret folder (and their progress and files), AI keys and cache.
+//  The device copy stays the main copy, so Library works offline.
 // ═══════════════════════════════════════════════
 import { db } from "@/db/localDb";
 import * as G from "../../../library/gdrive.js";
 import * as LIB from "../../../library/store.js";
+import * as N from "../../../library/filenotes.js";
+import { KINDS, filesForSync, readRemote, applyFiles } from "@/lib/files/cloud";
 
 const APP = "classmap-library";
 // the collection's tables that sync, and each one's key
@@ -143,6 +147,23 @@ export async function syncOnce(fileId: string | null): Promise<SyncResult> {
   const covers = [...coverBy.values()].filter((c) => usedCovers.has(c.hash));
   if (covers.length !== ((libThere?.covers as Rec[] | undefined)?.filter((c) => usedCovers.has(c.hash)).length ?? 0)) behind = true;
 
+  // your own files: the list, not the files
+  const fHere = await filesForSync(secret);
+  const fGoneHere: Gone = N.filesGone(), fGoneThere: Gone = remote?.filesGone || {};
+  const fPlans = {} as Record<(typeof KINDS)[number], ReturnType<typeof mergeTable>>;
+  const ownerOf = (r: Rec) => String(r.titleId ?? r.bookId ?? "");
+  for (const k of KINDS) {
+    const there = readRemote(k, remote?.files?.[k]).filter((r) => !secret.has(ownerOf(r)));
+    const plan = mergeTable(fHere[k], there, "id", fGoneHere[k] || {}, fGoneThere[k] || {}, new Set());
+    fPlans[k] = plan;
+    pulled += plan.put.length + plan.drop.length;
+    behind ||= plan.behind;
+  }
+  for (const k of Object.keys(fGoneHere)) for (const [id, at] of Object.entries(fGoneHere[k] || {})) if (!fGoneThere[k]?.[id] || fGoneThere[k][id] < at) behind = true;
+  const keepThere = (Array.isArray(remote?.keep) ? remote!.keep : []).filter((r: Rec) => r && typeof r.id === "string").map((r: Rec) => ({ id: String(r.id).slice(0, 120), kind: String(r.kind || "").slice(0, 10), on: !!r.on, updatedAt: +r.updatedAt || 0 }));
+  const keepPlan = mergeTable(N.keepList(), keepThere, "id", {}, {}, new Set());
+  behind ||= keepPlan.behind;
+
   // change this device (without counting it as a new change)
   applying = true;
   try {
@@ -158,15 +179,18 @@ export async function syncOnce(fileId: string | null): Promise<SyncResult> {
       await LIB.restore({ books: c.books.put, covers: covers.filter((cv) => c.books.put.some((b) => b.cover === cv.hash)), loans: c.loans.put, logs: c.logs.put, listen: c.listen.put, marks: c.marks.put });
     }
     for (const t of ["books", "loans", "logs", "marks"]) await LIB.dropSynced(t, cPlans[t].drop);
-    // the Class shelf, if it's open, shows what came in
-    if (Object.values(cPlans).some((p) => p.put.length || p.drop.length)) dispatchEvent(new CustomEvent("cm-library-synced"));
+    for (const k of KINDS) await applyFiles(k, fPlans[k].put, fPlans[k].drop);
+    if (keepPlan.put.length) N.putKeep(keepPlan.put);
+    // the Class shelf and file lists, if they're open, show what came in
+    if ([...Object.values(cPlans), ...Object.values(fPlans), keepPlan].some((p) => p.put.length || p.drop.length)) dispatchEvent(new CustomEvent("cm-library-synced"));
   } finally {
     // let the change events from this run pass before listening again
     await new Promise((r) => setTimeout(r, 0));
     applying = false;
   }
   const allGone = joinGone(goneHere, goneThere), allClassGone = joinGone(cGoneHere, cGoneThere);
-  writeGone(allGone); LIB.setGone(allClassGone);
+  const allFilesGone = joinGone(fGoneHere, fGoneThere);
+  writeGone(allGone); LIB.setGone(allClassGone); N.setFilesGone(allFilesGone);
 
   let out = { id: meta?.id || "", modifiedTime: meta?.modifiedTime || "" };
   if (behind) {
@@ -174,7 +198,9 @@ export async function syncOnce(fileId: string | null): Promise<SyncResult> {
       app: APP, v: 1, savedAt: Date.now(),
       collection: upCollection, collectionGone: allGone,
       classroom: { ...(libHere as Rec), books: cPlans.books.records, loans: cPlans.loans.records, logs: cPlans.logs.records, listen: cPlans.listen.records, marks: cPlans.marks.records, covers },
-      classroomGone: allClassGone
+      classroomGone: allClassGone,
+      files: Object.fromEntries(KINDS.map((k) => [k, fPlans[k].records])), filesGone: allFilesGone,
+      keep: keepPlan.records
     };
     out = await G.writeJSON(meta?.id || null, file);
   }

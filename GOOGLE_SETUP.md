@@ -94,6 +94,11 @@ Drive" button just doesn't appear.
 (top right, and in Library's Settings). It keeps one file, `ClassMap Library.json`, in the teacher's
 own Drive, with the collection and the Class shelf. Same `drive.file` permission, so no new scope.
 
+Your own files follow you too: the list of manga chapters, videos and audiobook files syncs, and
+any of them that are in Drive (picked from Drive, or copied there with **Keep in Google Drive**, a
+switch under a title's files) can be got on another device with one tap. Copies go in a
+`ClassMap Library files` folder.
+
 With the two Picker values from step 7, every "add" pop-up in Library (and a manga's chapters, a
 title's videos and a Class shelf book's audiobook) also gets a **Google Drive** button.
 

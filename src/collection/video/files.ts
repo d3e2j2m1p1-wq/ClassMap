@@ -1,16 +1,23 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Library: videos you own for an anime, series or movie — files kept on this device
 //  (from the computer or Google Drive), or links to a video you can stream (your own server, say).
-//  Kept in their own database, like manga chapters; never synced.
+//  Kept in their own database, like manga chapters. The list syncs (links work everywhere); a
+//  file on another device has no video here ("here" is false) until it is got from Google Drive.
 // ═══════════════════════════════════════════════
+import { fileGone, filesChanged } from "../../library/filenotes.js";
+import type { DriveCopy } from "@/manga/files";
+
 export interface VideoRec {
-  id: string; titleId: string; name: string; addedAt: number;
+  id: string; titleId: string; name: string; addedAt: number; updatedAt?: number;
   kind: "file" | "link";
   blob?: Blob; size?: number; type?: string;   // a file
   url?: string;                                // a link
   episode: number | null; season: number | null;
+  drive?: DriveCopy;                           // where the file is in Google Drive
 }
-export type VideoInfo = Omit<VideoRec, "blob">;
+export type VideoMeta = Omit<VideoRec, "blob">;
+export type VideoInfo = VideoMeta & { here: boolean };
+const info = ({ blob, ...v }: VideoRec): VideoInfo => ({ ...v, here: v.kind === "link" || !!blob });
 
 const DB = "library:videos";
 let dbp: Promise<IDBDatabase> | null = null;
@@ -41,7 +48,7 @@ const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 export async function listVideos(titleId: string): Promise<VideoInfo[]> {
   const db = await open();
   const all = await req(db.transaction("videos").objectStore("videos").index("title").getAll(titleId)) as VideoRec[];
-  return all.map(({ blob, ...v }) => v).sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 1e9) - (b.episode ?? 1e9) || natural(a.name, b.name));
+  return all.map(info).sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 1e9) - (b.episode ?? 1e9) || natural(a.name, b.name));
 }
 export async function getVideo(id: string): Promise<VideoRec | null> {
   const db = await open();
@@ -53,8 +60,12 @@ export async function addVideoFiles(titleId: string, files: File[]): Promise<num
   if (!list.length) return 0;
   const db = await open();
   const tx = db.transaction("videos", "readwrite");
-  for (const f of list) tx.objectStore("videos").put({ id: newId(), titleId, name: f.name, kind: "file", blob: f, size: f.size, type: f.type || "video/mp4", addedAt: Date.now(), ...episodeOf(f.name) } satisfies VideoRec);
+  for (const f of list) {
+    const driveId = (f as File & { driveId?: string }).driveId;
+    tx.objectStore("videos").put({ id: newId(), titleId, name: f.name, kind: "file", blob: f, size: f.size, type: f.type || "video/mp4", addedAt: Date.now(), updatedAt: Date.now(), ...episodeOf(f.name), ...(driveId ? { drive: { ids: [driveId], ours: false } } : {}) } satisfies VideoRec);
+  }
   await done(tx);
+  filesChanged();
   return list.length;
 }
 export async function addVideoLink(titleId: string, url: string, name = ""): Promise<boolean> {
@@ -62,15 +73,18 @@ export async function addVideoLink(titleId: string, url: string, name = ""): Pro
   const u = url.trim(), label = name || decodeURIComponent(u.split(/[?#]/)[0].split("/").pop() || "") || u;
   const db = await open();
   const tx = db.transaction("videos", "readwrite");
-  tx.objectStore("videos").put({ id: newId(), titleId, name: label, kind: "link", url: u, addedAt: Date.now(), ...episodeOf(label) } satisfies VideoRec);
+  tx.objectStore("videos").put({ id: newId(), titleId, name: label, kind: "link", url: u, addedAt: Date.now(), updatedAt: Date.now(), ...episodeOf(label) } satisfies VideoRec);
   await done(tx);
+  filesChanged();
   return true;
 }
-export async function deleteVideo(id: string) {
+export async function deleteVideo(id: string, quiet = false) {
+  const rec = quiet ? null : await getVideo(id);
   const db = await open();
   const tx = db.transaction("videos", "readwrite");
   tx.objectStore("videos").delete(id);
   await done(tx);
+  if (rec) fileGone("video", rec);     // other devices delete it too
 }
 export async function deleteAllVideos(titleId: string): Promise<number> {
   const list = await listVideos(titleId);
@@ -78,8 +92,38 @@ export async function deleteAllVideos(titleId: string): Promise<number> {
   return list.reduce((n, v) => n + (v.size || 0), 0);
 }
 // Something the video player can play: a link as it is, a file as a blob: address
+// (null for a file that is on another device)
 export async function videoURL(id: string): Promise<string | null> {
   const v = await getVideo(id);
   if (!v) return null;
-  return v.kind === "link" ? v.url! : URL.createObjectURL(v.blob!);
+  return v.kind === "link" ? v.url! : v.blob ? URL.createObjectURL(v.blob) : null;
+}
+
+// ── for the sync and Google Drive (lib/files/cloud.ts) ──
+async function putRec(rec: VideoRec, quiet: boolean) {
+  const db = await open();
+  const tx = db.transaction("videos", "readwrite");
+  tx.objectStore("videos").put(rec);
+  await done(tx);
+  if (!quiet) filesChanged();
+}
+export async function allVideoMeta(): Promise<VideoInfo[]> {
+  const db = await open();
+  return ((await req(db.transaction("videos").objectStore("videos").getAll())) as VideoRec[]).map(info);
+}
+export async function putVideoMeta(meta: VideoMeta) {
+  const old = await getVideo(meta.id);
+  await putRec({ ...meta, ...(old?.blob ? { blob: old.blob } : {}) }, true);
+}
+export async function setVideoDrive(id: string, drive: DriveCopy) {
+  const old = await getVideo(id);
+  if (old) await putRec({ ...old, drive, updatedAt: Date.now() }, false);
+}
+export async function videoUpload(id: string) {
+  const v = await getVideo(id);
+  return v?.kind === "file" && v.blob ? { blob: v.blob, name: v.name, type: v.type || v.blob.type || "video/mp4", zip: false } : null;
+}
+export async function fillVideo(id: string, blobs: Blob[]) {
+  const v = await getVideo(id);
+  if (v && blobs[0]) await putRec({ ...v, blob: blobs[0] }, true);
 }
