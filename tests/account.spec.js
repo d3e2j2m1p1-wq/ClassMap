@@ -125,3 +125,43 @@ test('Spanish, and the phone header still fits', async ({ browser }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await ctx.close();
 });
+
+test('the account picture: choose a colour or a picture (kept on this device), every page shows it, signing out removes it', async ({ page }) => {
+  test.setTimeout(60000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await fakeGoogle(page);
+  await page.goto('/');
+  await page.locator('.sh-acct [data-acct="in"]').click();
+  const me = page.locator('.sh-acct [data-acct="me"]');
+  await expect(me).toHaveText('M');
+  await me.click();
+  // the picture in the menu has a pencil: it opens the colours and "Choose a picture…"
+  await page.locator('.sh-acct [data-acct="edit"]').click();
+  await page.locator('.sh-acct [data-acct="color"][data-c="#7353BA"]').click();
+  await expect(me).toHaveCSS('background-color', 'rgb(115, 83, 186)');
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.sh-acct [data-acct="pick"]').click();
+  await (await chooser).setFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAARklEQVR42u3OQQ0AIAwAsYEnDBAeaJhz3KBijyU9AZeOdzNqWvsUnWc0DBoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhq6Tx/M3AKGxy307AAAAABJRU5ErkJggg==', 'base64') });
+  await expect(me).toHaveClass(/pic/);
+  await expect(me).toHaveCSS('background-image', /data:image\//);
+  const look = JSON.parse(await store(page, 'cm-account-look'));
+  expect(look.email).toBe('miguel@example.com');
+  expect(look.pic.length).toBeLessThan(20000);      // made small: 128 px
+  // the apps show the same picture
+  await page.goto('/slides/');
+  await expect(page.locator('.sl-acct [data-acct="me"]')).toHaveCSS('background-image', /data:image\//);
+  // Remove picture goes back to the letter
+  await page.goto('/');
+  await me.click();
+  await page.locator('.sh-acct [data-acct="edit"]').click();
+  await page.locator('.sh-acct [data-acct="drop"]').click();
+  await expect(me).not.toHaveClass(/pic/);
+  await expect(me).toHaveText('M');
+  // signing out forgets the picture and colour too
+  await page.locator('.sh-acct [data-acct="out"]').click();
+  await page.locator('.sh-acct [data-acct="yes"]').click();
+  await expect(page.locator('.sh-acct [data-acct="in"]')).toBeVisible();
+  expect(await store(page, 'cm-account-look')).toBeNull();
+  expect(errors).toEqual([]);
+});

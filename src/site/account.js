@@ -2,7 +2,9 @@
 //  One Google sign-in for all of ClassMap (optional; only when VITE_GOOGLE_CLIENT_ID is set).
 //    • Signing in only says who you are: your email (and a name, if Google gives one) is kept in this browser
 //      ("cm-account"), so every page and app shows the same account and Google doesn't ask
-//      which account to use again. No picture is loaded, and no token is ever stored.
+//      which account to use again. Nothing is loaded from Google but the sign-in itself, and no token is ever stored.
+//    • The round account button can show a picture or a colour you choose ("cm-account-look").
+//      The picture is made small (128 px) and kept only in this browser; it is never sent anywhere.
 //    • Saving to your own Google Drive is still something you turn on in each app.
 //      The apps pass this account to Google as a hint (src/storage/drive.js, src/slides/drive.js,
 //      src/library/gdrive.js, src/storage/classroom.js) and record it after their own sign-in.
@@ -13,6 +15,7 @@
 import { GOOGLE_CLIENT_ID } from '../config.js';
 
 const KEY = 'cm-account';
+const LOOK = 'cm-account-look';   // { email, pic (a small data: URL), color }
 const APP_SYNC_KEYS = ['classmap_sync', 'cm-lib-sync'];   // Seating's and Library's Drive saving
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const json = k => { try { return JSON.parse(get(k) || 'null'); } catch { return null; } };
@@ -44,16 +47,42 @@ export function rememberAccount(email, name = '') {
 }
 
 export function forgetAccount() {
-  try { localStorage.removeItem(KEY); for (const k of APP_SYNC_KEYS) localStorage.removeItem(k); } catch { /* private mode */ }
+  try { localStorage.removeItem(KEY); localStorage.removeItem(LOOK); for (const k of APP_SYNC_KEYS) localStorage.removeItem(k); } catch { /* private mode */ }
   changed();
 }
 
 export function onAccount(fn) {
   const h = () => fn(account());
-  const s = e => { if (e.key === null || e.key === KEY) h(); };
+  const s = e => { if (e.key === null || e.key === KEY || e.key === LOOK) h(); };
   addEventListener('cm-account', h);
   addEventListener('storage', s);   // another tab signed in or out
   return () => { removeEventListener('cm-account', h); removeEventListener('storage', s); };
+}
+
+// ── Your picture or colour on the account button (this browser only) ──
+export function accountLook() {
+  const a = account(), l = json(LOOK);
+  return a && l?.email === a.email ? { pic: typeof l.pic === 'string' && l.pic.startsWith('data:image/') ? l.pic : '', color: /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '' } : { pic: '', color: '' };
+}
+export function setAccountLook(change) {
+  const a = account(); if (!a) return false;
+  const next = { ...accountLook(), ...change, email: a.email };
+  try { localStorage.setItem(LOOK, JSON.stringify(next)); } catch { return false; }   // full or private mode
+  changed();
+  return true;
+}
+// A picture file → a 128 px square (the middle of it), small enough to keep in localStorage
+export async function squarePicture(file, size = 128) {
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+  bmp.close?.();
+  const webp = c.toDataURL('image/webp', 0.85);
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.85);
 }
 
 // ── Google (only loaded after a tap on Sign in) ──
@@ -93,12 +122,14 @@ const S = {
     acct: 'Your account', note: 'Signed in on this device. Saving to your own Google Drive is something you turn on in each app.',
     out: 'Sign out on this device', sure: 'Sign out on this device? Apps that save to your Drive stop until you sign in again. Your work stays on this device, and your Drive copy stays in your Drive.',
     cancel: 'Cancel', yes: 'Sign out', failed: 'Google sign-in didn\'t work. Please try again.',
+    edit: 'Change your picture', pick: 'Choose a picture…', drop: 'Remove picture', colour: 'Colour', picNote: 'Your picture stays on this device.', picFail: 'That picture didn\'t work. Try a JPG or PNG.',
   },
   es: {
     signIn: 'Iniciar sesión', signInTitle: 'Inicia sesión con Google para usar la misma cuenta en todas las apps de ClassMap',
     acct: 'Tu cuenta', note: 'Sesión iniciada en este dispositivo. Guardar en tu propio Google Drive se activa en cada app.',
     out: 'Cerrar sesión en este dispositivo', sure: '¿Cerrar sesión en este dispositivo? Las apps que guardan en tu Drive se detienen hasta que vuelvas a iniciar sesión. Tu trabajo se queda en este dispositivo, y la copia de tu Drive se queda en tu Drive.',
     cancel: 'Cancelar', yes: 'Cerrar sesión', failed: 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
+    edit: 'Cambiar tu imagen', pick: 'Elegir una imagen…', drop: 'Quitar la imagen', colour: 'Color', picNote: 'Tu imagen se queda en este dispositivo.', picFail: 'Esa imagen no funcionó. Prueba con un JPG o PNG.',
   },
 };
 const t = k => S[document.documentElement.lang === 'es' ? 'es' : 'en'][k];
@@ -133,6 +164,20 @@ const CSS = `
 .cm-acct-menu button.cm-acct-btn { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font-family: inherit; font-weight: 800; font-size: .88rem; line-height: 1; cursor: pointer; }
 .cm-acct-menu button.cm-acct-btn.main { background: #D9485A; border-color: transparent; color: #fff; }
 .cm-acct-menu button.cm-acct-btn.wide { width: 100%; }
+.cm-acct-me.pic, .cm-acct-who i.pic { background-size: cover; background-position: center; color: transparent; }
+.cm-acct-face { position: relative; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.cm-acct-face i { width: 48px !important; height: 48px !important; font-size: 1.25rem !important; }
+.cm-acct-face .pen { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #1f2a2c; border: 1px solid rgba(0,0,0,.15); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.cm-acct-face:focus-visible { outline: 3px solid #0E8A9E; outline-offset: 2px; }
+.cm-acct-look { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(127,127,127,.1); display: grid; gap: 10px; }
+.cm-acct-look[hidden] { display: none; }
+.cm-acct-dots { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .84rem; font-weight: 800; }
+.cm-acct-dots span { margin-right: 4px; }
+.cm-acct-dots button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
+.cm-acct-dots button[aria-pressed="true"] { border-color: currentColor; }
+.cm-acct-look .cm-acct-row { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.cm-acct-look button.cm-acct-btn { min-height: 36px; padding: 0 12px; font-size: .82rem; }
+.cm-acct-look p { margin: 0 !important; font-size: .8rem !important; }
 .cm-acct-err { margin: 0 !important; color: #B3261E; font-weight: 700; }
 .cm-acct-menu.dark .cm-acct-err { color: #FFB4AB; }
 @media (max-width: 520px) { .cm-acct-in .cm-acct-label { display: none; } .cm-acct-in { width: 40px; padding: 0; justify-content: center; } }
@@ -151,7 +196,7 @@ export function mountAccount(host, { signIn = false } = {}) {
   host.dataset.acctMounted = '1';
   addCss();
   host.classList.add('cm-acct');
-  let open = false, confirm = false, error = '', busy = false;
+  let open = false, confirm = false, error = '', busy = false, editing = false, picErr = false;
 
   const render = () => {
     const a = account();
@@ -161,16 +206,35 @@ export function mountAccount(host, { signIn = false } = {}) {
         ${error ? `<div class="cm-acct-menu ${isDark() ? 'dark' : ''}" role="alert"><p class="cm-acct-err">${esc(error)}</p></div>` : ''}` : '';
       return;
     }
-    const c = colorFor(a.email);
-    host.innerHTML = `<button type="button" class="cm-acct-me" data-acct="me" style="--cm-acct:${c}" aria-haspopup="true" aria-expanded="${open}" aria-label="${esc(t('acct'))}: ${esc(a.name || a.email)}" title="${esc(a.name ? `${a.name} · ${a.email}` : a.email)}">${esc(initial(a))}</button>
+    const look = accountLook();
+    const c = look.color || colorFor(a.email);
+    const face = look.pic ? ` pic" style="background-image:url('${look.pic}')` : `" style="background:${c}`;
+    host.innerHTML = `<button type="button" class="cm-acct-me${look.pic ? ` pic" style="--cm-acct:${c};background-image:url('${look.pic}')` : `" style="--cm-acct:${c}`}" data-acct="me" aria-haspopup="true" aria-expanded="${open}" aria-label="${esc(t('acct'))}: ${esc(a.name || a.email)}" title="${esc(a.name ? `${a.name} · ${a.email}` : a.email)}">${esc(initial(a))}</button>
       ${open ? `<div class="cm-acct-menu ${isDark() ? 'dark' : ''}" role="dialog" aria-label="${esc(t('acct'))}">
-        <div class="cm-acct-who"><i style="background:${c}" aria-hidden="true">${esc(initial(a))}</i><div>${a.name ? `<b>${esc(a.name)}</b>` : ''}<span>${esc(a.email)}</span></div></div>
+        <div class="cm-acct-who"><button type="button" class="cm-acct-face" data-acct="edit" aria-expanded="${editing}" aria-label="${esc(t('edit'))}" title="${esc(t('edit'))}"><i class="${face}" aria-hidden="true">${esc(initial(a))}</i><span class="pen" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button><div>${a.name ? `<b>${esc(a.name)}</b>` : ''}<span>${esc(a.email)}</span></div></div>
+        <div class="cm-acct-look" ${editing ? '' : 'hidden'}>
+          <div class="cm-acct-dots" role="group" aria-label="${esc(t('colour'))}"><span>${esc(t('colour'))}</span>${COLORS.map(x => `<button type="button" data-acct="color" data-c="${x}" style="--c:${x}" aria-label="${x}" aria-pressed="${!look.pic && x === c}"></button>`).join('')}</div>
+          <div class="cm-acct-row"><button type="button" class="cm-acct-btn" data-acct="pick">${esc(t('pick'))}</button>${look.pic ? `<button type="button" class="cm-acct-btn" data-acct="drop">${esc(t('drop'))}</button>` : ''}</div>
+          ${picErr ? `<p class="cm-acct-err" role="alert">${esc(t('picFail'))}</p>` : `<p>${esc(t('picNote'))}</p>`}
+        </div>
         ${confirm
           ? `<p>${esc(t('sure'))}</p><div class="cm-acct-row"><button type="button" class="cm-acct-btn" data-acct="cancel">${t('cancel')}</button><button type="button" class="cm-acct-btn main" data-acct="yes">${t('yes')}</button></div>`
           : `<p>${esc(t('note'))}</p><button type="button" class="cm-acct-btn wide" data-acct="out">${t('out')}</button>`}
       </div>` : ''}`;
   };
-  const close = () => { if (!open && !error) return; open = confirm = false; error = ''; render(); };
+  const close = () => { if (!open && !error) return; open = confirm = editing = picErr = false; error = ''; render(); };
+  const choosePicture = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.addEventListener('change', async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try { picErr = !setAccountLook({ pic: await squarePicture(f) }); }
+      catch { picErr = true; }
+      open = editing = true; render();
+      host.querySelector('[data-acct="pick"]')?.focus();
+    });
+    inp.click();
+  };
 
   host.addEventListener('click', async e => {
     const b = e.target.closest('[data-acct]'); if (!b) return;
@@ -184,7 +248,11 @@ export function mountAccount(host, { signIn = false } = {}) {
       host.querySelector('button')?.focus();
       return;
     }
-    if (act === 'me') { open = !open; confirm = false; render(); if (open) host.querySelector('[data-acct="out"]')?.focus(); return; }
+    if (act === 'edit') { editing = !editing; picErr = false; render(); host.querySelector('[data-acct="edit"]')?.focus(); return; }
+    if (act === 'color') { setAccountLook({ color: b.dataset.c, pic: '' }); host.querySelector(`[data-c="${b.dataset.c}"]`)?.focus(); return; }
+    if (act === 'pick') { choosePicture(); return; }
+    if (act === 'drop') { setAccountLook({ pic: '' }); host.querySelector('[data-acct="pick"]')?.focus(); return; }
+    if (act === 'me') { open = !open; confirm = editing = picErr = false; render(); if (open) host.querySelector('[data-acct="out"]')?.focus(); return; }
     if (act === 'out') { confirm = true; render(); host.querySelector('[data-acct="cancel"]')?.focus(); return; }
     if (act === 'cancel') { confirm = false; render(); host.querySelector('[data-acct="out"]')?.focus(); return; }
     if (act === 'yes') { open = confirm = false; forgetAccount(); return; }

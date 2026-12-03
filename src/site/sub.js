@@ -8,7 +8,7 @@ if (up) {
 document.querySelectorAll('[data-year]').forEach(el => { el.textContent = new Date().getFullYear(); });
 
 // ── Contact: the message opens in the teacher's own email app (nothing goes through a server) ──
-const EMAIL = 'MiguelDavila94@gmail.com';
+const EMAIL = 'ClassMapCreate@gmail.com';
 const form = document.getElementById('contactForm');
 if (form) {
   form.addEventListener('submit', e => {

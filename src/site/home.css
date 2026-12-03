@@ -4,7 +4,7 @@
 ═══════════════════════════════════════════════ */
 
 /* ═══ HERO ═══ */
-.hero { position: relative; z-index: 1; margin-top: -76px; min-height: 880px; padding: 130px clamp(20px, 6vw, 96px) 150px; display: flex; align-items: center; overflow: hidden;
+.hero { position: relative; z-index: 1; margin-top: -90px; min-height: 894px; padding: 144px clamp(20px, 6vw, 96px) 150px; display: flex; align-items: center; overflow: hidden;
   background: radial-gradient(120% 90% at 75% 0%, rgba(255,255,255,0.14), transparent 60%), var(--hero); transition: background 0.6s; }
 .hero-blobs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .hero-blobs .blob:nth-child(1) { width: 560px; height: 560px; left: 8%; top: -20%; background: var(--b0); opacity: 0.45; }

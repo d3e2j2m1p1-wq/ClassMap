@@ -45,7 +45,7 @@ test('contact form writes an email in the teacher’s own email app', async ({ p
   await page.fill('textarea[name=message]', 'Could the timer show seconds bigger?');
   await page.getByRole('button', { name: /Write the email/ }).click();
   const mail = decodeURIComponent(await page.evaluate(() => window.__mail));
-  expect(mail).toContain('mailto:MiguelDavila94@gmail.com');
+  expect(mail).toContain('mailto:ClassMapCreate@gmail.com');
   expect(mail).toContain('subject=ClassMap: Feature idea');
   expect(mail).toContain('Could the timer show seconds bigger?');
   expect(mail).toContain('From: Ms. Rivera');
