@@ -12,18 +12,22 @@ async function start(page, { sample = false } = {}) {
 }
 const dialogTitle = page => page.locator('#shareDialog h2');
 
-test('a new device is offered Receive on the welcome screen and in "Got a code?"', async ({ page }) => {
+test('a new device is offered Receive on the welcome screen and under Send at the top', async ({ page }) => {
   const errors = await start(page);
   await page.getByRole('button', { name: /Receive your classes/ }).click();
   await expect(dialogTitle(page)).toHaveText('Receive');
   await expect(page.locator('#shCode')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#shareDialog')).toHaveCount(0);
-  await page.locator('#gotCodeInput').fill('abc234');
-  await page.getByRole('button', { name: 'Receive', exact: true }).click();
+  // the header's Send: Send or Receive
+  await page.locator('.landing-header .hdr-send').click();
+  await expect(dialogTitle(page)).toHaveText('Send or receive classes');
+  await page.locator('#shPickRecv').click();
   await expect(dialogTitle(page)).toHaveText('Receive');
+  await page.locator('#shCode').fill('abc234');
   await expect(page.locator('#shCode')).toHaveValue('ABC-234');
-  await expect(page.locator('#gotCodeInput')).toHaveValue('');
+  // the sidebar no longer has its own send card or code box
+  await expect(page.locator('.landing-classes .share-side, .landing-classes .got-code')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

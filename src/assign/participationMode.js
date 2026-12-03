@@ -7,6 +7,7 @@
 import { state, esc } from '../core/state.js';
 import { store } from '../core/store.js';
 import { showToast } from '../core/ui.js';
+import { icon } from '../ui/icons.js';
 import { addPoint, clearToday, dayPoints, recentPoints, summaryText } from '../tools/participation.js';
 import { getDay } from '../tools/attendance.js';
 import { setAttendanceMode } from './attendanceMode.js';
@@ -25,7 +26,7 @@ export function initParticipationMode() {
   btn.type = 'button';
   btn.className = 'pts-toggle';
   btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '★ <span>Points</span>';
+  btn.innerHTML = `${icon('star')}<span>Points</span>`;
   btn.onclick = () => setPointsMode(!on);
   host.appendChild(btn);
   const banner = document.createElement('div');

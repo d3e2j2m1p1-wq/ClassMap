@@ -212,7 +212,7 @@ export function startSendFlow(payload) {
       <div class="sh-codebox">
         <div class="sh-qr" aria-hidden="true">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
         <div>
-          <p>On the other device, open ClassMap and type this in <b>Got a code?</b> under the class list (or <b>Send or receive</b> → <b>Receive</b>):</p>
+          <p>On the other device, open ClassMap and choose <b>Send</b> → <b>Receive</b> at the top, then type this:</p>
           <div class="sh-code" aria-label="Code ${esc(session.code.split('').join(' '))}">${esc(formatCode(session.code))}</div>
           <p class="sh-fine">Or scan the QR code with its camera. <button class="sh-link" id="shCopy">Copy link</button></p>
           <p class="sh-fine" id="shTimer"></p>

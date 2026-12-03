@@ -46,7 +46,7 @@ export const ES = {
 
   // Make it yours
   prefsTitle: 'Hazlo tuyo', prefsSub: 'Cámbialo cuando quieras con el botón de la paleta.',
-  langLabel: 'Idioma', themeLabel: 'Tema', themeNote: 'Los temas cambian este sitio. Las apps llegarán pronto.',
+  langLabel: 'Idioma', themeLabel: 'Tema', themeNote: 'Los temas cambian este sitio y los mapas de asientos. Las otras apps llegarán pronto.',
   lookLabel: 'Apariencia', light: 'Claro', dark: 'Oscuro', system: 'Sistema',
   motionLabel: 'Movimiento', full: 'Completo', calm: 'Tranquilo', skip: 'Omitir', done: 'Listo', close: 'Cerrar',
   thClassmap: 'ClassMap', thStudio: 'Estudio', thDusk: 'Atardecer', thGrove: 'Arboleda',
@@ -55,7 +55,7 @@ export const ES = {
 export const EN_ONLY = {
   // words only the script needs (the HTML already has the English)
   prefsTitle: 'Make it yours', prefsSub: 'Change this anytime from the palette button.',
-  langLabel: 'Language', themeLabel: 'Theme', themeNote: 'Themes change this site. The apps get them soon.',
+  langLabel: 'Language', themeLabel: 'Theme', themeNote: 'Themes change this site and Seating. The other apps get them soon.',
   lookLabel: 'Appearance', light: 'Light', dark: 'Dark', system: 'System',
   motionLabel: 'Motion', full: 'Full', calm: 'Calm', skip: 'Skip', done: 'Done', close: 'Close',
   thClassmap: 'ClassMap', thStudio: 'Studio', thDusk: 'Dusk', thGrove: 'Grove',

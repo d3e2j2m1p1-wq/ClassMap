@@ -14,9 +14,19 @@ const PEOPLE = [
 ];
 const TABLES = [[27, 36], [73, 36], [27, 78], [73, 78]];
 const SEATS = [[10, 8], [66, 8], [10, 66], [66, 66]];
+// the app's line icons (src/ui/icons.js), small
+const IC = {
+  bolt: '<path d="M13 2.5L4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  print: '<path d="M6.5 9V3.5h11V9"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6.5 14h11v6.5h-11z"/>',
+  present: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M10 8.2l5 2.8-5 2.8z" fill="currentColor"/><path d="M8.5 21h7M12 17v4"/>',
+  send: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 15.5l-4.8-4.8L7 20"/>',
+};
+const ic = (n, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const T = {
-  en: { cls: 'Sample class', roster: 'Roster', rules: 'Rules', layout: 'Layout', assign: 'Assign', auto: 'Auto-Assign', clear: 'Clear Assignments', seated: 'Seated', empty: 'Empty', unplaced: 'Unplaced students', all: 'All students placed!', hint: 'Tap a name, then tap a seat — or drag it.', board: 'Board', emptySeat: 'Empty seat' },
-  es: { cls: 'Clase de ejemplo', roster: 'Lista', rules: 'Reglas', layout: 'Diseño', assign: 'Asignar', auto: 'Asignar automáticamente', clear: 'Quitar asignaciones', seated: 'Sentados', empty: 'Libres', unplaced: 'Alumnos sin asiento', all: '¡Todos tienen asiento!', hint: 'Toca un nombre y luego un asiento, o arrástralo.', board: 'Pizarra', emptySeat: 'Asiento libre' },
+  en: { cls: 'Sample class', roster: 'Roster', rules: 'Rules', layout: 'Layout', assign: 'Assign', auto: 'Auto-Assign', clear: 'Clear Assignments', pic: 'Save as picture', seated: 'Seated', empty: 'Empty', unplaced: 'Unplaced students', all: 'All students placed!', hint: 'Tap a name, then tap a seat — or drag it.', board: 'Board', emptySeat: 'Empty seat' },
+  es: { cls: 'Clase de ejemplo', roster: 'Lista', rules: 'Reglas', layout: 'Diseño', assign: 'Asignar', auto: 'Asignar automáticamente', clear: 'Quitar asignaciones', pic: 'Guardar como imagen', seated: 'Sentados', empty: 'Libres', unplaced: 'Alumnos sin asiento', all: '¡Todos tienen asiento!', hint: 'Toca un nombre y luego un asiento, o arrástralo.', board: 'Pizarra', emptySeat: 'Asiento libre' },
 };
 
 export function mountSeating(root, { tutorial = false } = {}) {
@@ -34,16 +44,18 @@ export function mountSeating(root, { tutorial = false } = {}) {
     const tray = PEOPLE.map((_, i) => i).filter(i => !placed.includes(i));
     root.innerHTML = `
       <div class="ds-top"><img src="/art/wren.webp" width="804" height="728" alt=""><b>ClassMap</b><i></i><span>${t.cls}</span>
-        <div class="ds-tabs" aria-hidden="true"><span>${t.roster}</span><span>${t.rules}</span><span>${t.layout}</span><span class="on">${t.assign}</span></div></div>
+        <div class="ds-tabs" aria-hidden="true"><span>${t.roster}</span><span>${t.rules}</span><span>${t.layout}</span><span class="on">${t.assign}</span></div>
+        <div class="ds-icons" aria-hidden="true"><i>${ic('undo')}</i><i>${ic('print')}</i><i>${ic('present')}</i><i>${ic('send')}</i></div></div>
       <div class="ds-body">
         <div class="ds-panel">
-          <div class="ds-ph"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#F5B544" stroke="#2B1D1A" stroke-width="1.6" stroke-linejoin="round"/></svg>${t.auto}</div>
-          <button type="button" class="ds-auto" data-act="auto">${t.auto}</button>
+          <div class="ds-ph">${ic('bolt')}${t.auto}</div>
+          <button type="button" class="ds-auto" data-act="auto">${ic('bolt')}${t.auto}</button>
           <button type="button" class="ds-clear" data-act="clear">${t.clear}</button>
           <div class="ds-pills"><span>${t.seated} ${placed.length}/16</span><span>${t.empty} ${16 - placed.length}</span></div>
           <div class="ds-label">${t.unplaced}</div>
           <div class="ds-tray" data-tray>${tray.map(i => chip(i, 'in-tray')).join('') || `<span class="ds-all">${t.all}</span>`}</div>
           <p class="ds-hint">${t.hint}</p>
+          <span class="ds-pic" aria-hidden="true">${ic('image')}${t.pic}</span>
         </div>
         <div class="ds-room">
           <div class="ds-board">▲ ${t.board}</div>

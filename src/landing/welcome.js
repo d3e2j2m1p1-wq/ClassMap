@@ -69,16 +69,24 @@ export function noteBackupMade() {
   updateBackupReminder();
 }
 
+// Due: there are charts, no backup for two weeks, not snoozed, and Drive saving is off
+// (with it on, the classes are already copied to the teacher's own Drive). Shown as a dot on ⚙,
+// and a note at the top of its menu.
 export function updateBackupReminder() {
-  const el = document.getElementById('backupReminder');
-  if (!el) return;
+  const dot = document.getElementById('backupReminder'), note = document.getElementById('backupNote');
+  if (!dot && !note) return;
   const last = read(LAST_BACKUP), snooze = read(SNOOZE);
   const hasCharts = store.landingData.charts.length > 0;
-  const due = hasCharts && Date.now() - last > 14 * DAY && Date.now() > snooze;
-  el.hidden = !due;
-  if (!due) return;
+  let drive = false;
+  try { drive = !!JSON.parse(localStorage.getItem('classmap_sync') || '{}').email; } catch (e) { /* none */ }
+  const due = hasCharts && !drive && Date.now() - last > 14 * DAY && Date.now() > snooze;
+  if (dot) dot.hidden = !due;
+  if (note) note.hidden = !due;
+  const gear = dot?.closest('button');
+  if (gear) gear.setAttribute('aria-label', due ? 'Settings and more (time for a backup)' : 'Settings and more');
+  if (!due || !note) return;
   const days = last ? Math.floor((Date.now() - last) / DAY) : null;
-  el.querySelector('.br-text').textContent = last
+  note.querySelector('.br-text').textContent = last
     ? `Last backup: ${days} days ago`
     : 'Your classes are only saved in this browser — keep a backup copy';
 }

@@ -28,6 +28,8 @@ import './styles/ai.css';
 import './styles/paper.css';
 import './styles/theme-switch.css';
 import './styles/mobile.css';
+import './styles/refresh.css';
+import './styles/themes.css';
 
 import { store } from './core/store.js';
 import { autoAssign, clearAssignments, toggleAssignPanel } from './assign/autoAssign.js';
@@ -36,7 +38,10 @@ import { closeViolationBanner } from './assign/rulesEngine.js';
 import { esc } from './core/state.js';
 import { closeModal, showToast } from './core/ui.js';
 import { closeMoreMenu, switchPanel, toggleMoreMenu } from './editor/panels.js';
-import { initPrint, openPresent, printChart } from './editor/present.js';
+import { initPrint, openPresent, printChart, saveChartPicture } from './editor/present.js';
+import { initIcons } from './ui/icons.js';
+import { renderTimeline } from './landing/charts.js';
+import { initThemes } from './ui/themes.js';
 import { initUndo, redo, undo } from './editor/undo.js';
 import { createSampleClass, initErrorBanner, snoozeBackupReminder } from './landing/welcome.js';
 import { renderRoster } from './editor/roster.js';
@@ -136,6 +141,7 @@ Object.assign(window, {
   openNameList,
   openPresent,
   printChart,
+  saveChartPicture,
   redo,
   removeTempRule,
   renderNameList,
@@ -175,6 +181,8 @@ document.querySelectorAll('.modal-overlay').forEach(m => {
 });
 
 initErrorBanner();
+initIcons();        // line icons in the header and panels
+initThemes();       // the colour theme from Make it yours (also in ⚙ on the home page)
 initLanguage();     // English or Spanish (🌐 on the home page)
 langButtons();
 
@@ -240,14 +248,15 @@ if ('serviceWorker' in navigator) {
 // ── Language (🌐 on the home page and in ⋯) ──
 function langButtons() {
   document.querySelectorAll('.lang-btn').forEach(b => {
-    const label = getLang() === 'es' ? '🌐 English' : '🌐 Español';
+    const word = getLang() === 'es' ? 'English' : 'Español';
     const span = b.querySelector('span');
-    (span || b).textContent = label;
+    (span || b).textContent = b.querySelector('svg') ? word : '🌐 ' + word;   // the header has a globe icon
   });
 }
 function toggleLanguage() {
   setLanguage(getLang() === 'es' ? 'en' : 'es');
   langButtons();
+  if (store.activeClassId && !document.getElementById('landing-page')?.classList.contains('hidden')) renderTimeline(store.activeClassId);   // dates in the new language
 }
 
 // ── "Try it" on the home page → a class here (same browser; nothing is sent anywhere) ──

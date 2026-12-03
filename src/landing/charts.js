@@ -2,6 +2,12 @@ import { store } from '../core/store.js';
 import { esc } from '../core/state.js';
 import { createNewChart, openChart } from './chartOpen.js';
 import { MONTHS, localDateStr, saveLandingData } from '../storage/landingData.js';
+import { chartPreview } from './chartPreview.js';
+import { icon } from '../ui/icons.js';
+import { getLang } from '../i18n/i18n.js';
+
+// "Wed, Dec 2" in the app's language (the date picker stays underneath, for changing it)
+const dayLabel = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(getLang() === 'es' ? 'es' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
 
 // ── Charts tab ──
 export function renderTimeline(classId) {
@@ -55,16 +61,22 @@ export function renderTimeline(classId) {
       const total = (cls?.students || []).length;
       const dateVal = dateOf(ch);
       card.innerHTML = `
-        <button class="chart-card-send" onclick="sendChart('${ch.id}',event)" title="Send this chart to another device or teacher" aria-label="Send chart">⇡</button>
-        <button class="chart-card-dup" onclick="duplicateChart('${ch.id}',event)" title="Copy to today" aria-label="Copy chart to today">⧉</button>
-        <button class="chart-card-del" onclick="deleteChart('${ch.id}',event)" title="Delete" aria-label="Delete chart">✕</button>
-        <div class="chart-card-date-row">
-          <input type="date" class="chart-date-input" data-chart-id="${ch.id}" value="${dateVal}" title="Edit date">
+        <div class="chart-card-pic">${chartPreview(ch.data)}</div>
+        <div class="chart-card-tools">
+          <button class="chart-card-send" onclick="sendChart('${ch.id}',event)" title="Send this chart to another device or teacher" aria-label="Send chart">${icon('send', 16)}</button>
+          <button class="chart-card-dup" onclick="duplicateChart('${ch.id}',event)" title="Copy to today" aria-label="Copy chart to today">${icon('copy', 16)}</button>
+          <button class="chart-card-del" onclick="deleteChart('${ch.id}',event)" title="Delete" aria-label="Delete chart">${icon('close', 16)}</button>
         </div>
-        <div class="chart-card-title">${esc(ch.name || 'Untitled')}</div>
-        <div class="chart-card-meta">
-          <span>👥 ${total} students</span>
-          <span>💺 ${seated} seated</span>
+        <div class="chart-card-body">
+          <div class="chart-card-title">${esc(ch.name || 'Untitled')}</div>
+          <div class="chart-card-date-row">
+            <button type="button" class="chart-date-btn" title="Change the date" data-no-i18n>${esc(dayLabel(dateVal))}</button>
+            <input type="date" class="chart-date-input" data-chart-id="${ch.id}" value="${dateVal}" tabindex="-1" aria-label="Chart date">
+          </div>
+          <div class="chart-card-meta">
+            <span>${icon('people', 14)} ${total} students</span>
+            <span>${icon('seat', 14)} ${seated} seated</span>
+          </div>
         </div>`;
       const dateInput = card.querySelector('.chart-date-input');
       dateInput.addEventListener('change', e => {
@@ -73,13 +85,17 @@ export function renderTimeline(classId) {
       });
       dateInput.addEventListener('click', e => e.stopPropagation());
       dateInput.addEventListener('mousedown', e => e.stopPropagation());
+      card.querySelector('.chart-date-btn').addEventListener('click', e => {
+        e.stopPropagation();
+        try { dateInput.showPicker(); } catch { dateInput.focus(); }
+      });
       card.addEventListener('click', () => openChart(ch));
       cardsEl.appendChild(card);
     });
 
     if (isCurrent) {
       const nc = document.createElement('div');
-      nc.className = 'new-chart-card'; nc.innerHTML = '+ New chart'; nc.onclick = createNewChart;
+      nc.className = 'new-chart-card'; nc.innerHTML = `${icon('plus', 22)}<span>New chart</span>`; nc.onclick = createNewChart;
       cardsEl.appendChild(nc);
     }
   });

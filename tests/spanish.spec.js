@@ -27,10 +27,10 @@ async function classOnHome(page, name = 'Periodo 3') {
 test('Spanish: home and chart in Spanish; names as typed; English comes back', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.locator('.landing-subtitle')).toHaveText('Tu organizador de asientos para el aula');
+  await expect(page.locator('.landing-subtitle')).toHaveText('Asientos');
   await expect(page.locator('#newClassInput')).toHaveAttribute('placeholder', 'Nombre de la clase nueva...');
   await classOnHome(page, 'Present');                       // "Present" is also a button label
-  await expect(page.locator('.ld-tab[data-tab=roster]')).toHaveText('👥 Lista');
+  await expect(page.locator('.ld-tab[data-tab=roster]')).toHaveText('Lista');
   await expect(page.locator('#landingDetailClassName')).toHaveText('Present');
   await page.locator('.ld-tab[data-tab=rules]').click();
   await page.evaluate(() => window.__cm.createNewChart());
@@ -87,10 +87,10 @@ test('Spanish follows the browser’s language the first time; the 🌐 button s
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.locator('.landing-header .lang-btn')).toHaveText('🌐 English');
+  await expect(page.locator('.landing-header .lang-btn')).toHaveText('English');
   await page.locator('.landing-header .lang-btn').click();
-  await expect(page.locator('.landing-subtitle')).toHaveText('Your classroom seating organizer');
-  await expect(page.locator('.landing-header .lang-btn')).toHaveText('🌐 Español');
+  await expect(page.locator('.landing-subtitle')).toHaveText('Seating');
+  await expect(page.locator('.landing-header .lang-btn')).toHaveText('Español');
   await ctx.close();
 });
 

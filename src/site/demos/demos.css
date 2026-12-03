@@ -33,6 +33,11 @@
 .ds-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(0,0,0,0.18); font-size: 12px; font-weight: 700; overflow: hidden; min-width: 0; }
 .ds-tabs span { padding: 5px 9px; opacity: 0.85; }
 .ds-tabs .on { border-radius: 8px; background: #FFFDF7; color: #2B1D1A; opacity: 1; font-weight: 800; }
+.ds-icons { display: flex; gap: 4px; flex: none; }
+.ds-icons i { width: 26px; height: 26px; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,0.55); border-radius: 7px; }
+.ds-auto { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ds-pic { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; margin-top: auto; border: 1.5px solid var(--d-line, rgba(43,29,26,0.2)); border-radius: 9px; font-size: 11px; font-weight: 800; color: var(--d-text2); }
+@media (max-width: 560px) { .ds-icons { display: none; } }
 .ds-body { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; }
 .ds-panel { flex: 1 1 150px; max-width: 100%; align-self: flex-start; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: var(--d-surface); border: 2px solid var(--d-ink); box-shadow: 3px 3px 0 var(--d-ink); }
 .ds-ph { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 13px; }

@@ -1,0 +1,132 @@
+/* ═══════════════════════════════════════════════
+   Seating refresh (push 3): the home header like Slides and Pixel, line icons,
+   chart cards with a picture of the room, the backup reminder in ⚙, Save as picture.
+   Loaded after the older stylesheets, so it wins where they disagree.
+═══════════════════════════════════════════════ */
+:root { --top: var(--teal); --top-line: var(--ink); }
+body:not(.light) { --top: #0A3F49; --top-line: #000; }
+
+/* ── Line icons ── */
+.ic { display: inline-block; flex-shrink: 0; vertical-align: -0.2em; }
+.btn .ic, .ld-tab .ic, .assign-float-title .ic, .att-toggle .ic, .pts-toggle .ic { margin-right: 2px; }
+.ld-tab { display: inline-flex; align-items: center; gap: 6px; }
+.assign-float-title { display: inline-flex; align-items: center; gap: 6px; }
+.assign-float-title .ic { width: 16px; height: 16px; }
+.hbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.hbtn .ic { width: 17px; height: 17px; }
+.att-toggle, .pts-toggle { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── Headers: one band colour per theme ── */
+header { background: var(--top) !important; border-bottom-color: var(--top-line) !important; }
+
+/* ── Home header: the same band as Slides and Pixel ── */
+.landing-header {
+  display: flex !important; align-items: center; gap: 10px !important; flex-wrap: nowrap !important;
+  height: 58px; padding: 0 14px 0 12px !important; flex-shrink: 0;
+  padding-left: max(12px, env(safe-area-inset-left)) !important; padding-right: max(14px, env(safe-area-inset-right)) !important;
+  background: var(--top) !important; color: #fff; border-bottom: 2.5px solid var(--top-line) !important;
+}
+.landing-logo { display: inline-flex !important; align-items: center; gap: 6px !important; margin: 0 !important; color: #fff !important; font-family: var(--font); font-weight: 900; font-size: 1.2rem !important; letter-spacing: 0; text-decoration: none; flex-shrink: 0; }
+.landing-logo-wren { width: 40px !important; height: auto; margin: -6px 0 -6px -2px !important; }
+.landing-logo .landing-subtitle { display: inline !important; margin: 0 0 0 2px !important; font: 700 1.6rem var(--hand) !important; font-style: normal !important; color: var(--aqua) !important; transform: rotate(-4deg) translateY(1px); }
+.landing-header-spacer { flex: 1; }
+.landing-links { display: flex; gap: 18px; margin-right: 6px; }
+.landing-links a { color: #fff; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; opacity: 0.92; }
+.landing-links a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; opacity: 1; }
+.landing-header-actions { position: static !important; display: flex !important; align-items: center; gap: 8px !important; flex-wrap: nowrap !important; width: auto !important; justify-content: flex-end !important; }
+#acctArea:empty { display: none; }
+.hdr-btn {
+  height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; flex-shrink: 0; cursor: pointer;
+  background: transparent; color: #fff; border: 2px solid rgba(255,255,255,0.55); border-radius: 9px; font: 800 0.84rem var(--font);
+}
+.hdr-btn:hover { background: rgba(255,255,255,0.14); border-color: #fff; }
+.hdr-btn:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.hdr-send { background: #fff; color: var(--top); border-color: #fff; }
+.hdr-send:hover { background: #fff; transform: translateY(-1px); }
+.landing-header .hdr-icon { width: 38px; height: 38px; background: transparent; color: #fff; border: 2px solid rgba(255,255,255,0.55); border-radius: 9px; box-shadow: none; }
+.landing-header .hdr-icon:hover { background: rgba(255,255,255,0.14); border-color: #fff; transform: none; box-shadow: none; }
+.landing-header .g-btn { background: #fff; border-color: #fff; }
+.landing-header .g-btn:hover { background: #fff; }
+.landing-header .g-dot { border-color: var(--top); }
+.landing-header .theme-switch { margin-left: 2px; }
+.landing-header .cm-acct-me { width: 38px; height: 38px; }
+
+/* ── ⚙ menu: the backup reminder and the colour theme ── */
+.hm-dot { position: absolute; right: -5px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #F5B544; border: 2px solid var(--top); }
+.hm-dot[hidden] { display: none; }
+.home-more-menu { min-width: 270px; }
+.hm-backup { margin: 2px 2px 6px; padding: 10px 12px; border-radius: 10px; background: var(--amber-dim); color: var(--text); }
+.hm-backup[hidden] { display: none; }
+.hm-backup p { margin: 0 0 8px; font-size: 0.82rem; font-weight: 700; line-height: 1.35; }
+.hm-backup > div { display: flex; gap: 6px; }
+.home-more-menu .hm-backup button { width: auto; padding: 6px 12px; border-radius: 8px; font: 800 0.8rem var(--font); cursor: pointer; }
+.home-more-menu .hm-backup .br-btn { background: var(--amber); color: #fff; border: 0; }
+.home-more-menu .hm-backup .br-later { background: transparent; color: var(--text2); border: 1.5px solid var(--border2); }
+.hm-themes { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px; font-weight: 800; font-size: 0.86rem; color: var(--text); }
+.hm-themes > div { display: flex; gap: 6px; }
+.hm-theme { width: 40px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); cursor: pointer; }
+.hm-theme span { display: flex; }
+.hm-theme i { width: 9px; height: 9px; border-radius: 50%; margin-left: -2px; border: 1px solid rgba(0,0,0,0.15); }
+.hm-theme i:first-child { margin-left: 0; }
+.hm-theme[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal); }
+.hm-theme:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+
+/* ── Chart cards: a picture of the room on top ── */
+.chart-cards { gap: 14px; }
+.chart-card { width: 230px; min-width: 0; max-width: none; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.chart-card-pic { height: 118px; background: var(--surface2); border-bottom: 2px solid var(--line); display: grid; place-items: center; padding: 8px; }
+.cp { width: 100%; height: 100%; display: block; }
+.cp-empty { width: 100%; height: 100%; }
+.cp-room { fill: var(--surface); stroke: var(--text3); stroke-width: 6; }
+.cp-table { fill: var(--desk); stroke: var(--desk-edge); stroke-width: 4; }
+.cp-seat { fill: var(--surface); stroke: var(--border2); stroke-width: 4; }
+.cp-seat.on { fill: var(--teal); stroke: var(--teal); }
+.cp-board { fill: var(--top); }
+.cp-teacher { fill: var(--amber); opacity: 0.7; }
+.cp-door { fill: var(--coral); }
+.cp-window { fill: var(--aqua); }
+.cp-zone { fill: none; stroke: var(--text3); stroke-width: 4; stroke-dasharray: 12 8; }
+.chart-card-body { padding: 10px 14px 12px; }
+.chart-card-title { font-size: 0.95rem; font-weight: 800; margin-bottom: 2px; }
+.chart-card-date-row { position: relative; margin-bottom: 6px; }
+.chart-date-btn { padding: 0; border: 0; background: none; color: var(--text2); font: 700 0.78rem var(--font); cursor: pointer; text-decoration: underline dotted var(--border2); text-underline-offset: 3px; }
+.chart-date-btn:hover { color: var(--text); text-decoration-color: var(--blue); }
+.chart-card-date-row .chart-date-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.chart-card-meta { gap: 12px; align-items: center; }
+.chart-card-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.chart-card-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.chart-card-tools button {
+  position: static; width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  background: var(--surface); color: var(--text2); border: 1.5px solid var(--border2); border-radius: 8px;
+  opacity: 0; transition: opacity 0.15s;
+}
+.chart-card:hover .chart-card-tools button, .chart-card:focus-within .chart-card-tools button { opacity: 1; }
+.chart-card-tools button:focus-visible { opacity: 1; outline: 2px solid var(--blue); outline-offset: 1px; }
+.chart-card-tools .chart-card-send:hover { color: var(--teal); border-color: var(--teal); }
+.chart-card-tools .chart-card-dup:hover { color: var(--blue); border-color: var(--blue); }
+.chart-card-tools .chart-card-del:hover { color: var(--rose); border-color: var(--rose); }
+@media (hover: none) { .chart-card-tools button { opacity: 1; } }
+.new-chart-card { width: 160px; min-height: 196px; flex-direction: column; font-weight: 800; }
+
+/* ── Save as picture (Auto-Assign panel) ── */
+.pic-share { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pic-share .btn { width: 100%; justify-content: center; }
+.pic-share p { margin: 6px 0 0; font-size: 0.7rem; color: var(--text3); line-height: 1.35; }
+.pic-view { position: fixed !important; left: -20000px !important; top: 0 !important; width: 1400px !important; height: 900px !important; z-index: -1 !important; }
+
+/* ── Phones ── */
+@media (max-width: 860px) { .landing-links { display: none; } }
+@media (max-width: 700px) {
+  .landing-header { gap: 6px !important; padding-bottom: 0 !important; }
+  .landing-logo > span, .landing-logo .landing-subtitle { display: none !important; }
+  .landing-header-actions { gap: 6px !important; }
+  .hdr-btn { width: 38px; padding: 0; justify-content: center; }
+  .hdr-btn span { display: none; }
+  .landing-header .theme-switch { width: 70px; height: 32px; }
+  /* someone new sees the welcome before an empty class list */
+  #landing-page.no-classes .landing-detail { order: -1; min-height: 0; }
+  #landing-page.no-classes .landing-classes { max-height: none; border-top: 1px solid var(--border); }
+  .chart-card { width: 100%; }
+  .chart-cards { flex-direction: column; }
+  .new-chart-card { width: 100%; min-height: 64px; flex-direction: row; }
+}

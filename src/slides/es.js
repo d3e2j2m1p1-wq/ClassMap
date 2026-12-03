@@ -950,6 +950,7 @@ export default {
   "ClassMap seating charts": "los planos de asientos de ClassMap",
   "another app": "otra aplicación",
   "open ClassMap and type the code in Got a code? under the class list": "abre ClassMap y escribe el código en ¿Tienes un código?, debajo de la lista de clases",
+  "open ClassMap and choose Send → Receive at the top": "abre ClassMap y elige Enviar → Recibir arriba",
   "open ClassMap Pixel and choose Send or receive → Receive": "abre ClassMap Pixel y elige Enviar o recibir → Recibir",
   "open ClassMap Notes and choose Send or receive (at the top of any page) → Receive": "abre ClassMap Notes y elige Enviar o recibir (arriba en cualquier página) → Recibir",
   "open ClassMap Slides and choose Receive (under Your decks)": "abre ClassMap Slides y elige Recibir (en Tus presentaciones)",

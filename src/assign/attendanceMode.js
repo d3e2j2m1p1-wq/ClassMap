@@ -8,6 +8,7 @@
 import { state, esc } from '../core/state.js';
 import { store } from '../core/store.js';
 import { showToast } from '../core/ui.js';
+import { icon } from '../ui/icons.js';
 import { clearDay, cycleStatus, getDay, summaryText } from '../tools/attendance.js';
 
 let on = false;
@@ -22,7 +23,7 @@ export function initAttendanceMode() {
   btn.type = 'button';
   btn.className = 'att-toggle';
   btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '✓ <span>Attendance</span>';
+  btn.innerHTML = `${icon('check')}<span>Attendance</span>`;
   btn.onclick = () => setAttendanceMode(!on);
   host.appendChild(btn);
   const banner = document.createElement('div');

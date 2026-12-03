@@ -114,7 +114,7 @@ test('pixel: a seating chart sender and a Pixel receiver are told to use the rig
   await receive(P.page, code);
   await expect(P.page.locator('.px-share-err')).toContainText('sent from ClassMap seating charts');
   await expect(S.locator('#shareDialog')).toContainText('receiving in ClassMap Pixel');
-  await expect(S.locator('#shareDialog')).toContainText('Got a code?');
+  await expect(S.locator('#shareDialog')).toContainText('choose Send → Receive at the top');
   expect([...sErr, ...P.errors]).toEqual([]);
   await sctx.close(); await P.ctx.close();
 });

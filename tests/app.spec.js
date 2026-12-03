@@ -1268,8 +1268,15 @@ test('first run: welcome card, then "Try a sample class" opens a seated chart', 
 test('backup reminder shows until you back up or snooze', async ({ page }) => {
   await homeWithChart(page);
   await page.evaluate(() => window.__cm.showLanding());
-  await expect(page.locator('#backupReminder')).toBeVisible();
+  // a dot on ⚙, and a note at the top of its menu
+  await expect(page.locator('#homeMore #backupReminder')).toBeVisible();
+  await page.locator('#homeMore [aria-haspopup]').click();
+  await expect(page.locator('#backupNote')).toContainText('only saved in this browser');
   await page.getByRole('button', { name: 'Later' }).click();
+  await expect(page.locator('#backupReminder')).toBeHidden();
+  await expect(page.locator('#backupNote')).toBeHidden();
+  // saving to Drive counts as a backup: no reminder
+  await page.evaluate(() => { localStorage.removeItem('classmap_backup_snooze'); localStorage.setItem('classmap_sync', JSON.stringify({ email: 'teacher@example.com' })); window.__cm.updateBackupReminder(); });
   await expect(page.locator('#backupReminder')).toBeHidden();
 });
 

@@ -1,0 +1,56 @@
+/* ═══════════════════════════════════════════════
+   Colour themes (the website's "Make it yours"): Studio, Dusk and Grove.
+   ClassMap is the default (base.css). Each theme has a light and a dark set;
+   light / dark is still the lens (body.light). The theme sits on <html data-theme>.
+═══════════════════════════════════════════════ */
+
+/* ── Studio: graphite and blue ── */
+[data-theme="studio"] body.light {
+  --top: #1E1E21; --top-line: #1E1E21;
+  --teal: #0A6FE0; --blue: #0A63C9; --blue-dim: #E3EEFC; --coral: #5AA0FF; --aqua: #8EC1FF; --cream: #FFFFFF;
+  --ink: #1E1E21; --line: #1E1E21; --pop: #1E1E21;
+  --bg: #F3F3F6; --surface: #FFFFFF; --surface2: #F6F6F8; --surface3: #ECECF0; --border: #DCDCE2; --border2: #C2C2CA;
+  --text: #1E1E21; --text2: #4D4D55; --text3: #6E6E77;
+  --desk: #EDEDF0; --desk-edge: #1E1E21;
+}
+[data-theme="studio"] body:not(.light) {
+  --top: #161618; --top-line: #000;
+  --teal: #0A6FE0; --blue: #2C7BE5; --blue-dim: #14243A; --coral: #5AA0FF; --aqua: #8EC1FF;
+  --bg: #111113; --surface: #1C1C1F; --surface2: #222226; --surface3: #2A2A2F; --border: #333338; --border2: #45454C;
+  --text: #F2F2F4; --text2: #B4B4BA; --text3: #8A8A92; --line: #F2F2F4;
+  --desk: rgba(255,255,255,0.05); --desk-edge: #55555C;
+}
+
+/* ── Dusk: plum and rose ── */
+[data-theme="dusk"] body.light {
+  --top: #4B394C; --top-line: #3A2C3B;
+  --teal: #A94F97; --blue: #9A4689; --blue-dim: #F6E3F0; --coral: #E07A9E; --aqua: #F2C6E4; --cream: #FFFAF9;
+  --ink: #3A2C3B; --line: #3A2C3B; --pop: #3A2C3B;
+  --bg: #F7EDEC; --surface: #FFFAF9; --surface2: #FBF1F0; --surface3: #F0E1E0; --border: #E6D2D3; --border2: #CDB1B4;
+  --text: #3A2C3B; --text2: #64505F; --text3: #85707F;
+  --desk: #F2E3E2; --desk-edge: #3A2C3B;
+}
+[data-theme="dusk"] body:not(.light) {
+  --top: #2E222F; --top-line: #000;
+  --teal: #A94F97; --blue: #B85AA6; --blue-dim: #3A2537; --coral: #E07A9E; --aqua: #F2C6E4;
+  --bg: #1D151E; --surface: #2A1F2B; --surface2: #312533; --surface3: #3A2C3B; --border: #4A3A4B; --border2: #5E4A5F;
+  --text: #F5E9F1; --text2: #D3BCCD; --text3: #A68DA0; --line: #F5E9F1;
+  --desk: rgba(255,255,255,0.05); --desk-edge: #6E5870;
+}
+
+/* ── Grove: forest and clay ── */
+[data-theme="grove"] body.light {
+  --top: #2C3A2E; --top-line: #2C3A2E;
+  --teal: #5E7350; --blue: #556948; --blue-dim: #E6EBDD; --coral: #C46D4E; --aqua: #DACAB3; --cream: #FFFEF8;
+  --ink: #2C3A2E; --line: #2C3A2E; --pop: #2C3A2E;
+  --bg: #F4F1E6; --surface: #FFFEF8; --surface2: #F7F4EA; --surface3: #EFEBDD; --border: #DDD7C4; --border2: #C5BC9F;
+  --text: #2C3A2E; --text2: #4F5A49; --text3: #717A68;
+  --desk: #EFE6D3; --desk-edge: #2C3A2E;
+}
+[data-theme="grove"] body:not(.light) {
+  --top: #1B241C; --top-line: #000;
+  --teal: #5E7350; --blue: #6B8A5A; --blue-dim: #1F2A1F; --coral: #D98A6C; --aqua: #DACAB3;
+  --bg: #131913; --surface: #1D251E; --surface2: #222B23; --surface3: #29332A; --border: #344035; --border2: #465446;
+  --text: #F1EEE3; --text2: #C5CABB; --text3: #979D8A; --line: #F1EEE3;
+  --desk: rgba(255,255,255,0.05); --desk-edge: #5A6A58;
+}

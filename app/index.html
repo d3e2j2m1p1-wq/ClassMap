@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<script>/* the colour theme from Make it yours, before anything draws */ try { var th = localStorage.getItem('cm-site-theme'); if (/^(studio|dusk|grove)$/.test(th)) document.documentElement.dataset.theme = th; } catch (e) {}</script>
 </head>
 <body>
 
@@ -51,15 +52,15 @@
   </div>
 
   <div class="header-actions">
-    <button class="hbtn hbtn-ghost hbtn-icon" id="undoBtn" onclick="undo()" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-    <button class="hbtn hbtn-ghost hbtn-icon" id="redoBtn" onclick="redo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-    <button class="hbtn hbtn-ghost" onclick="printChart()" title="Print this chart" aria-label="Print">🖨<span class="hb-label"> Print</span></button>
-    <button class="hbtn hbtn-ghost" onclick="openPresent()" title="Show the chart full screen, for the projector" aria-label="Present">▶<span class="hb-label"> Present</span></button>
-    <button class="hbtn hbtn-ghost hb-send" onclick="sendCurrentChart()" title="Send this chart to another device or teacher" aria-label="Send this chart">⇡<span class="hb-label"> Send</span></button>
-    <button class="hbtn hbtn-ghost hb-home" onclick="goHome()" aria-label="Home">🏠<span class="hb-label"> Home</span></button>
+    <button class="hbtn hbtn-ghost hbtn-icon" id="undoBtn" onclick="undo()" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i data-ic="undo"></i></button>
+    <button class="hbtn hbtn-ghost hbtn-icon" id="redoBtn" onclick="redo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><i data-ic="redo"></i></button>
+    <button class="hbtn hbtn-ghost" onclick="printChart()" title="Print this chart" aria-label="Print"><i data-ic="print"></i><span class="hb-label"> Print</span></button>
+    <button class="hbtn hbtn-ghost" onclick="openPresent()" title="Show the chart full screen, for the projector" aria-label="Present"><i data-ic="present"></i><span class="hb-label"> Present</span></button>
+    <button class="hbtn hbtn-ghost hb-send" onclick="sendCurrentChart()" title="Send this chart to another device or teacher" aria-label="Send this chart"><i data-ic="send"></i><span class="hb-label"> Send</span></button>
+    <button class="hbtn hbtn-ghost hb-home" onclick="goHome()" aria-label="Home"><i data-ic="home"></i><span class="hb-label"> Home</span></button>
     <button class="theme-switch hb-theme" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
     <div class="tool-dd" id="moreDD" onmouseleave="this.classList.remove('suppress')">
-      <button class="hbtn hbtn-ghost hbtn-icon" onclick="toggleMoreMenu(event)" title="More" aria-label="More options">⋯</button>
+      <button class="hbtn hbtn-ghost hbtn-icon" onclick="toggleMoreMenu(event)" title="More" aria-label="More options"><i data-ic="more"></i></button>
       <div class="tool-menu more-menu"><div class="tm-inner">
         <button class="tm-item" onclick="openTools('picker');closeMoreMenu()"><span>🎲 Name picker</span><small>full screen, for the projector</small></button>
         <button class="tm-item" onclick="openTools('groups');closeMoreMenu()"><span>👥 Group maker</span><small>groups for an activity</small></button>
@@ -246,7 +247,7 @@
     <!-- Floating control panel -->
     <div class="assign-float-panel" id="assignFloatPanel">
       <div class="assign-float-header" onclick="toggleAssignPanel()">
-        <span class="assign-float-title">⚡ Auto-Assign</span>
+        <span class="assign-float-title"><i data-ic="bolt"></i>Auto-Assign</span>
         <span class="assign-float-chevron" id="assignChevron">▲</span>
       </div>
       <div class="assign-float-body">
@@ -265,7 +266,7 @@
           <label style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:var(--text2);margin-bottom:8px;cursor:pointer;" title="Students who sat in the same group in this class's last 3 charts are split up when possible">
             <input type="checkbox" id="assignAvoidRepeats" checked> Avoid partners from the last 3 charts
           </label>
-          <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="autoAssign()">⚡ Auto-Assign</button>
+          <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="autoAssign()"><i data-ic="bolt"></i>Auto-Assign</button>
           <button class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;margin-top:6px;" onclick="clearAssignments()">Clear Assignments</button>
           <div class="assign-stats-row" style="margin-top:10px;">
             <div class="stat-pill">Seated <span id="assignSeated">0</span>/<span id="assignTotal">0</span></div>
@@ -276,9 +277,9 @@
             <p class="unplaced-hint">Tap a name, then tap a seat — or drag it. Tap a seated student for ✕ (unseat) and 📌 Pin (stays put when auto-assigning).</p>
             <div class="unplaced-chips-float" id="unplacedChips"></div>
           </div>
-          <div class="screenshot-tip">
-            📸 <strong>To share:</strong> collapse this panel, then screenshot
-            <span class="screenshot-shortcut">Win: <kbd>&#x229E;+Shift+S</kbd> &nbsp; Mac: <kbd>⌘+Shift+4</kbd></span>
+          <div class="pic-share">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="saveChartPicture()"><i data-ic="image"></i>Save as picture</button>
+            <p>A picture of the chart to share, or to put in a slide.</p>
           </div>
         </div>
       </div>
@@ -287,7 +288,7 @@
     <!-- Right: the class's roster and rules, editable without leaving the chart -->
     <div class="assign-float-panel class-side-panel" id="classSidePanel" hidden>
       <div class="assign-float-header" onclick="toggleClassPanel()">
-        <span class="assign-float-title">👥 Class</span>
+        <span class="assign-float-title"><i data-ic="people"></i>Class</span>
         <span class="assign-float-chevron">▲</span>
       </div>
       <div class="assign-float-body">
@@ -335,38 +336,40 @@
 ════════════════════════════════ -->
 <div id="landing-page">
   <div class="landing-header">
-    <span class="landing-sprig-wrap" aria-hidden="true"><img class="landing-sprig" src="/art/sprig.webp" width="560" height="584" alt=""></span>
     <a class="landing-logo" href="/" title="Go to the ClassMap website">
-      <img class="landing-logo-wren" src="/art/wren.webp" width="804" height="728" alt="">
-      ClassMap
+      <img class="landing-logo-wren" src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em class="landing-subtitle">Seating</em>
     </a>
-    <div class="landing-subtitle">Your classroom seating organizer</div>
-    <div class="landing-header-actions" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+    <div class="landing-header-spacer"></div>
+    <nav class="landing-links" aria-label="ClassMap apps">
+      <a href="/notes/">Notes</a>
+      <a href="/slides/">Slides</a>
+      <a href="/library/">Library</a>
+      <a href="/pixel/">Pixel</a>
+    </nav>
+    <div class="landing-header-actions">
+      <button type="button" class="hdr-btn hdr-send" onclick="openShare()" aria-label="Send or receive classes" title="Send classes and charts to another device or teacher, or receive them with a code"><i data-ic="send"></i><span>Send</span></button>
       <div id="acctArea"></div>
       <div id="syncArea" class="sync-area"></div>
-      <button class="btn btn-ghost btn-sm lang-btn" onclick="toggleLanguage()" data-no-i18n title="Español / English">🌐 Español</button>
+      <button type="button" class="hdr-btn lang-btn" onclick="toggleLanguage()" data-no-i18n title="Español / English"><i data-ic="globe"></i><span>Español</span></button>
       <div class="home-more" id="homeMore">
-        <button class="hdr-icon gear-btn" onclick="toggleHomeMore(event)" aria-haspopup="true" aria-expanded="false" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.2 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
+        <button class="hdr-icon gear-btn" onclick="toggleHomeMore(event)" aria-haspopup="true" aria-expanded="false" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.2 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg><i class="hm-dot" id="backupReminder" hidden></i></button>
         <div class="home-more-menu" role="menu" hidden>
+          <div class="hm-backup" id="backupNote" hidden><p class="br-text"></p><div><button type="button" class="br-btn" onclick="closeHomeMore();exportEverything()">Back up now</button><button type="button" class="br-later" onclick="snoozeBackupReminder()">Later</button></div></div>
           <button role="menuitem" onclick="closeHomeMore();exportEverything()"><span>⬇ Back up everything</span><small>every class and chart in one file</small></button>
           <button role="menuitem" onclick="closeHomeMore();document.getElementById('restoreFile').click()"><span>📂 Import file</span><small>a chart file or a full backup</small></button>
           <button role="menuitem" onclick="closeHomeMore();openNameList()"><span>📖 Name list</span><small>names learned for sorting</small></button>
+          <div class="hm-themes" role="group" aria-label="Colour theme"><span>Theme</span><div id="hmThemes"></div></div>
           <div class="home-more-sep" role="separator"></div>
           <a role="menuitem" href="/"><span>🌐 ClassMap website</span><small>the home page</small></a>
           <a role="menuitem" href="/guides/"><span>📘 Guides</span><small>seating ideas and how-tos</small></a>
           <a role="menuitem" href="/contact/"><span>✉ Contact</span><small>questions, bugs and ideas</small></a>
         </div>
       </div>
-      <button class="theme-switch lg" id="themeSwitchHome" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
+      <button class="theme-switch" id="themeSwitchHome" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
     </div>
     <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="restoreEverything(this)">
   </div>
 
-  <div class="backup-reminder" id="backupReminder" hidden>
-    <span class="br-text"></span>
-    <button type="button" class="br-btn" onclick="exportEverything()">Back up now</button>
-    <button type="button" class="br-later" onclick="snoozeBackupReminder()">Later</button>
-  </div>
 
   <div class="landing-body">
     <!-- Class list -->
@@ -380,13 +383,6 @@
         <button class="btn btn-primary btn-sm" onclick="addLandingClass()">Add</button>
       </div>
       <button type="button" class="gc-import-btn" onclick="openClassroomImport()" hidden><span class="gc-mark" aria-hidden="true">▦</span> Import from Google Classroom</button>
-      <button class="share-btn share-side" onclick="openShare()" title="Send classes and charts to another device or teacher, or receive them — no files, no accounts">
-        <img src="/art/wren-card.webp" width="600" height="495" alt=""><span><b>Send or receive classes</b><small>to a device or teacher</small></span>
-      </button>
-      <form class="got-code" onsubmit="event.preventDefault();openReceive(this.code.value);this.reset()" autocomplete="off">
-        <label for="gotCodeInput">Got a code?</label>
-        <div><input id="gotCodeInput" name="code" maxlength="7" placeholder="ABC-123" autocapitalize="characters" spellcheck="false"><button class="btn btn-ghost btn-sm" type="submit">Receive</button></div>
-      </form>
     </div>
 
     <!-- Class detail panel — Charts / Roster / Rules tabs -->
@@ -418,13 +414,13 @@
         <div class="landing-detail-header">
           <span class="landing-detail-classname" id="landingDetailClassName"></span>
           <div class="landing-detail-tabs">
-            <button class="ld-tab active" data-tab="charts" onclick="switchLandingTab('charts',this)">📋 Charts</button>
-            <button class="ld-tab" data-tab="roster" onclick="switchLandingTab('roster',this)">👥 Roster</button>
-            <button class="ld-tab" data-tab="rules" onclick="switchLandingTab('rules',this)">📌 Rules</button>
-            <button class="ld-tab" data-tab="tools" onclick="switchLandingTab('tools',this)">🧰 Tools</button>
+            <button class="ld-tab active" data-tab="charts" onclick="switchLandingTab('charts',this)"><i data-ic="charts"></i>Charts</button>
+            <button class="ld-tab" data-tab="roster" onclick="switchLandingTab('roster',this)"><i data-ic="roster"></i>Roster</button>
+            <button class="ld-tab" data-tab="rules" onclick="switchLandingTab('rules',this)"><i data-ic="rules"></i>Rules</button>
+            <button class="ld-tab" data-tab="tools" onclick="switchLandingTab('tools',this)"><i data-ic="tools"></i>Tools</button>
           </div>
-          <button class="btn btn-ghost btn-sm ld-send" onclick="sendClass()" title="Send this class and its charts to another device or teacher">⇡ Send class</button>
-          <button class="btn btn-primary btn-sm" onclick="createNewChart()">+ New Chart</button>
+          <button class="btn btn-ghost btn-sm ld-send" onclick="sendClass()" title="Send this class and its charts to another device or teacher"><i data-ic="send"></i>Send class</button>
+          <button class="btn btn-primary btn-sm" onclick="createNewChart()"><i data-ic="plus"></i>New chart</button>
         </div>
 
         <!-- Charts tab -->

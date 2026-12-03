@@ -108,6 +108,37 @@ export function closePresent() {
   setPresenting(false);
 }
 
+// ── Save as picture: the same clean copy as Present, as a PNG to share or put in a slide ──
+export async function saveChartPicture() {
+  if (!editorOpen()) return;
+  if (!state.layoutItems.length) { showToast('Build a layout first'); return; }
+  flushSave();
+  const { name, date } = chartTitle();
+  const v = document.createElement('div');
+  v.className = 'present-view pic-view';
+  v.innerHTML = `<div class="present-bar"><div class="present-title">${esc(name)}<span>${esc(date)}</span></div></div><div class="present-stage"></div>`;
+  const stage = v.querySelector('.present-stage');
+  const chart = cloneChart();
+  stage.appendChild(chart);
+  document.body.appendChild(v);
+  fitInto(chart, stage, 2.5);
+  try {
+    const { domToBlob } = await import('modern-screenshot');
+    const blob = await domToBlob(v, { scale: 2, backgroundColor: getComputedStyle(v).backgroundColor });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name} ${date}`.replace(/[\\/:*?"<>|]+/g, '').trim() + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('Picture saved');
+  } catch (e) {
+    console.warn('picture:', e);
+    showToast("Couldn't make the picture here. Try Print, then Save as PDF.");
+  } finally {
+    v.remove();
+  }
+}
+
 // ── Print ──
 function describeRule(r) {
   const a = esc(r.studentA || ''), b = esc(r.studentB || '');

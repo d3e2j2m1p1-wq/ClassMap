@@ -101,7 +101,7 @@ const NET = "Couldn't reach ClassMap's sharing service. Check the internet conne
 
 // Which app is on each end. Older copies of the seating app don't say, which counts as seating charts.
 export const APPS = {
-  seating: { name: 'ClassMap seating charts', where: 'open ClassMap and type the code in Got a code? under the class list' },
+  seating: { name: 'ClassMap seating charts', where: 'open ClassMap and choose Send → Receive at the top' },
   pixel: { name: 'ClassMap Pixel', where: 'open ClassMap Pixel and choose Send or receive → Receive' },
   notes: { name: 'ClassMap Notes', where: 'open ClassMap Notes and choose Send or receive (at the top of any page) → Receive' },
   slides: { name: 'ClassMap Slides', where: 'open ClassMap Slides and choose Receive (under Your decks)' },
