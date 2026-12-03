@@ -1,4 +1,5 @@
-// The home page: the hero, the seating story, Try it, little tools, and carrying names into the app
+// The home page: the glass hero over the teacher, the panels ("What's inside") with frozen demos,
+// the scroll effects, and "Make it yours" (language, theme, light / dark, motion)
 import { test, expect } from '@playwright/test';
 
 function watch(page) {
@@ -6,50 +7,62 @@ function watch(page) {
   page.on('pageerror', e => errors.push(String(e)));
   return errors;
 }
-const scrollThrough = async (page, sel, f) => {
-  await page.evaluate(([sel, f]) => {
-    const el = document.querySelector(sel);
-    scrollTo(0, el.offsetTop + (el.offsetHeight - innerHeight) * f);
-  }, [sel, f]);
-  await page.waitForTimeout(300);
-};
+// most tests skip the first-visit card so it doesn't sit over the page
+const seen = page => page.addInitScript(() => { try { localStorage.setItem('cm-welcome-seen', '1'); } catch { /* none */ } });
 
-test('home page loads with no errors and builds the room as you scroll', async ({ page }) => {
+test('home page loads with no errors: hero, Apps button, eight panels and five frozen demos', async ({ page }) => {
   const errors = watch(page);
+  await seen(page);
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('seating charts');
-  await expect(page.locator('.room .name')).toHaveCount(16);
-  await scrollThrough(page, '.builder', 0.05);
-  await expect(page.locator('.steps li.on')).toHaveAttribute('data-step', '0');
-  await scrollThrough(page, '.builder', 0.7);
-  await expect(page.locator('.steps li.on')).toHaveAttribute('data-step', '2');
-  await expect(page.locator('.name.clash')).toHaveCount(2);
-  await scrollThrough(page, '.builder', 1);
-  await expect(page.locator('.steps li.on')).toHaveAttribute('data-step', '3');
-  await expect(page.locator('.name.clash')).toHaveCount(0);
-  // Owen and Max swapped: Owen now sits at the last table
-  const [owen, liam] = await Promise.all(['Owen', 'Liam'].map(n => page.locator('.room .name', { hasText: n }).boundingBox()));
-  expect(Math.abs(owen.y - liam.y)).toBeGreaterThan(50);
+  await expect(page.locator('h1')).toContainText('stay on your device');
+  await expect(page.locator('.sh-apps')).toHaveAttribute('href', 'apps/');
+  await expect(page.locator('.pn')).toHaveCount(8);
+  await expect(page.locator('.shot-host.dm')).toHaveCount(5);
+  // the pictures are copies of the demos, not working apps
+  for (const host of await page.locator('.shot-host').all()) {
+    expect(await host.evaluate(el => el.inert)).toBe(true);
+  }
+  await expect(page.locator('.shot-host[data-demo="seating"] .ds-seat')).toHaveCount(16);
+  // every app has its panel, a way to try it and a way to open it
+  for (const [id, href] of [['seating', 'app/'], ['notes', 'notes/'], ['slides', 'slides/'], ['library', 'library/#/books'], ['pixel', 'pixel/']]) {
+    await expect(page.locator(`#${id} a[href="apps/#${id}"]`)).toBeVisible();
+    await expect(page.locator(`#${id} a[href="${href}"]`)).toBeVisible();
+  }
+  const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter(i => i.complete && !i.naturalWidth).map(i => i.src));
+  expect(broken).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('hero: Notes and seating charts come first, and the things around the teacher drift as you scroll', async ({ page }) => {
+test('hero: the things around the teacher drift as you scroll and the glass box tilts with the mouse', async ({ page }) => {
   const errors = watch(page);
+  await seen(page);
   await page.goto('/');
-  await expect(page.locator('.app-card a[href="notes/"]')).toBeVisible();
-  await expect(page.locator('.app-card a[href="app/"]')).toBeVisible();
-  await expect(page.locator('.hero-art [data-depth]')).toHaveCount(17);
-  // every picture in the hero loads
-  const broken = await page.evaluate(() => [...document.querySelectorAll('.hero-art img')].filter(i => !i.complete || !i.naturalWidth).map(i => i.src));
-  expect(broken).toEqual([]);
-  const cal = page.locator('.hl-calendar');
-  const before = await cal.evaluate(el => el.style.transform);
+  await expect(page.locator('.hero .hl')).toHaveCount(17);
+  const cal = page.locator('.hero .hl').nth(6);              // the calendar, on the right
   await page.evaluate(() => scrollTo(0, 300));
-  await expect.poll(() => cal.evaluate(el => el.style.transform)).not.toBe(before);
-  // the calendar sits on the right, so it drifts right and up
-  const m = (await cal.evaluate(el => el.style.transform)).match(/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/);
-  expect(+m[1]).toBeGreaterThan(0);
-  expect(+m[2]).toBeLessThan(0);
+  await expect.poll(() => cal.evaluate(el => el.style.transform), { timeout: 10000 }).toMatch(/translate3d/);
+  // it sits on the right, so it drifts right and up
+  await expect.poll(async () => {
+    const m = (await cal.evaluate(el => el.style.transform)).match(/translate3d\((-?[\d.]+)px,\s*(-?[\d.]+)px/);
+    return m && +m[1] > 0 && +m[2] < 0;
+  }, { timeout: 10000 }).toBe(true);
+  await page.evaluate(() => scrollTo(0, 0));
+  const box = await page.locator('.hero').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.3);
+  await expect.poll(() => page.locator('.glass').evaluate(el => el.style.transform), { timeout: 10000 }).toContain('rotateY');
+  expect(errors).toEqual([]);
+});
+
+test('what\'s inside: pictures drift in their panels, decorations float and the plane flies down its trail', async ({ page }) => {
+  const errors = watch(page);
+  await seen(page);
+  await page.goto('/');
+  const shot = page.locator('#notes .pn-shot');
+  await shot.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 200));
+  await expect.poll(() => shot.evaluate(el => el.style.translate), { timeout: 10000 }).toMatch(/px/);
+  await expect.poll(() => page.locator('.fl img').nth(4).evaluate(el => el.style.transform), { timeout: 10000 }).toMatch(/translate3d/);
+  await expect.poll(() => page.locator('.plane').evaluate(el => el.style.opacity), { timeout: 10000 }).toBe('1');
   expect(errors).toEqual([]);
 });
 
@@ -61,40 +74,49 @@ test('home page makes no requests to other sites', async ({ page }) => {
   expect(outside).toEqual([]);
 });
 
-test('little tools: name picker, timer, voice level', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const seen = new Set();
-  for (let i = 0; i < 8; i++) { await page.click('#toyPick'); seen.add(await page.locator('#toyName').textContent()); }
-  expect(seen.size).toBe(8);                         // everyone once before anyone repeats
-  await page.click('#toyTimer');
-  await expect(page.locator('#toyTime')).toHaveText('0:59', { timeout: 2500 });
-  await page.click('#toyTimer');
-  await expect(page.locator('#toyTimer')).toHaveText('Resume');
-  await page.click('.toy-levels button[data-v="2"]');
-  await expect(page.locator('#toyVoice')).toContainText('Table talk');
-});
-
-test('Try it seats the names and carries them into the app as a class', async ({ page }) => {
+test('Make it yours: shows once, and language, theme, light / dark and motion stick', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/');
-  await page.fill('#tryNames', 'Ava Lopez\nLiam Chen\nMia Patel\nChen, Noah\nZoe Rivera');
-  await page.click('#tryMake');
-  await expect(page.locator('.try-table')).toHaveCount(2);
-  await expect(page.locator('.try-table i:not(.empty)')).toHaveCount(5);
-  await expect(page.locator('#tryGo')).toBeVisible();
-  await page.click('#tryGo');
-  await page.waitForFunction(() => window.__classmapStarted);
-  const cls = await page.evaluate(() => window.__cm.store.landingData.classes.at(-1));
-  expect(cls.name).toBe('My class');
-  expect(cls.students.map(s => s.name)).toEqual(['Ava Lopez', 'Liam Chen', 'Mia Patel', 'Noah Chen', 'Zoe Rivera']);
-  await expect(page.locator('.ld-tab[data-tab="roster"]')).toHaveClass(/active/);
-  expect(await page.evaluate(() => localStorage.getItem('cm-handoff'))).toBeNull();
-  // opening the app again does not make a second class
+  const card = page.locator('.mi-card');
+  await expect(card).toBeVisible({ timeout: 8000 });
+  await card.locator('[data-lang="es"]').click();
+  await expect(page.locator('h1')).toContainText('se quedan en tu dispositivo');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(card.locator('h2')).toHaveText('Hazlo tuyo');
+  await card.locator('[data-theme-pick="grove"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
+  await card.locator('[data-look="dark"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'dark');
+  await card.locator('[data-motion="calm"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-calm', '1');
+  await card.locator('.mi-done').click();
+  await expect(card).toBeHidden();
+  // the apps share the language and light / dark settings
+  expect(await page.evaluate(() => [localStorage.getItem('cm-lang'), localStorage.getItem('classmap_theme'), localStorage.getItem('cm-site-theme'), localStorage.getItem('cm-motion')])).toEqual(['es', 'dark', 'grove', 'calm']);
   await page.reload();
-  await page.waitForFunction(() => window.__classmapStarted);
-  expect(await page.evaluate(() => window.__cm.store.landingData.classes.length)).toBe(1);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
+  await expect(page.locator('h1')).toContainText('se quedan');
+  await page.waitForTimeout(2000);
+  await expect(card).toHaveCount(0);                       // not again on the second visit
+  // the palette button opens it again; English puts the English back
+  await page.locator('[data-prefs]').click();
+  await page.locator('.mi-card [data-lang="en"]').click();
+  await expect(page.locator('h1')).toContainText('stay on your device');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mi-card')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('Calm motion: nothing moves as you scroll', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('cm-welcome-seen', '1'); localStorage.setItem('cm-motion', 'calm'); });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-calm', '1');
+  await page.evaluate(() => scrollTo(0, 400));
+  // under Calm the pieces stay put: either never moved, or set to zero
+  await expect.poll(() => page.locator('.hero .hl').nth(6).evaluate(el => el.style.transform), { timeout: 10000 })
+    .toMatch(/^$|translate3d\(-?0(\.0)?px,\s*-?0(\.0)?px/);
+  await page.waitForTimeout(400);
+  expect(await page.locator('.hero .hl').nth(6).evaluate(el => el.style.transform)).toMatch(/^$|translate3d\(-?0(\.0)?px,\s*-?0(\.0)?px/);
 });
 
 test('an old handoff is ignored', async ({ page }) => {
@@ -104,23 +126,20 @@ test('an old handoff is ignored', async ({ page }) => {
   expect(await page.evaluate(() => window.__cm.store.landingData.classes.length)).toBe(0);
 });
 
-test('reduced motion shows the finished room without scrolling', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await expect(page.locator('.done-note')).toHaveCSS('opacity', '1');
-  await expect(page.locator('.steps li.on')).toHaveAttribute('data-step', '3');
-});
-
-test('phone: no sideways scrolling', async ({ browser }) => {
+test('phone: no sideways scrolling, and the glass box comes first', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = watch(page);
+  await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
+  const [glass, scene] = await Promise.all(['.glass', '.scene'].map(s => page.locator(s).boundingBox()));
+  expect(glass.y).toBeLessThan(scene.y);
   for (const f of [0, 0.3, 0.6, 1]) {
     await page.evaluate(f => scrollTo(0, document.body.scrollHeight * f), f);
     await page.waitForTimeout(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
+  await expect(page.locator('.sh-apps')).toBeVisible();
   expect(errors).toEqual([]);
   await ctx.close();
 });

@@ -101,12 +101,10 @@ test('modifiers: mirror and outline show live, cancel puts them back, bake makes
   await page.evaluate(() => import('/src/pixel/ui/effects.js').then(m => m.openModifiers()));
   await page.selectOption('.px-stack-type', 'mirror');
   await page.click('.px-stack-add [data-add]');
-  await page.waitForTimeout(100);
-  expect((await shown(page, 13, 5))[3]).toBe(255);                    // mirrored copy on screen
+  await expect.poll(async () => (await shown(page, 13, 5))[3]).toBe(255);   // mirrored copy on screen
   expect((await px(page, 13, 5))[3]).toBe(0);                         // …not in the pixels
   await page.locator('.px-dialog .px-btn-ghost', { hasText: 'Cancel' }).click();
-  await page.waitForTimeout(100);
-  expect((await shown(page, 13, 5))[3]).toBe(0);
+  await expect.poll(async () => (await shown(page, 13, 5))[3]).toBe(0);
   await page.evaluate(() => import('/src/pixel/ui/effects.js').then(m => m.openModifiers()));
   await page.click('.px-stack-add [data-add]');
   await ok(page);                                                     // Done
@@ -116,7 +114,7 @@ test('modifiers: mirror and outline show live, cancel puts them back, bake makes
   await page.evaluate(() => import('/src/pixel/ui/effects.js').then(m => m.openModifiers()));
   await page.click('.px-stack-add [data-add]');
   await page.locator('.px-dialog .px-btn-ghost', { hasText: 'Bake into pixels' }).click();
-  expect((await px(page, 13, 5))[3]).toBe(255);
+  await expect.poll(async () => (await px(page, 13, 5))[3]).toBe(255);
   expect(await page.evaluate(() => __px.state.sprite.layers[0].modifiers)).toBeUndefined();
 });
 

@@ -11,6 +11,7 @@
 //  ClassMap server in between.
 // ═══════════════════════════════════════════════
 import { GOOGLE_CLIENT_ID, GOOGLE_API_KEY, GOOGLE_APP_ID } from '../config.js';
+import { accountHint, rememberAccount } from '../site/account.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -32,6 +33,7 @@ const loadScript = src => new Promise((res, rej) => {
 // A token (Google shows its own sign-in the first time; it must start from a tap)
 export async function signIn(hint = '') {
   if (hasToken()) return token;
+  hint ||= accountHint();   // ClassMap's one sign-in: Google doesn't ask which account
   if (!window.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   client ||= window.google.accounts.oauth2.initTokenClient({
     client_id: GOOGLE_CLIENT_ID, scope: SCOPES,
@@ -55,7 +57,9 @@ async function api(url, opts = {}) {
   return res;
 }
 export async function email() {
-  return (await (await api('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || '';
+  const email = (await (await api('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || '';
+  rememberAccount(email);
+  return email;
 }
 
 // ── the sync file ──

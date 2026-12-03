@@ -20,6 +20,7 @@ test('subpages use the new look, load nothing from other sites, and link to cont
 });
 
 test('back to top: appears after scrolling, and takes you up (home page and a guide)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   for (const path of ['/', '/guides/how-to-make-a-seating-chart/']) {
     await page.goto(path);
     const btn = page.locator('.to-top');
@@ -52,8 +53,9 @@ test('contact form writes an email in the teacher’s own email app', async ({ p
 });
 
 test('the home page links to contact, and the app links back to the website', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
-  await expect(page.locator('.footer a[href="contact/"]')).toHaveCount(1);
+  await expect(page.locator('footer a[href="contact/"]')).toHaveCount(1);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
@@ -61,5 +63,5 @@ test('the home page links to contact, and the app links back to the website', as
   await page.locator('#homeMore [aria-haspopup]').click();
   await page.getByRole('menuitem', { name: /ClassMap website/ }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('h1')).toContainText('seating charts');
+  await expect(page.locator('h1')).toContainText('stay on your device');
 });

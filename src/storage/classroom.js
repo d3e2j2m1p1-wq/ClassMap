@@ -9,6 +9,7 @@ import { store } from '../core/store.js';
 import { esc } from '../core/state.js';
 import { plural, showToast, undoToast } from '../core/ui.js';
 import { GOOGLE_CLIENT_ID, CLASSROOM_IMPORT } from '../config.js';
+import { accountHint } from '../site/account.js';
 import { CLASS_COLORS, saveLandingData } from './landingData.js';
 import { guessGroupForClass } from '../roster/nameList.js';
 import { renderClassList, selectClass } from '../landing/landing.js';
@@ -40,7 +41,7 @@ async function signIn() {
     callback: r => { const w = waiter; waiter = null; if (w) r.error ? w.reject(new Error(r.error)) : w.resolve(r); },
     error_callback: e => { const w = waiter; waiter = null; if (w) w.reject(new Error(e.type || 'popup_closed')); },
   });
-  const r = await new Promise((resolve, reject) => { waiter = { resolve, reject }; client.requestAccessToken({ prompt: '' }); });
+  const r = await new Promise((resolve, reject) => { waiter = { resolve, reject }; client.requestAccessToken({ prompt: '', hint: accountHint() || undefined }); });
   token = r.access_token;
   tokenExpires = Date.now() + (Number(r.expires_in) || 3600) * 1000;
 }

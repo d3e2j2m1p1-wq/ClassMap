@@ -38,6 +38,7 @@ export default defineConfig({
       input: {
         home: resolve(__dirname, 'index.html'),              // public home page →  /
         app: resolve(__dirname, 'app/index.html'),            // the app          →  /app/
+        apps: resolve(__dirname, 'apps/index.html'),          // every app to try →  /apps/
         privacy: resolve(__dirname, 'privacy/index.html'),    // privacy policy   →  /privacy/
         guides: resolve(__dirname, 'guides/index.html'),      // guides list      →  /guides/
         contact: resolve(__dirname, 'contact/index.html'),    // contact page     →  /contact/

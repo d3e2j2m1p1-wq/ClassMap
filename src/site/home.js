@@ -1,227 +1,122 @@
-// Fonts are bundled with the site (no calls to Google Fonts)
-import '@fontsource/nunito/latin-500.css';
-import '@fontsource/nunito/latin-600.css';
-import '@fontsource/nunito/latin-700.css';
-import '@fontsource/nunito/latin-800.css';
-import '@fontsource/nunito/latin-900.css';
-import '@fontsource/caveat/latin-700.css';
 // ═══════════════════════════════════════════════
-//  ClassMap home page: scroll effects and the little demos
-//  · hero: the things around the teacher drift apart as you scroll
-//    and lean toward the mouse
-//  · "Seating charts" is pinned while the room builds itself
-//  · Try it: paste names → a chart → carry it into the app
+//  ClassMap home page
+//  · hero: the things around the teacher sit at three depths; they lean toward the mouse and
+//    drift apart as you scroll, and the glass box tilts a little
+//  · "What's inside": each panel's picture (a frozen copy of the app's demo) drifts inside its
+//    panel, decorations float in the margins at three depths, a paper plane flies down its trail
+//  Only transforms change while you scroll, and sizes are measured once (again on resize),
+//  so the page never has to be laid out again mid-scroll. Calm motion turns all of it off.
 //  Everything here runs in the browser; nothing is sent anywhere.
 // ═══════════════════════════════════════════════
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { startShell, onFrame, kick, calm } from './shell.js';
+import { mountSeating } from './demos/seating.js';
+import { mountNotes } from './demos/notes.js';
+import { mountSlides } from './demos/slides.js';
+import { mountLibrary } from './demos/library.js';
+import { mountPixel } from './demos/pixel.js';
+
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-const lerp = (a, b, t) => a + (b - a) * t;
-// progress of a sub-range inside 0…1
-const seg = (p, a, b) => clamp((p - a) / (b - a));
 
-document.getElementById('year').textContent = new Date().getFullYear();
+startShell();
 
-// Back to top: appears once you've scrolled past the first screen
-const upBtn = document.querySelector('.to-top');
-const showUp = () => upBtn?.classList.toggle('show', scrollY > innerHeight * 1.2);
-addEventListener('scroll', showUp, { passive: true });
-showUp();
+// ── the pictures in the panels: the real demos, frozen (inert, no clicks) ──
+const MOUNT = { seating: mountSeating, notes: mountNotes, slides: mountSlides, library: mountLibrary, pixel: mountPixel };
+for (const host of $$('.shot-host')) MOUNT[host.dataset.demo]?.(host);
 
-// ── Reveal on scroll ──
-const io = new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return;
-  e.target.classList.add('in');
-  io.unobserve(e.target);
-}), { threshold: 0.15 });
-$$('.reveal').forEach((el, i) => { el.style.transitionDelay = `${(i % 3) * 90}ms`; io.observe(el); });
-
-// ═══ The room builds itself ═══
-const ROOM = { w: 600, h: 430 };
-// four tables, four seats each (in room coordinates, top-left of each name card)
-const DESKS = [[72, 86], [348, 86], [72, 258], [348, 258]];
-const SEAT_OFF = [[14, 14], [100, 14], [14, 62], [100, 62]];
-const NAMES = ['Liam', 'Ava', 'Zoe', 'Owen', 'Mia', 'Jay', 'Sam', 'Ivy', 'Noah', 'Cleo', 'Gus', 'Rae', 'Eli', 'Lia', 'Max', 'Sol'];
-// first arrangement: Liam and Owen share table 1 (the clash), then Owen swaps with Max
-const seatOf = i => { const d = Math.floor(i / 4), s = i % 4; return [DESKS[d][0] + SEAT_OFF[s][0], DESKS[d][1] + SEAT_OFF[s][1]]; };
-const pile = i => [8 + (i % 3) * 4, 360 - i * 3];
-const SWAP_A = NAMES.indexOf('Owen'), SWAP_B = NAMES.indexOf('Max');
-const namesBox = $('.room .names');
-const nameEls = NAMES.map((n, i) => {
-  const el = document.createElement('div');
-  el.className = 'name ' + (i % 2 ? 'g2' : 'g1');
-  el.textContent = n;
-  namesBox.appendChild(el);
-  return el;
-});
-const desks = $$('.room .desk');
-const steps = $$('.steps li');
-const ruleNote = $('.rule-note'), doneNote = $('.done-note');
-const pct = (x, y) => ({ left: (x / ROOM.w * 100) + '%', top: (y / ROOM.h * 100) + '%' });
-
-function drawBuilder(p) {
-  // 1. tables drop in
-  const t1 = seg(p, 0.02, 0.24);
-  desks.forEach((d, i) => {
-    const k = ease(seg(t1, i * 0.18, i * 0.18 + 0.46));
-    d.style.opacity = k;
-    d.style.transform = `translateY(${(1 - k) * -40}px) rotate(${(1 - k) * -6}deg)`;
+// ── hero ──
+const hero = $('.hero'), glass = $('.glass');
+const pieces = $$('.hero .hl').map(el => ({ el, d: parseFloat(el.dataset.d) || 0, side: parseFloat(el.dataset.side) || 0 }));
+const aim = { mx: 0, my: 0 }, cur = { mx: 0, my: 0 };
+let heroH = 0;
+if (hero && matchMedia('(pointer: fine)').matches) {
+  hero.addEventListener('pointermove', e => {
+    const b = hero.getBoundingClientRect();
+    aim.mx = ((e.clientX - b.left) / b.width) * 2 - 1;
+    aim.my = ((e.clientY - b.top) / b.height) * 2 - 1;
+    kick();
   });
-  // 2. names fly from the pile into seats
-  const t2 = seg(p, 0.26, 0.56);
-  // 3. the rule, then Owen and Max swap
-  const t3 = seg(p, 0.6, 0.8);
-  const swap = ease(seg(t3, 0.4, 1));
-  nameEls.forEach((el, i) => {
-    const k = ease(seg(t2, i * 0.035, i * 0.035 + 0.45));
-    let [x, y] = seatOf(i);
-    if (i === SWAP_A || i === SWAP_B) {
-      const [ox, oy] = seatOf(i === SWAP_A ? SWAP_B : SWAP_A);
-      x = lerp(x, ox, swap); y = lerp(y, oy, swap) - Math.sin(swap * Math.PI) * 40;
-    }
-    const [px, py] = pile(i);
-    Object.assign(el.style, pct(lerp(px, x, k), lerp(py, y, k)));
-    el.style.opacity = t2 > 0 || p > 0.26 ? 1 : 0;
-    el.style.transform = `rotate(${(1 - k) * (i % 2 ? 14 : -10)}deg) scale(${lerp(0.9, 1, k)})`;
-    el.classList.toggle('clash', (i === SWAP_A || i === NAMES.indexOf('Liam')) && t3 > 0.05 && swap < 0.5);
-  });
-  ruleNote.style.opacity = ease(seg(t3, 0, 0.3));
-  ruleNote.style.transform = `translateY(${(1 - ease(seg(t3, 0, 0.3))) * 20}px)`;
-  // 4. every rule kept
-  const t4 = seg(p, 0.84, 0.96);
-  doneNote.style.opacity = ease(t4);
-  desks.forEach(d => d.classList.toggle('ok', t4 > 0.5));
-  const step = p < 0.25 ? 0 : p < 0.58 ? 1 : p < 0.82 ? 2 : 3;
-  steps.forEach((s, i) => { s.classList.toggle('on', i === step); s.classList.toggle('done', i < step); });
+  hero.addEventListener('pointerleave', () => { aim.mx = 0; aim.my = 0; kick(); });
 }
-
-// ═══ Hero: things fly off the teacher's stack ═══
-// Each piece has a depth (how strongly it moves) and cx (where it sits, % across),
-// so on scroll the left ones drift left, the right ones drift right, and all rise.
-const hero = $('.hero');
-const pieces = $$('.hero-art [data-depth]').map(el => ({ el, teacher: el.dataset.depth === 'teacher', d: parseFloat(el.dataset.depth) || 0, cx: parseFloat(el.dataset.cx) || 50 }));
-const aim = { mx: 0, my: 0, sy: 0 }, now = { mx: 0, my: 0, sy: 0 };
-let heroRaf = 0;
-function drawHero() {
-  heroRaf = 0;
+function drawHero(y, still) {
+  if (!hero) return false;
+  if (!heroH) heroH = hero.offsetHeight;
   let moving = false;
-  for (const k of ['mx', 'my', 'sy']) {
-    now[k] += (aim[k] - now[k]) * 0.14;
-    if (Math.abs(aim[k] - now[k]) > 0.002) moving = true; else now[k] = aim[k];
+  for (const k of ['mx', 'my']) {
+    const goal = still ? 0 : aim[k];
+    cur[k] += (goal - cur[k]) * 0.12;
+    if (Math.abs(goal - cur[k]) > 0.002) moving = true; else cur[k] = goal;
   }
-  const { mx, my, sy } = now;
+  if (y > heroH + 80 && !moving) return false;
+  const { mx, my } = cur, sy = still ? 0 : Math.min(y, heroH);
   for (const p of pieces) {
-    if (p.teacher) { p.el.style.transform = `translate3d(${(mx * 6).toFixed(1)}px, ${(sy * 0.1).toFixed(1)}px, 0)`; continue; }
-    const spread = ((p.cx - 45) / 50) * sy * 0.14 * p.d;
-    const x = mx * 22 * p.d + spread;
-    const y = my * 16 * p.d - sy * 0.32 * p.d;
-    const r = sy * 0.035 * p.d * (p.cx > 45 ? 1 : -1) + mx * 3 * p.d;
-    p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(2)}deg)`;
+    const x = mx * 24 * p.d + p.side * sy * 0.16 * p.d;
+    const yy = my * 18 * p.d - sy * 0.34 * p.d;
+    const r = mx * 3 * p.d + p.side * sy * 0.035 * p.d;
+    p.el.style.transform = `translate3d(${x.toFixed(1)}px,${yy.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg)`;
   }
-  if (moving) heroRaf = requestAnimationFrame(drawHero);
-}
-const nudgeHero = () => { if (!heroRaf) heroRaf = requestAnimationFrame(drawHero); };
-if (!reduce && hero) {
-  if (matchMedia('(pointer: fine)').matches) {
-    hero.addEventListener('pointermove', e => {
-      const b = hero.getBoundingClientRect();
-      aim.mx = ((e.clientX - b.left) / b.width) * 2 - 1;
-      aim.my = ((e.clientY - b.top) / b.height) * 2 - 1;
-      nudgeHero();
-    });
-    hero.addEventListener('pointerleave', () => { aim.mx = 0; aim.my = 0; nudgeHero(); });
-  }
+  if (glass) glass.style.transform = still ? '' : `perspective(1200px) rotateX(${(my * -2.5).toFixed(2)}deg) rotateY(${(mx * 3.5).toFixed(2)}deg) translateY(${(-sy * 0.1).toFixed(1)}px)`;
+  return moving;
 }
 
-// ═══ Hero drift + the pinned room, one frame at a time ═══
-const builder = $('.builder'), heroArt = $('.hero-art');
-const pinned = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)); };
-let ticking = false;
-function frame() {
-  ticking = false;
-  // drift starts once the picture is well in view (right away on a laptop, lower down on a phone),
-  // and is scaled to the picture's size
-  if (heroArt) {
-    const top = heroArt.getBoundingClientRect().top + scrollY;
-    const k = Math.min(1, heroArt.clientWidth / 726);
-    const sy = clamp(scrollY - Math.max(0, top - innerHeight * 0.3), 0, innerHeight * 1.2) * k;
-    if (sy !== aim.sy) { aim.sy = sy; nudgeHero(); }
+// ── what's inside: measured once, then only transforms ──
+const inside = $('.inside');
+let shots = null, floats = null, trail = null;
+function measure() {
+  const y = scrollY;
+  // on a narrow screen each picture is the desktop-size demo, scaled down to fit (like a screenshot)
+  for (const host of $$('.shot-host')) {
+    const box = host.parentElement, W = box.clientWidth, H = box.clientHeight, base = host.dataset.demo === 'seating' ? 720 : 620;
+    if (W && W < base) { const k = W / base; Object.assign(host.style, { inset: 'auto', left: '0', top: '0', width: base + 'px', height: (H / k) + 'px', transform: `scale(${k})` }); }
+    else Object.assign(host.style, { inset: '', left: '', top: '', width: '', height: '', transform: '' });
   }
-  drawBuilder(pinned(builder));
+  shots = $$('.pn-shot').map(el => { const r = el.closest('.pn').getBoundingClientRect(); return { el, top: r.top + y, h: r.height, rot: parseFloat(el.dataset.rot) || 0, k: '' }; });
+  floats = $$('.fl').map(el => { const r = el.getBoundingClientRect(); return { img: el.firstElementChild, top: r.top + y, h: r.height, f: parseFloat(el.dataset.f) || 0, rot: parseFloat(el.firstElementChild.style.rotate) || 0, k: '' }; });
+  const r = inside?.getBoundingClientRect();
+  trail = r ? { top: r.top + y, h: r.height, w: r.width, path: $('.trail-path'), mask: $('.trail-mask'), plane: $('.plane') } : null;
+  if (trail?.path?.getTotalLength) trail.len = trail.path.getTotalLength();
+  heroH = 0;
 }
-if (reduce) {
-  drawBuilder(1);
-} else {
-  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
-  addEventListener('resize', frame);
-  frame();
+if (inside) new ResizeObserver(() => { shots = null; kick(); }).observe(inside);
+addEventListener('resize', () => { shots = null; heroH = 0; kick(); });
+
+function drawInside(y, still) {
+  if (!shots) measure();
+  const vh = innerHeight, amp = innerWidth < 820 ? 0.5 : 1;
+  for (const s of shots) {
+    const vy = s.top - y + s.h / 2; if (vy < -vh || vy > vh * 2) continue;
+    const c = clamp((vy - vh / 2) / (vh / 2 + s.h / 2), -1, 1);
+    const shift = still ? 0 : c * 26 * amp, rot = still ? 0 : s.rot * Math.min(1, Math.abs(c) * 1.8);
+    const k = shift.toFixed(1) + '|' + rot.toFixed(2);
+    if (s.k !== k) { s.k = k; s.el.style.translate = `0 ${shift.toFixed(1)}px`; s.el.style.rotate = rot.toFixed(2) + 'deg'; }
+  }
+  for (const o of floats) {
+    const vy = o.top - y + o.h / 2; if (vy < -vh || vy > vh * 2 || !o.img) continue;
+    const d = vy - vh / 2, off = still ? 0 : d * o.f * amp, r = o.rot + (still ? 0 : (d / vh) * 12 * (o.f >= 0 ? 1 : -1));
+    const k = off.toFixed(1) + '|' + r.toFixed(1);
+    if (o.k !== k) { o.k = k; o.img.style.transform = `translate3d(0,${off.toFixed(1)}px,0)`; o.img.style.rotate = r.toFixed(1) + 'deg'; }
+  }
+  // the paper plane follows its dotted trail, which draws itself as you go
+  if (trail?.len && trail.plane) {
+    const top = trail.top - y;
+    if (top < vh + 200 && top + trail.h > -200) {
+      const p = still ? 1 : clamp((vh * 0.55 - top) / trail.h);
+      trail.mask?.setAttribute('stroke-dashoffset', (1 - p).toFixed(4));
+      const a = trail.path.getPointAtLength(trail.len * p), b = trail.path.getPointAtLength(Math.min(trail.len, trail.len * p + 4));
+      const ang = Math.atan2((b.y - a.y) * trail.h / 1000, (b.x - a.x) * trail.w / 1000) * 180 / Math.PI;
+      const pl = trail.plane.style;
+      pl.left = (a.x / 10) + '%'; pl.top = (a.y / 10) + '%';
+      pl.transform = `translate(-50%,-50%) rotate(${(p >= 1 ? 0 : ang).toFixed(1)}deg)`;
+      pl.opacity = p <= 0 ? '0' : '1';
+    }
+  }
+  return false;
 }
 
-// ═══ Try it ═══
-const tryIn = $('#tryNames'), tryTables = $('.try-tables'), tryGo = $('#tryGo'), tryShuffle = $('#tryShuffle');
-let tryList = [];
-const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function readNames() {
-  // one name per line ("Chen, Noah" → "Noah Chen"); a single line of commas is a list
-  const text = tryIn.value.trim();
-  const lines = text.includes('\n') ? text.split(/\n/) : text.split(/,|\t/);
-  return lines.map(s => s.split('\t')[0].replace(/\s+/g, ' ').trim()).filter(Boolean)
-    .map(s => s.replace(/^([^,]+),\s*([^,]+)$/, '$2 $1')).slice(0, 40);
-}
-function seatThem() {
-  tryList = readNames();
-  if (!tryList.length) { tryIn.focus(); return; }
-  const order = shuffle(tryList);
-  tryTables.innerHTML = '';
-  for (let i = 0; i < order.length; i += 4) {
-    const t = document.createElement('div');
-    t.className = 'try-table';
-    t.style.animationDelay = (i / 4) * 70 + 'ms';
-    const four = order.slice(i, i + 4);
-    while (four.length < 4) four.push('');
-    t.innerHTML = four.map(n => n ? `<i title="${n.replace(/"/g, '&quot;')}">${n.split(' ')[0].replace(/[<>&]/g, '')}</i>` : '<i class="empty"></i>').join('');
-    tryTables.appendChild(t);
-  }
-  tryShuffle.hidden = false;
-  tryGo.hidden = false;
-  $('#tryWren').hidden = false;
-}
-$('#tryMake').addEventListener('click', seatThem);
-tryShuffle.addEventListener('click', seatThem);
-// Carry the names into the app (same browser, never sent anywhere): the app picks them up on start
-tryGo.addEventListener('click', () => {
-  try { localStorage.setItem('cm-handoff', JSON.stringify({ names: tryList, at: Date.now() })); } catch { /* private mode: the app opens empty */ }
+onFrame((y, still) => {
+  const a = drawHero(y, still);
+  const b = drawInside(y, still);
+  return a || b;
 });
-
-// ═══ Little classroom tools ═══
-const kids = ['Ava', 'Leo', 'Mia', 'Noah', 'Zoe', 'Eli', 'Sofia', 'Owen'];
-let left = [];
-const nameBox = $('#toyName');
-$('#toyPick').addEventListener('click', () => {
-  if (!left.length) left = shuffle(kids);
-  const pick = left.pop();
-  if (reduce) { nameBox.textContent = pick; return; }
-  let n = 0;
-  const spin = setInterval(() => {
-    nameBox.textContent = kids[Math.floor(Math.random() * kids.length)];
-    if (++n > 9) { clearInterval(spin); nameBox.textContent = pick; }
-  }, 60);
-});
-let tLeft = 60, tRun = null;
-const timeBox = $('#toyTime'), timerBtn = $('#toyTimer');
-const showTime = () => { timeBox.textContent = tLeft > 0 ? `${Math.floor(tLeft / 60)}:${String(tLeft % 60).padStart(2, '0')}` : 'Time’s up!'; timeBox.classList.toggle('done', tLeft <= 0); };
-timerBtn.addEventListener('click', () => {
-  if (tRun) { clearInterval(tRun); tRun = null; timerBtn.textContent = 'Resume'; return; }
-  if (tLeft <= 0) tLeft = 60;
-  timerBtn.textContent = 'Pause';
-  tRun = setInterval(() => { tLeft--; showTime(); if (tLeft <= 0) { clearInterval(tRun); tRun = null; timerBtn.textContent = 'Again'; } }, 1000);
-  showTime();
-});
-const LEVELS = [['🤫', 'Silent'], ['💬', 'Whisper'], ['👥', 'Table talk'], ['📣', 'Presenting']];
-$$('.toy-levels button').forEach(b => b.addEventListener('click', () => {
-  const v = +b.dataset.v;
-  $$('.toy-levels button').forEach(x => x.classList.toggle('on', x === b));
-  $('#toyVoice').innerHTML = `<span>${LEVELS[v][0]}</span> ${v} · ${LEVELS[v][1]}`;
-}));
+kick();

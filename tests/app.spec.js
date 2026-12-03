@@ -888,7 +888,7 @@ test('room check: door, "no seats" area, behind the board; Move fixes them; walk
   // room width in feet changes the scale
   await page.locator('#rcFeetW').fill('52');
   await page.locator('#rcFeetW').dispatchEvent('change');
-  expect(await page.evaluate(() => window.__cm.pxPerFt())).toBe(13);
+  await expect.poll(() => page.evaluate(() => window.__cm.pxPerFt())).toBe(13);
   expect(errors).toEqual([]);
 });
 

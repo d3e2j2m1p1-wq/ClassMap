@@ -42,6 +42,7 @@ import { phoneClicker } from './clicker.js';
 import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
+import { mountAccount } from '../site/account.js';
 const drive = () => import('./drive.js');
 
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
@@ -69,6 +70,7 @@ const words = () => {
   $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
 };
 words();
+mountAccount($('.sl-acct'));   // ClassMap's one sign-in (shows once you're signed in)
 $('.sl-back').innerHTML = ICONS.back;
 $('.sl-undo').innerHTML = ICONS.undo;
 $('.sl-redo').innerHTML = ICONS.redo;

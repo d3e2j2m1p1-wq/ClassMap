@@ -326,12 +326,13 @@ test('launch: the Slides guide, the homepage section, the guides list and the si
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://classmap.dev/guides/classmap-slides/');
   await page.goto('/guides/');
   await expect(page.locator('a.guide-card[href="classmap-slides/"]')).toBeVisible();
+  await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('slides');
-  await expect(page.locator('.app-card a[href="slides/"]')).toBeVisible();
-  await expect(page.locator('.nav a[href="slides/"]')).toBeVisible();
-  await expect(page.locator('#slides-title')).toBeVisible();
-  await expect(page.locator('.guide-card[href="guides/classmap-slides/"]')).toHaveCount(1);
+  await expect(page.locator('.lede')).toContainText('slides');
+  await expect(page.locator('#slides a[href="slides/"]')).toBeVisible();
+  await expect(page.locator('footer a[href="slides/"]')).toHaveCount(1);
+  await expect(page.locator('#p3-title')).toBeVisible();
+  await expect(page.locator('#slides a[href="guides/classmap-slides/"]')).toHaveCount(1);
   expect(asked.filter(u => !/^(https?:\/\/localhost:5199\/|data:|blob:)/.test(u))).toEqual([]);
   // on a phone, the menu still fits
   await page.setViewportSize({ width: 360, height: 760 });

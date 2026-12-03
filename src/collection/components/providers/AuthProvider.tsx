@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════════════
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as G from "../../../library/gdrive.js";
+import { onAccount } from "../../../site/account.js";
 import { syncOnce, onLocalChange } from "@/lib/google/librarySync";
 import { uploadPending, emptyTrash } from "@/lib/files/cloud";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
@@ -94,6 +95,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void run(true), 4000);
   }), [run]);
+  // Sign out in the header (ClassMap's one sign-in) turns off Drive sync here too; so does
+  // signing in there with another account
+  useEffect(() => onAccount((a) => {
+    const s = savedRef.current;
+    if (!s.email || (a && a.email === s.email)) return;
+    update({});
+    setSyncState("idle");
+    setPending(0);
+  }), []);
   // coming back to the tab: pick up other devices' changes
   useEffect(() => {
     const vis = () => { if (document.visibilityState === "visible" && savedRef.current.email && G.hasToken()) void run(true); };

@@ -16,6 +16,7 @@ import { DRIVE_FILE_NAME, GOOGLE_CLIENT_ID } from '../config.js';
 import { mergeData } from './merge.js';
 import { normalizeLandingData, saveLandingData, saveListeners } from './landingData.js';
 import { editorOpen } from './autosave.js';
+import { accountHint, rememberAccount, onAccount, mountAccount } from '../site/account.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -66,7 +67,9 @@ async function requestToken() {
   }
   const resp = await new Promise((resolve, reject) => {
     _tokenWaiter = { resolve, reject };
-    _tokenClient.requestAccessToken({ prompt: wasSignedIn() ? '' : 'consent', hint: sync.email || undefined });
+    // the account from ClassMap's one sign-in (header) or from before: Google doesn't ask which one
+    const hint = sync.email || accountHint();
+    _tokenClient.requestAccessToken({ prompt: hint ? '' : 'consent', hint: hint || undefined });
   });
   token = resp.access_token;
   tokenExpires = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
@@ -192,6 +195,7 @@ export async function signIn() {
     if (sync.email && info.email !== sync.email) sync = {};          // a different account: start fresh
     sync.email = info.email;
     writeSync();
+    rememberAccount(info.email);
     renderSyncArea();
     await syncNow();
     if (status === 'synced') showToast('☁ Your classes are now saved to Google Drive too');
@@ -261,6 +265,13 @@ export function renderSyncArea() {
 export function initDrive() {
   if (!driveEnabled()) return;
   saveListeners.push(scheduleSync);
+  // the account in the header (Sign out there turns off Drive saving here too)
+  mountAccount(document.getElementById('acctArea'));
+  onAccount(a => {
+    if (!wasSignedIn() || (a && a.email === sync.email)) return;
+    token = null; tokenExpires = 0; sync = {}; clearTimeout(_timer);
+    setStatus('idle');
+  });
   // Back to the tab / window: look for changes made on other devices
   document.addEventListener('visibilitychange', () => { if (!document.hidden && hasToken()) syncNow(); });
   renderSyncArea();

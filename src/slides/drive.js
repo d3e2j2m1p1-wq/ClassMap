@@ -13,6 +13,7 @@ import { GOOGLE_CLIENT_ID, GOOGLE_API_KEY, GOOGLE_APP_ID } from '../config.js';
 import { t } from './i18n.js';
 import { el, esc, openDialog, toast } from './ui.js';
 import { encodeDecks } from './store.js';
+import { accountHint } from '../site/account.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -41,7 +42,7 @@ async function signIn() {
     callback: r => { const w = waiter; waiter = null; if (!w) return; if (r.error) w.reject(new Error(r.error)); else w.resolve(r); },
     error_callback: e => { const w = waiter; waiter = null; w?.reject(new Error(e?.type || 'popup_closed')); },
   });
-  const r = await new Promise((resolve, reject) => { waiter = { resolve, reject }; client.requestAccessToken({ prompt: '' }); });
+  const r = await new Promise((resolve, reject) => { waiter = { resolve, reject }; client.requestAccessToken({ prompt: '', hint: accountHint() || undefined }); });
   token = r.access_token;
   tokenUntil = Date.now() + (Number(r.expires_in) || 3600) * 1000;
   return token;

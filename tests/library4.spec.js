@@ -186,11 +186,12 @@ test('Send & receive: a whole library goes to another device, locked, with its c
 });
 
 test('the home page, the guide and the guides list link to Library', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
-  await expect(page.locator('.nav a[href="library/"]')).toBeVisible();
-  await expect(page.locator('#library .big-title')).toHaveText('Your classroom library, finally organised.');
+  await expect(page.locator('footer a[href="library/"]')).toHaveCount(1);
+  await expect(page.locator('#library .pn-big')).toHaveText('Run a class library.');
   await expect(page.locator('#library a[href="library/#/books"]')).toBeVisible();
-  await expect(page.locator('.guide-card[href="guides/classmap-library/"]')).toHaveCount(1);
+  await expect(page.locator('#library a[href="apps/#library"]')).toBeVisible();
   await page.click('#library a[href="guides/classmap-library/"]');
   await expect(page.locator('h1')).toHaveText('ClassMap Library: a guide for teachers');
   await expect(page.locator('.guide-cta a[href="/library/#/books"]')).toBeVisible();
@@ -198,11 +199,12 @@ test('the home page, the guide and the guides list link to Library', async ({ pa
   await expect(page.locator('#library')).toBeVisible();
   await page.goto('/guides/');
   await expect(page.locator('.guide-card[href="classmap-library/"]')).toHaveCount(1);
-  // on a phone the nav keeps to three links; Library has its section
+  // on a phone the header keeps to the logo, Apps and the palette button
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
-  await expect(page.locator('.nav a[href="library/"]')).toBeHidden();
-  const nav = await page.locator('.nav').boundingBox();
+  await expect(page.locator('.sh-apps')).toBeVisible();
+  await expect(page.locator('.sh-link')).toBeHidden();
+  const nav = await page.locator('.sh-bar').boundingBox();
   expect(nav.width).toBeLessThanOrEqual(390);
 });
 
