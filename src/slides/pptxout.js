@@ -195,6 +195,22 @@ const notesXml = text => `${HEAD}<p:notes ${NS}><p:cSld><p:spTree>${emptyTree}`
 // no folder entries in the zip: some cloud services refuse files that have them
 const zip = () => { const z = new JSZip(); const f = z.file.bind(z); z.file = (n, d, o) => (d === undefined ? f(n) : f(n, d, { createFolders: false, ...o })); return z; };
 
+// A slide's transition as PowerPoint knows it (Flip, Cube and Magic Move become a fade there),
+// and "next slide by itself after N seconds". Animations stay in ClassMap.
+const TRANSITION_XML = {
+  fade: '<p:fade/>', black: '<p:fade thruBlk="1"/>', 'push-left': '<p:push dir="l"/>', 'push-up': '<p:push dir="u"/>',
+  'cover-left': '<p:cover dir="l"/>', 'cover-up': '<p:cover dir="u"/>', uncover: '<p:pull dir="l"/>', 'wipe-right': '<p:wipe dir="r"/>',
+  'wipe-down': '<p:wipe dir="d"/>', split: '<p:split orient="vert" dir="out"/>', circle: '<p:circle/>', zoom: '<p:zoom/>', 'zoom-out': '<p:zoom dir="out"/>',
+  flip: '<p:fade/>', cube: '<p:fade/>', morph: '<p:fade/>',
+};
+function transitionXml(sc) {
+  const tr = sc.transition, kind = tr && TRANSITION_XML[tr.kind];
+  const adv = sc.advance > 0 ? ` advTm="${Math.round(sc.advance * 1000)}"` : '';
+  if (!kind && !adv) return '';
+  const spd = { fast: 'fast', slow: 'slow' }[tr?.speed] || 'med';
+  return `<p:transition spd="${spd}"${adv}>${kind || ''}</p:transition>`;
+}
+
 export async function writePptx(scenes, opts) {
   const z = zip();
   const W = E(opts.page.w), H = E(opts.page.h);
@@ -246,7 +262,7 @@ export async function writePptx(scenes, opts) {
     if (sc.bg?.png) bg = `<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${rel.media(sc.bg.png)}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`;
     else if (hex(sc.bg?.color)) bg = `<p:bg><p:bgPr>${clr(sc.bg.color)}<a:effectLst/></p:bgPr></p:bg>`;
     if (sc.notes) add('notesSlide', `../notesSlides/notesSlide${si + 1}.xml`);
-    z.file(`ppt/slides/slide${si + 1}.xml`, `${HEAD}<p:sld ${NS}><p:cSld>${bg}<p:spTree>${emptyTree}${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+    z.file(`ppt/slides/slide${si + 1}.xml`, `${HEAD}<p:sld ${NS}><p:cSld>${bg}<p:spTree>${emptyTree}${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${transitionXml(sc)}</p:sld>`);
     z.file(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml(rels));
     if (sc.notes) {
       z.file(`ppt/notesSlides/notesSlide${si + 1}.xml`, notesXml(sc.notes));

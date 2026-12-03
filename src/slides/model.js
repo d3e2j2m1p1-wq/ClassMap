@@ -7,8 +7,11 @@
 //  Phase 2 adds: slide.layout (a layout id) and slide.free (freeform), block.slot (which part of
 //  the layout it sits in) and block.box {x, y, w, r} (where it sits on a freeform slide),
 //  deck.setup {margins, header, footer, numbers, onTitle} and deck.customTheme (when theme = 'custom').
+//  Slides 9 adds: slide.anims, slide.transition, slide.advance, slide.music (motion.js), and
+//  block.mm: the block a copied block came from, so Magic Move knows they are the same thing.
 // ═══════════════════════════════════════════════
 import { fixBlock, blockWords, blockAssets } from './blockdata.js';
+import { fixMotion, remapAnims } from './motion.js';
 
 export const VERSION = 1;
 
@@ -51,7 +54,9 @@ export function newDeck({ title = '', format = 'slides16' } = {}) {
 export function cloneSlide(slide) {
   const s = structuredClone(slide);
   s.id = uid();
-  s.blocks.forEach(b => { b.id = uid(); });
+  const ids = new Map();
+  s.blocks.forEach(b => { b.mm ||= b.id; const n = uid(); ids.set(b.id, n); b.id = n; });
+  remapAnims(s, ids);
   delete s.comments; delete s.reactions;     // a copy starts without the original's comments
   return s;
 }
@@ -120,7 +125,8 @@ export function fixDeck(d) {
     };
     if (typeof s.layout === 'string' && s.layout) out.layout = s.layout;
     if (s.free) out.free = true;
-    if (s.ai) out.ai = true;           // the AI helper wrote some of it: the editor asks the teacher to check the facts
+    if (s.ai) out.ai = true;
+    fixMotion(out, s);                 // animations, transition, auto-advance, music           // the AI helper wrote some of it: the editor asks the teacher to check the facts
     // comments and reactions travel with the deck (in copies sent or saved)
     if (Array.isArray(s.comments)) {
       const c = s.comments.filter(x => x && String(x.text || '').trim()).slice(0, 200).map(x => ({ id: String(x.id || uid()), by: String(x.by || '').slice(0, 60), text: String(x.text).slice(0, 2000), at: num(x.at, Date.now()), ...(x.done ? { done: true } : {}), ...(x.re ? { re: String(x.re) } : {}) }));

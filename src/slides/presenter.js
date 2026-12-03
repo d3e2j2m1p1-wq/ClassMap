@@ -23,7 +23,7 @@ export async function presenterView(root, deckId) {
   const TIMES = 'slides:times:' + deck.id;
   let last = []; try { last = JSON.parse(localStorage.getItem(TIMES) || '[]'); } catch { /* none */ }
   const times = deck.slides.map(() => 0);
-  let i = 0, screen = '', linked = false, ended = false;
+  let i = 0, screen = '', linked = false, ended = false, builds = { at: 0, n: 0 };
   let running = true, elapsed = 0, since = Date.now(), slideSince = Date.now(), fontSize = 22;
   root.innerHTML = `<div class="sl-pv">
     <header class="sl-pv-top">
@@ -57,7 +57,7 @@ export async function presenterView(root, deckId) {
     box($('.sl-pv-next', root), deck.slides[i + 1]);
     $('.sl-pv-notes', root).textContent = deck.slides[i].notes || t('No notes for this slide.');
     $('.sl-pv-notes', root).classList.toggle('none', !deck.slides[i].notes);
-    $('.sl-pv-count', root).textContent = t('{} of {}', i + 1, deck.slides.length);
+    $('.sl-pv-count', root).textContent = t('{} of {}', i + 1, deck.slides.length) + (linked && builds.n ? ' · ' + t('Animation {} of {}', builds.at, builds.n) : '');
     const sc = $('.sl-pv-screen', root);
     sc.hidden = !screen; sc.className = 'sl-pv-screen ' + screen; sc.textContent = screen === 'black' ? t('The screen is black') : screen === 'white' ? t('The screen is white') : '';
     $('.sl-pv-link', root).textContent = ended ? t('The presentation has ended') : linked ? t('In step with the presentation') : t('Rehearsing: no presentation open');
@@ -76,6 +76,7 @@ export async function presenterView(root, deckId) {
     if (m.ended) { linked = false; ended = true; paint(); return; }
     linked = true; ended = false;
     screen = m.screen || '';
+    builds = { at: m.step || 0, n: m.steps || 0 };
     if (m.i !== i) setI(m.i); else paint();
   });
   const act = a => {

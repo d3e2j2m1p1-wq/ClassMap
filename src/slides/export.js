@@ -483,7 +483,7 @@ async function sceneOf(deck, it, info) {
     const pic = l.dataset.asset ? await pictureBlob(l.dataset.asset) : null;
     if (pic) objects.push({ kind: 'pic', ...rel(l), png: pic.blob, ext: pic.ext, alt: '' });
   }
-  return { w: base.width, h: shell.offsetHeight, bg: await backdrop(shell), objects, notes: String(slide.notes || '').trim() };
+  return { w: base.width, h: shell.offsetHeight, bg: await backdrop(shell), objects, notes: String(slide.notes || '').trim(), transition: slide.transition || null, advance: slide.advance || 0 };
 }
 
 const RS = 2;

@@ -4,12 +4,16 @@
 //  The page scrolls through the slides (with a contents list and a gentle fade-in), and
 //  "Present" shows them one at a time with the arrow keys or a swipe. Toggles, tabs, links
 //  between slides and tap-to-load embeds keep working. Nothing on it calls ClassMap.
+//  Present plays the deck's animations, transitions, music and sound buttons (the sounds it uses
+//  are built into the file too).
 // ═══════════════════════════════════════════════
 import { FORMATS } from './model.js';
 import { stage } from './export.js';
 import { getAsset } from './store.js';
 import { getTheme } from './themes.js';
 import { slideTitle } from './model.js';
+import { motionRuntime } from './motion.js';
+import { soundURL } from './sounds.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
@@ -80,13 +84,25 @@ export async function deckWebPage(deck, opts = {}) {
       });
       s.querySelectorAll('details').forEach(d => { const b = it.slide.blocks.find(x => x.id === d.dataset.id); if (!b?.open) d.removeAttribute('open'); });
       s.querySelectorAll('.sl-tabpanel').forEach((p, i, all) => { if (p.previousElementSibling && !p.previousElementSibling.classList.contains('sl-tablist')) p.hidden = true; void all; void i; });
-      slides.push({ html: s.outerHTML, title: slideTitle(it.slide) || '', id: it.slide.id, h: it.shell.offsetHeight });
+      const sl = it.slide;
+      const motion = (sl.anims || sl.transition || sl.music || sl.advance) ? JSON.stringify({ anims: sl.anims, transition: sl.transition, music: sl.music, advance: sl.advance }) : '';
+      slides.push({ html: s.outerHTML, title: slideTitle(sl) || '', id: sl.id, h: it.shell.offsetHeight, motion });
     }
     const css = await collectCSS(families) + '\n' + await customFontCSS(deck);
+    // the sounds the deck uses, built into the file
+    const ids = new Set();
+    for (const sl of deck.slides) {
+      (sl.anims || []).forEach(a => a.sound && ids.add(a.sound));
+      if (sl.transition?.sound) ids.add(sl.transition.sound);
+      if (sl.music?.id) ids.add(sl.music.id);
+      sl.blocks.forEach(b => b.type === 'button' && b.sound && ids.add(b.sound));
+    }
+    const sounds = {};
+    for (const id of ids) { try { const r = await fetch(soundURL(id)); if (r.ok) sounds[id] = await blobToDataURL(await r.blob()); } catch { /* left out: it plays nothing */ } }
     const title = deck.title || t('Untitled deck');
     const lang = document.documentElement.lang || 'en';
     const toc = slides.map((s, i) => `<li><a href="#s${i + 1}">${esc(s.title || t('Slide {}', i + 1))}</a></li>`).join('');
-    const body = slides.map((s, i) => `<section class="wp-slide" id="s${i + 1}" data-slide="${esc(s.id)}" aria-label="${esc(t('Slide {}', i + 1))}"><div class="wp-fit" style="aspect-ratio:${f.w} / ${f.fixed ? f.h : s.h}">${s.html}</div></section>`).join('');
+    const body = slides.map((s, i) => `<section class="wp-slide" id="s${i + 1}" data-slide="${esc(s.id)}"${s.motion ? ` data-motion="${esc(s.motion)}"` : ''} aria-label="${esc(t('Slide {}', i + 1))}"><div class="wp-fit" style="aspect-ratio:${f.w} / ${f.fixed ? f.h : s.h}">${s.html}</div></section>`).join('');
     const words = { present: t('Present'), contents: t('Contents'), close: t('Close'), prev: t('Previous slide'), next: t('Next slide'), made: t('Made with ClassMap Slides') };
     return `<!doctype html>
 <html lang="${esc(lang)}">
@@ -134,9 +150,11 @@ ${slides.length > 2 ? `<details class="wp-toc"><summary>${esc(words.contents)}</
 <div class="wp-show" hidden role="dialog" aria-label="${esc(title)}"><div class="wp-stage"></div><nav><button type="button" data-wp="prev" aria-label="${esc(words.prev)}">‹</button><span class="wp-n"></span><button type="button" data-wp="next" aria-label="${esc(words.next)}">›</button><button type="button" data-wp="close">${esc(words.close)}</button></nav></div>
 <script>
 (function () {
+  var M = (${motionRuntime.toString()})();
+  var SND = ${JSON.stringify(sounds).replace(/</g, '\\u003c')};
   var W = ${f.w}, H = ${f.h}, FIXED = ${f.fixed ? 'true' : 'false'};
   var fits = [].slice.call(document.querySelectorAll('.wp-fit'));
-  function fit() { fits.forEach(function (b) { var s = b.firstElementChild; s.style.transform = 'scale(' + (b.clientWidth / W) + ')'; }); if (!show.hidden) place(); }
+  function fit() { fits.forEach(function (b) { var s = b.firstElementChild; s.style.transform = 'scale(' + (b.clientWidth / W) + ')'; }); if (!show.hidden) rescale(); }
   addEventListener('resize', fit);
   // fade the slides in as they scroll into view
   var slides = [].slice.call(document.querySelectorAll('.wp-slide'));
@@ -151,29 +169,76 @@ ${slides.length > 2 ? `<details class="wp-toc"><summary>${esc(words.contents)}</
     if (tab) { var list = tab.parentElement, box = list.parentElement, i = [].indexOf.call(list.children, tab); [].forEach.call(list.children, function (c, j) { c.setAttribute('aria-selected', String(j === i)); }); [].forEach.call(box.querySelectorAll('.sl-tabpanel'), function (p, j) { p.hidden = j !== i; }); return; }
     var load = e.target.closest('.sl-embed-load, .sl-embed-cover');
     if (load) { var fig = load.closest('.sl-embed'); if (fig && fig.dataset.src) { var f = document.createElement('iframe'); f.src = fig.dataset.src; f.allow = 'fullscreen; picture-in-picture; encrypted-media'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.style.cssText = 'width:100%;aspect-ratio:16/9;border:0'; fig.querySelector('.sl-embed-cover').replaceWith(f); } return; }
+    var snd = e.target.closest('[data-sound]');
+    if (snd) { e.preventDefault(); sfx(snd.dataset.sound); return; }
     var go = e.target.closest('[data-goto]');
-    if (go) { e.preventDefault(); var t = document.querySelector('[data-slide="' + go.dataset.goto + '"]'); if (!t) return; if (!show.hidden) { cur = slides.indexOf(t); place(); } else t.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (go) { e.preventDefault(); var t = document.querySelector('[data-slide="' + go.dataset.goto + '"]'); if (!t) return; if (!show.hidden) { cur = slides.indexOf(t); place(0); } else t.scrollIntoView({ behavior: 'smooth' }); return; }
     var b = e.target.closest('[data-wp]');
     if (b) { var a = b.dataset.wp; if (a === 'present') open(0); if (a === 'close') close(); if (a === 'next') step(1); if (a === 'prev') step(-1); }
   });
-  // present
+  // present: one slide at a time, with the deck's animations, transitions and music
   var show = document.querySelector('.wp-show'), stage = show.querySelector('.wp-stage'), num = show.querySelector('.wp-n'), cur = 0;
-  function place() {
-    var src = slides[cur].querySelector('.sl-slide'), h = FIXED ? H : src.offsetHeight || H;
-    stage.innerHTML = ''; var s = src.cloneNode(true); s.style.transform = ''; stage.appendChild(s);
-    var k = Math.min(innerWidth / W, innerHeight / h); stage.style.width = W * k + 'px'; stage.style.height = h * k + 'px'; s.style.transform = 'scale(' + k + ')';
-    num.textContent = (cur + 1) + ' / ' + slides.length;
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var wrap = null, groups = [], n = 0, moving = null, advT = 0, musicEl = null, musicId = '';
+  function sfx(id) { if (SND[id]) { var a = new Audio(SND[id]); a.play().catch(function () {}); } }
+  function data(i) { try { return JSON.parse(slides[i].dataset.motion || '{}'); } catch (e) { return {}; } }
+  function music(i) {
+    var m = null;
+    for (var j = i; j >= 0; j--) { var mm = data(j).music; if (mm) { m = j === i || mm.carry ? mm : null; break; } }
+    var id = m && SND[m.id] ? m.id : '';
+    if (id === musicId) return;
+    if (musicEl) { musicEl.pause(); musicEl = null; }
+    musicId = id;
+    if (id) { musicEl = new Audio(SND[id]); musicEl.loop = true; musicEl.volume = m.vol || 0.6; musicEl.play().catch(function () {}); }
   }
-  function open(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); show.hidden = false; place(); if (show.requestFullscreen) show.requestFullscreen().catch(function () {}); }
-  function close() { show.hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); slides[cur].scrollIntoView(); }
-  function step(d) { var n = cur + d; if (n < 0 || n >= slides.length) return; cur = n; place(); }
+  function scaleOf() { var src = slides[cur].querySelector('.sl-slide'), h = FIXED ? H : src.offsetHeight || H; return { k: Math.min(innerWidth / W, innerHeight / h), h: h }; }
+  function rescale() { var z = scaleOf(); stage.style.width = W * z.k + 'px'; stage.style.height = z.h * z.k + 'px'; [].forEach.call(stage.querySelectorAll('.sl-pwrap > .sl-slide'), function (x) { x.style.transform = 'scale(' + z.k + ')'; }); return z.k; }
+  function arm() { clearTimeout(advT); var sec = data(cur).advance; if (sec && n >= groups.length && cur < slides.length - 1) advT = setTimeout(function () { step(1); }, sec * 1000); }
+  function play() {
+    var g = groups[n]; if (!g) return; n++;
+    var r = M.play(g, { calm: calm, sound: sfx }); moving = r;
+    r.done.then(function () { if (moving === r) { moving = null; if (n < groups.length && groups[n].auto) play(); else arm(); } });
+  }
+  function place(dir, end) {
+    clearTimeout(advT);
+    if (moving) { moving.finish(); moving = null; }
+    var from = wrap, src = slides[cur].querySelector('.sl-slide');
+    wrap = document.createElement('div'); wrap.className = 'sl-pwrap';
+    var s = src.cloneNode(true); wrap.appendChild(s); stage.appendChild(wrap);
+    var k = rescale(), d = data(cur);
+    groups = M.plan(s, d.anims); n = end ? groups.length : 0; M.reset(groups, n);
+    num.textContent = (cur + 1) + ' / ' + slides.length;
+    music(cur);
+    var tr = dir > 0 ? d.transition : null;
+    function auto() { if (!end && groups[0] && groups[0].auto && n === 0) play(); else arm(); }
+    if (from && tr && tr.kind !== 'none') {
+      if (tr.sound) sfx(tr.sound);
+      var r = M.transition(stage, from, wrap, tr.kind, { speed: tr.speed, calm: calm, k: k }); moving = r;
+      r.done.then(function () { if (from.parentNode) from.parentNode.removeChild(from); if (moving === r) { moving = null; auto(); } });
+    } else { if (from && from.parentNode) from.parentNode.removeChild(from); auto(); }
+  }
+  function open(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); show.hidden = false; stage.innerHTML = ''; wrap = null; place(0); if (show.requestFullscreen) show.requestFullscreen().catch(function () {}); }
+  function close() { show.hidden = true; clearTimeout(advT); if (moving) { moving.finish(); moving = null; } if (musicEl) { musicEl.pause(); musicEl = null; musicId = ''; } stage.innerHTML = ''; wrap = null; if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); slides[cur].scrollIntoView(); }
+  function step(d) {
+    if (d > 0) {
+      if (moving) { var m = moving; moving = null; m.finish(); return; }
+      if (n < groups.length) { play(); return; }
+      if (cur + 1 < slides.length) { cur++; place(1); }
+    } else {
+      clearTimeout(advT);
+      if (moving) { var m2 = moving; moving = null; m2.finish(); }
+      var floor = groups[0] && groups[0].auto ? 1 : 0;
+      if (n > floor) { n--; M.reset(groups, n); return; }
+      if (cur > 0) { cur--; place(0, true); }
+    }
+  }
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !show.hidden) close(); });
   addEventListener('keydown', function (e) {
     if (show.hidden) return;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); step(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); step(-1); }
     else if (e.key === 'Escape') close();
-    else if (e.key === 'Home') { cur = 0; place(); } else if (e.key === 'End') { cur = slides.length - 1; place(); }
+    else if (e.key === 'Home') { cur = 0; place(0); } else if (e.key === 'End') { cur = slides.length - 1; place(0); }
   });
   var x0 = null;
   show.addEventListener('pointerdown', function (e) { x0 = e.clientX; });

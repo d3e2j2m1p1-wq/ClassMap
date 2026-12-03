@@ -15,6 +15,20 @@ import { FORMATS, slideTitle } from './model.js';
 import { renderSlide, fitText, ensureFonts, thumb } from './render.js';
 import { strokePath } from './blocks.js';
 import { hostClicker, clickerDialog } from './clicker.js';
+import { motionRuntime } from './motion.js';
+import { playSound, playMusic, stopAllSounds } from './sounds.js';
+
+const M = motionRuntime();
+// "Calm" motion (the website's Make it yours) or the device's reduced motion: fades instead of movement
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || (() => { try { return localStorage.getItem('cm-motion') === 'calm'; } catch { return false; } })();
+// The music for slide i: its own, or a loop an earlier slide asked to keep playing
+function musicFor(deck, i) {
+  for (let j = i; j >= 0; j--) {
+    const m = deck.slides[j].music;
+    if (m) return j === i || m.carry ? m : null;
+  }
+  return null;
+}
 
 export const CHANNEL = 'classmap-slides-present';
 const PEN = [['#F25F6B', 'Coral'], ['#F5C065', 'Yellow'], ['#3FE0D0', 'Teal'], ['#FFFFFF', 'White'], ['#111111', 'Black']];
@@ -68,30 +82,71 @@ export function present(deck, start = 0, onExit = () => {}) {
   const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null;
   let clicker = null, clickBox = null;
 
-  const state = () => ({ t: 'state', deck: deck.id, i, n: deck.slides.length, screen });
+  let wrap = null, groups = [], stepN = 0, moving = null, advanceT = 0;   // the slide on show, its animation steps, what's moving now
+  const state = () => ({ t: 'state', deck: deck.id, i, n: deck.slides.length, screen, step: stepN, steps: groups.length });
   const tell = () => {
     chan?.postMessage(state());
     const s = deck.slides[i], nx = deck.slides[i + 1];
     clicker?.state({ i, n: deck.slides.length, title: slideTitle(s), notes: s.notes || '', next: nx ? slideTitle(nx) || t('Slide {}', i + 2) : '' });
   };
-  const draw = () => {
-    [...stage.children].forEach(c => { if (c !== canvas) c.remove(); });
-    const s = renderSlide(deck, deck.slides[i]);
-    stage.prepend(s);
+  // Show slide j. dir 1: going forward (its transition plays). end: all its steps already done (coming back).
+  const show = (j, { dir = 0, end = false } = {}) => {
+    clearTimeout(advanceT);
+    moving?.finish(); moving = null;
+    const from = wrap, sl = deck.slides[j];
+    i = j;
+    wrap = document.createElement('div');
+    wrap.className = 'sl-pwrap';
+    const s = renderSlide(deck, sl);
+    wrap.append(s);
+    stage.insertBefore(wrap, canvas);
     fitText(s);
     fit();
+    groups = M.plan(s, sl.anims);
+    stepN = end ? groups.length : 0;
+    M.reset(groups, stepN);
     q('.sl-present-count').textContent = t('{} of {}', i + 1, deck.slides.length);
     const nx = deck.slides[i + 1], peek = q('.sl-peek-pic');
     peek.innerHTML = '';
     if (nx) peek.append(thumb(deck, nx, 140)); else peek.textContent = t('The end');
+    const m = musicFor(deck, i);
+    playMusic(m?.id || '', { volume: m?.vol || 0.6 });
+    const tr = dir > 0 ? sl.transition : null;
+    const autoStep = () => { if (!end && groups[0]?.auto && stepN === 0) step(); else armAdvance(); };
+    if (from && tr && tr.kind !== 'none') {
+      if (tr.sound) playSound(tr.sound);
+      const r = M.transition(stage, from, wrap, tr.kind, { speed: tr.speed, calm: calm(), k });
+      moving = r;
+      r.done.then(() => { from.remove(); if (moving === r) { moving = null; autoStep(); } });
+    } else {
+      from?.remove();
+      autoStep();
+    }
     tell();
   };
+  // The next step of the slide's animations
+  const step = () => {
+    const g = groups[stepN];
+    if (!g) return;
+    stepN++;
+    const r = M.play(g, { calm: calm(), sound: id => playSound(id) });
+    moving = r;
+    r.done.then(() => { if (moving === r) { moving = null; if (stepN < groups.length && groups[stepN].auto) step(); else armAdvance(); } });
+    tell();
+  };
+  // Moving on by itself after a few seconds (Animate → Next slide), once nothing is left to play
+  const armAdvance = () => {
+    clearTimeout(advanceT);
+    const sec = deck.slides[i]?.advance;
+    if (!sec || stepN < groups.length || i >= deck.slides.length - 1) return;
+    advanceT = setTimeout(() => { if (!screen && !clickBox) next(); }, sec * 1000);
+  };
   const fit = () => {
-    const s = stage.firstChild;
-    if (!s || s === canvas) return;
+    const s = wrap?.firstChild;
+    if (!s) return;
     const W = ov.clientWidth, H = ov.clientHeight;
     k = f.fixed ? Math.min(W / f.w, H / f.h) : Math.min(W / f.w, 1.6);
-    s.style.transform = `scale(${k})`;
+    stage.querySelectorAll('.sl-pwrap > .sl-slide').forEach(x => { x.style.transform = `scale(${k})`; });
     const h = (f.fixed ? f.h : s.offsetHeight);
     stage.style.width = f.w * k + 'px';
     stage.style.height = h * k + 'px';
@@ -153,8 +208,23 @@ export function present(deck, start = 0, onExit = () => {}) {
     if (tool === 'spot') { const r = Math.round(Math.min(innerWidth, innerHeight) * 0.17); q('.sl-spot').style.background = `radial-gradient(circle at ${e.clientX}px ${e.clientY}px, transparent ${r}px, rgba(0,0,0,0.78) ${r + 3}px)`; }
   });
 
-  const go = d => { const j = i + d; if (screen) { setScreen(screen); return; } if (j < 0 || j >= deck.slides.length) return; i = j; draw(); };
-  const goTo = j => { if (j >= 0 && j < deck.slides.length) { if (screen) setScreen(screen); i = j; draw(); } };
+  // Forward: first a click finishes whatever is still moving; then the slide's next step; then the next slide
+  const next = () => {
+    if (screen) { setScreen(screen); return; }
+    if (moving) { const m = moving; moving = null; m.finish(); return; }
+    if (stepN < groups.length) { step(); return; }
+    if (i + 1 < deck.slides.length) show(i + 1, { dir: 1 });
+  };
+  const prev = () => {
+    if (screen) { setScreen(screen); return; }
+    clearTimeout(advanceT);
+    if (moving) { const m = moving; moving = null; m.finish(); }
+    const floor = groups[0]?.auto ? 1 : 0;
+    if (stepN > floor) { stepN--; M.reset(groups, stepN); tell(); return; }
+    if (i > 0) show(i - 1, { end: true });
+  };
+  const go = d => (d > 0 ? next() : prev());
+  const goTo = j => { if (j >= 0 && j < deck.slides.length) { if (screen) setScreen(screen); show(j); } };
   const command = (c, arg) => {
     if (c === 'next') go(1); else if (c === 'prev') go(-1);
     else if (c === 'first') goTo(0); else if (c === 'last') goTo(deck.slides.length - 1);
@@ -163,6 +233,8 @@ export function present(deck, start = 0, onExit = () => {}) {
     else if (c === 'exit') exit();
   };
   const exit = () => {
+    clearTimeout(advanceT);
+    stopAllSounds();
     removeEventListener('keydown', key, true);
     removeEventListener('resize', fit);
     document.removeEventListener('fullscreenchange', onFs);
@@ -254,15 +326,17 @@ export function present(deck, start = 0, onExit = () => {}) {
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); return; }
     if (Date.now() - st < 500 && Math.hypot(dx, dy) < 10 && f.fixed) go(e.clientX < innerWidth / 3 ? -1 : 1);
   });
-  // buttons and links to another slide in the deck
+  // buttons and links to another slide in the deck; buttons that play a sound
   ov.addEventListener('click', e => {
+    const snd = e.target.closest('.sl-present-stage [data-sound]');
+    if (snd) { e.preventDefault(); playSound(snd.dataset.sound); return; }
     const a = e.target.closest('[data-goto]');
     if (!a) return;
     e.preventDefault();
     goTo(deck.slides.findIndex(s => s.id === a.dataset.goto));
   });
-  draw();
-  ensureFonts(deck).then(() => { const s = stage.firstChild; if (s && s !== canvas) { fitText(s); fit(); } });
+  show(i);
+  ensureFonts(deck).then(() => { const s = wrap?.firstChild; if (s) { fitText(s); fit(); } });
   ov.focus();
   ov.requestFullscreen?.().catch(() => {});
   return { exit, get index() { return i; } };

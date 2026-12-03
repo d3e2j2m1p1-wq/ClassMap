@@ -399,7 +399,7 @@ test('slides: opens offline after a first visit (built site)', async ({ browser 
   await expect(page.locator('#editor')).toBeVisible();
   // and presents, still offline
   await page.click('.sl-present-btn-top');
-  await expect(page.locator('.sl-present-stage > .sl-slide')).toBeVisible();
+  await expect(page.locator('.sl-present-stage > .sl-pwrap > .sl-slide')).toBeVisible();
   await page.keyboard.press('Escape');
   await ctx.setOffline(false);
   await ctx.close();
@@ -1278,7 +1278,7 @@ test('slides: present mode — clicker keys, slide numbers, black and white scre
   for (const [w, h] of [[1280, 800], [1920, 1080], [1024, 768]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);
-    const r = await page.locator('.sl-present-stage > .sl-slide').boundingBox();
+    const r = await page.locator('.sl-present-stage > .sl-pwrap > .sl-slide').boundingBox();
     expect(r.width).toBeLessThanOrEqual(w + 1);
     expect(r.height).toBeLessThanOrEqual(h + 1);
     expect(Math.max(r.width / w, r.height / h)).toBeGreaterThan(0.98);   // as big as it can be

@@ -3,6 +3,7 @@
 //  Pixel art, charts, diagrams, embeds, buttons, sources and links. Each returns the new data
 //  (or null when cancelled); the editor turns that into one Undo step.
 // ═══════════════════════════════════════════════
+import { pickSound, soundTitle } from './sounds.js';
 import { t } from './i18n.js';
 import { $, $$, el, esc, openDialog, toast } from './ui.js';
 import { getTheme, themeVars } from './themes.js';
@@ -194,23 +195,30 @@ export async function editEmbed(e0 = {}) {
 
 export async function editButton(deck, b0 = {}) {
   const body = el('div', { class: 'sl-dialog-col' });
+  let sound = b0.sound || '';
   body.innerHTML = `<label class="sl-field"><span>${esc(t('Button text'))}</span><input type="text" class="bt-label" maxlength="120" autofocus></label>
     <label class="sl-field"><span>${esc(t('Goes to'))}</span><select class="bt-to"><option value="">${esc(t('A web address'))}</option>
-      ${deck.slides.map((s, i) => `<option value="${esc(s.id)}">${esc(t('Slide {}', i + 1) + (slideTitle(s) ? ': ' + slideTitle(s) : ''))}</option>`).join('')}</select></label>
+      ${deck.slides.map((s, i) => `<option value="${esc(s.id)}">${esc(t('Slide {}', i + 1) + (slideTitle(s) ? ': ' + slideTitle(s) : ''))}</option>`).join('')}<option value="__sound">${esc(t('Plays a sound'))}</option></select></label>
     <label class="sl-field bt-href-f"><span>${esc(t('Web address'))}</span><input type="url" class="bt-href" placeholder="https://"></label>
+    <div class="sl-field bt-sound-f"><span>${esc(t('Sound'))}</span><button type="button" class="sl-mo-snd bt-sound"></button></div>
     <label class="sl-field"><span>${esc(t('Look'))}</span><select class="bt-look"><option value="solid">${esc(t('Filled'))}</option><option value="outline">${esc(t('Outline'))}</option></select></label>`;
   $('.bt-label', body).value = b0.label || '';
-  $('.bt-to', body).value = b0.slide && deck.slides.some(s => s.id === b0.slide) ? b0.slide : '';
+  $('.bt-to', body).value = b0.sound ? '__sound' : b0.slide && deck.slides.some(s => s.id === b0.slide) ? b0.slide : '';
   $('.bt-href', body).value = b0.href || '';
   $('.bt-look', body).value = b0.look || 'solid';
-  const sync = () => { $('.bt-href-f', body).hidden = !!$('.bt-to', body).value; };
-  $('.bt-to', body).addEventListener('change', sync); sync();
+  const paintSound = () => { $('.bt-sound', body).textContent = sound ? soundTitle(sound) : t('Choose a sound…'); };
+  const sync = () => { const v = $('.bt-to', body).value; $('.bt-href-f', body).hidden = !!v; $('.bt-sound-f', body).hidden = v !== '__sound'; };
+  $('.bt-to', body).addEventListener('change', async () => { sync(); if ($('.bt-to', body).value === '__sound' && !sound) { const r = await pickSound({ kind: 'sfx' }); if (r) sound = r; paintSound(); } });
+  $('.bt-sound', body).addEventListener('click', async () => { const r = await pickSound({ kind: 'sfx', value: sound }); if (r !== null) sound = r; paintSound(); });
+  sync(); paintSound();
   let out = null;
   await openDialog({ title: t('Button'), body, actions: [{ label: t('Cancel'), value: null }, { label: t('Done'), kind: 'primary', onClick: () => {
-    const slide = $('.bt-to', body).value;
+    const to = $('.bt-to', body).value;
+    const playing = to === '__sound' && sound;
+    const slide = playing || to === '__sound' ? '' : to;
     let href = $('.bt-href', body).value.trim();
     if (href && !/^(https?:|mailto:)/i.test(href)) href = 'https://' + href;
-    out = { label: $('.bt-label', body).value.trim() || t('Button'), slide, href: slide ? '' : href, look: $('.bt-look', body).value };
+    out = { label: $('.bt-label', body).value.trim() || t('Button'), slide, href: slide || to === '__sound' ? '' : href, sound: playing ? sound : '', look: $('.bt-look', body).value };
   } }] });
   return out;
 }

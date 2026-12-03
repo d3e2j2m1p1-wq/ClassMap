@@ -39,6 +39,8 @@ import { aiSettings } from './ai.js';
 import { aiMenu, aiSettingsDialog, helperUsable, previewChanges, run, SPARK, CHECK_FACTS } from './aipanel.js';
 import { applyChanges, continueWriting } from './aitasks.js';
 import { deckCheckDialog } from './deckcheck.js';
+import { paintMotion, wireMotion, paintBadges } from './motionpanel.js';
+import { hasMotion } from './motion.js';
 
 const CLIP = 'slides:clipboard';
 let root, onClose;
@@ -48,6 +50,7 @@ let stripMode = 'thumbs';
 let formatting = false;     // a toolbar change (bold, colour, list…) is its own Undo step, apart from typing
 try { stripMode = localStorage.getItem('slides:strip') === 'list' ? 'list' : 'thumbs'; } catch { /* default */ }
 
+const MOTION_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l7 8-7 8"/><path d="M4 12h9" opacity=".55"/><path d="M4 7h5M4 17h5" opacity=".35"/></svg>';
 const slide = () => deck.slides[cur];
 const fmt = () => FORMATS[deck.format];
 
@@ -121,6 +124,7 @@ export function initEditor(el0, close) {
       <div class="sl-tb-group sl-tb-design">
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="layout" title="${esc(t('Layout'))}">${ICONS.layout}<span>${esc(t('Layout'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="theme" title="${esc(t('Theme'))}">${ICONS.palette}<span>${esc(t('Theme'))}</span></button>
+        <button type="button" class="sl-tb-btn sl-tb-wide" data-a="motion" aria-pressed="false" title="${esc(t('Animations, transitions and sound'))}">${MOTION_ICON}<span>${esc(t('Animate'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide" data-a="free" aria-pressed="false">${ICONS.free}<span class="sl-free-label">${esc(t('Freeform'))}</span></button>
         <button type="button" class="sl-tb-btn sl-tb-wide sl-ai-btn" data-a="ai" hidden title="${esc(t('AI helper'))}">${SPARK}<span>${esc(t('AI helper'))}</span></button>
       </div>
@@ -145,6 +149,7 @@ export function initEditor(el0, close) {
         </div>
         <div class="sl-comments" role="region" aria-label="${esc(t('Comments'))}" hidden></div>
       </div>
+      <aside class="sl-motion" role="region" aria-label="${esc(t('Animate'))}" hidden></aside>
     </div>`;
   const tb = $('.sl-toolbar', root);
   // keep the text cursor where it is while using the toolbar
@@ -163,6 +168,10 @@ export function initEditor(el0, close) {
   wireComments($('.sl-comments', root), () => slide(), fn => {
     touch(false); fn(slide()); changed();
     paintComments($('.sl-comments', root), slide()); paintToolbar(); refreshThumb(cur);
+  });
+  wireMotion($('.sl-motion', root), {
+    getDeck: () => deck, getSlide: () => slide(),
+    change: (fn, msg) => { touch(false); fn(slide()); changed(); paintMotionPanel(); renderStrip(); if (msg) toast(msg); },
   });
   initStrip();
   const stage = $('.sl-stage', root);
@@ -392,7 +401,7 @@ function stripItem(s, i) {
   const li = el('li', { class: 'sl-strip-item', 'data-i': i, 'data-id': s.id });
   const title = slideTitle(s) || t('Slide {}', i + 1);
   li.innerHTML = `<span class="sl-strip-n">${i + 1}</span><div class="sl-strip-thumb"></div><span class="sl-strip-title">${esc(title)}</span>
-    <button type="button" class="sl-icon-btn sl-strip-more" aria-label="${esc(t('Options for slide {}', i + 1))}">${ICONS.more}</button>${openComments(s) ? `<span class="sl-strip-cmt" title="${esc(tn(openComments(s), '{} comment', '{} comments'))}">${ICONS.comment}${openComments(s)}</span>` : ''}`;
+    <button type="button" class="sl-icon-btn sl-strip-more" aria-label="${esc(t('Options for slide {}', i + 1))}">${ICONS.more}</button>${hasMotion(s) ? `<span class="sl-strip-mo" title="${esc(t('Animations or a transition'))}">${MOTION_ICON}</span>` : ''}${openComments(s) ? `<span class="sl-strip-cmt" title="${esc(tn(openComments(s), '{} comment', '{} comments'))}">${ICONS.comment}${openComments(s)}</span>` : ''}`;
   li.setAttribute('aria-label', t('Slide {}', i + 1) + ': ' + title);
   if (stripMode === 'thumbs') {
     if (i < 16 || Math.abs(i - cur) < 8 || thumbCache.get(s.id)) $('.sl-strip-thumb', li).append(thumbFor(s));
@@ -544,11 +553,19 @@ function renderSlide() {
   fitStage();
   $('.sl-notes-text', root).value = s.notes || '';
   if (!$('.sl-comments', root).hidden) paintComments($('.sl-comments', root), s);
+  paintMotionPanel();
   paintToolbar();
   checkOverflow();
   paintAIFlag();
 }
 const isFree = () => !!(slide()?.free && fmt().fixed);
+// The Animate panel and the numbers on the blocks, when it's open
+function paintMotionPanel() {
+  const box = $('.sl-motion', root);
+  if (!box || !deck) return;
+  if (!box.hidden) paintMotion(box, slide(), { selectedId: selected?.id || '' });
+  paintBadges($('.sl-stage', root), slide(), !box.hidden);
+}
 // An empty part of the layout: buttons to fill it
 function emptySlot(slotEl, def) {
   const wrap = el('div', { class: 'sl-slot-add' });
@@ -794,6 +811,8 @@ const SIZED = new Set(['video', 'chart', 'diagram', 'drawing', 'icon', 'embed', 
 const EDITABLE = new Set(['chart', 'diagram', 'drawing', 'icon', 'embed', 'button', 'sources', 'timer', 'picker', 'seating', 'tally', 'gameboard', 'flashcards']);
 function select(s) {
   selected = s;
+  const mo = $('.sl-motion', root);
+  if (s?.id && mo && !mo.hidden && mo.dataset.pick !== s.id) { mo.dataset.pick = s.id; paintMotionPanel(); }
   if (!s || s.kind !== 'text') { activeView = null; if (document.activeElement?.closest?.('.sl-textbox, .sl-boxblock') && s?.kind !== 'obj' && s?.kind !== 'table') document.activeElement.blur(); }
   markSelected();
   paintToolbar();
@@ -851,6 +870,7 @@ function paintToolbar() {
   }
   $('[data-a="notes"]', root).setAttribute('aria-pressed', String(!$('.sl-notes', root).hidden));
   $('[data-a="comments"]', root).setAttribute('aria-pressed', String(!$('.sl-comments', root).hidden));
+  $('[data-a="motion"]', root).setAttribute('aria-pressed', String(!$('.sl-motion', root).hidden));
   const nc = slide() ? openComments(slide()) : 0;
   $('.sl-cm-count', root).textContent = nc ? String(nc) : '';
   const fb = $('[data-a="free"]', root);
@@ -920,6 +940,13 @@ async function toolbarAction(b) {
       if (!c.hidden) paintComments(c, slide());
       paintToolbar(); fitStage();
       if (!c.hidden) $('.sl-cm-add textarea', c)?.focus();
+      break;
+    }
+    case 'motion': {
+      const m = $('.sl-motion', root);
+      m.hidden = !m.hidden;
+      paintMotionPanel(); paintToolbar(); fitStage();
+      if (!m.hidden) $('select, button', m)?.focus();
       break;
     }
     case 'notes': {
@@ -1158,6 +1185,7 @@ function deleteBlock(id) {
   if (i < 0) return;
   touch(false);
   s.blocks.splice(i, 1);
+  if (s.anims) { s.anims = s.anims.filter(x => x.block !== id); if (!s.anims.length) delete s.anims; }
   selected = null;
   renderSlide(); changed();
   const prev = s.blocks[Math.max(0, i - 1)];

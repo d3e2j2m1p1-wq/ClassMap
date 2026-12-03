@@ -36,7 +36,7 @@ export function fixBlock(b) {
     case 'drawing': return { ...b, w: +b.w || 1200, h: +b.h || 675, strokes: (Array.isArray(b.strokes) ? b.strokes : []).filter(s => s && Array.isArray(s.pts)), size: size(b.size, 'l') };
     case 'icon': return b.svg ? { ...b, name: str(b.name, 80), svg: str(b.svg, 6000), color: str(b.color || 'accent', 20), size: size(b.size, 's') } : null;
     case 'embed': return b.src && /^https:\/\//.test(b.src) ? { ...b, url: str(b.url, 2000), size: size(b.size, 'l') } : null;
-    case 'button': return { ...b, label: str(b.label, 120) || 'Button', look: b.look === 'outline' ? 'outline' : 'solid', href: b.href && /^(https?:|mailto:)/i.test(b.href) ? str(b.href, 2000) : '', slide: str(b.slide, 40) };
+    case 'button': return { ...b, label: str(b.label, 120) || 'Button', look: b.look === 'outline' ? 'outline' : 'solid', href: b.href && /^(https?:|mailto:)/i.test(b.href) ? str(b.href, 2000) : '', slide: str(b.slide, 40), sound: str(b.sound, 60) };
     case 'sources': return { ...b, ...(b.title != null ? { title: str(b.title, 120) } : {}), items: (Array.isArray(b.items) ? b.items : []).filter(i => i && i.url).slice(0, 80).map(i => ({ url: str(i.url, 2000), title: str(i.title, 300) })) };
     case 'toggle': return { ...b, title: str(b.title, 300), doc: isDoc(b.doc) ? b.doc : emptyDoc(), open: !!b.open };
     case 'tabs': { const tabs = (Array.isArray(b.tabs) ? b.tabs : []).filter(Boolean).slice(0, 8).map(x => ({ label: str(x.label, 60), doc: isDoc(x.doc) ? x.doc : emptyDoc() })); return tabs.length ? { ...b, tabs } : null; }

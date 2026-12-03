@@ -74,7 +74,8 @@ export function renderBlock(b, { imageEl }) {
       e = mk('div', 'sl-button-wrap');
       const a = mk('a', `sl-btnblock look-${b.look || 'solid'}`);
       a.textContent = b.label;
-      if (b.slide) { a.href = '#'; a.dataset.goto = b.slide; }
+      if (b.sound) { a.href = '#'; a.dataset.sound = b.sound; a.classList.add('has-sound'); a.setAttribute('role', 'button'); }
+      else if (b.slide) { a.href = '#'; a.dataset.goto = b.slide; }
       else if (b.href) { a.href = b.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
       else a.href = '#';
       e.append(a);
@@ -128,6 +129,7 @@ export function renderBlock(b, { imageEl }) {
     default: e = CLASS_TYPES.includes(b.type) ? renderClassBlock(b) : mk('div');
   }
   e.dataset.id = b.id;
+  e.dataset.mm = b.mm || b.id;      // Magic Move: a copied block keeps its original's key
   return e;
 }
 
