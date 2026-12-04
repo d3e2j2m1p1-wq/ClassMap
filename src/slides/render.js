@@ -6,11 +6,14 @@
 //  each block where it was put. Text on fixed slides shrinks a little (to 72%) before it would
 //  run off the slide.
 // ═══════════════════════════════════════════════
-import { FORMATS } from './model.js';
+import { readingOrder } from './readorder.js';
+import { FORMATS, fmtOf } from './model.js';
 import { assetURL, getAsset } from './store.js';
 import { getTheme, themeVars } from './themes.js';
 import { layoutOf, slotFor } from './layouts.js';
 import { renderBlock } from './blocks.js';
+import { layoutSlide } from './style.js';
+import { applyPhoto } from './photo.js';
 
 export const isTitleSlide = slide => {
   const L = layoutOf(slide).id;
@@ -21,7 +24,7 @@ export const isTitleSlide = slide => {
 };
 
 export function slideShell(deck, slide) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const th = getTheme(deck);
   const L = layoutOf(slide);
   const free = !!slide.free && f.fixed;
@@ -44,6 +47,7 @@ export function imageEl(block) {
   img.draggable = false;
   img.dataset.asset = block.asset || '';
   fig.append(img);
+  applyPhoto(fig, img, block.photo);   // Slides 11: crop, shape, filters
   return fig;
 }
 const staticBlock = b => renderBlock(b, { imageEl });
@@ -51,11 +55,16 @@ const staticBlock = b => renderBlock(b, { imageEl });
 // Put a slide's blocks into its shell: into the layout's slots, or where they were placed (freeform).
 // `make` draws one block; `empty(slotEl, slot)` can fill an empty slot (the editor's "add" buttons).
 export function fillSlide(shell, deck, slide, make = staticBlock, empty = null) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
+  // Slides 12: a hidden block shows (faintly) only while editing
+  const shown = b => !b.hide || shell.classList.contains('editing');
   if (slide.free && f.fixed) {
-    slide.blocks.forEach((b, i) => {
+    // Slides 21: in the page in reading order (what screen readers and the Tab key follow), stacked by layer
+    const layer = new Map(slide.blocks.map((b, i) => [b.id, i]));
+    readingOrder(slide).forEach(b => {
+      if (!shown(b)) return;
       const e = make(b);
-      placeFree(e, b, i);
+      placeFree(e, b, layer.get(b.id));
       shell.append(e);
     });
   } else {
@@ -68,7 +77,7 @@ export function fillSlide(shell, deck, slide, make = staticBlock, empty = null) 
       shell.append(d);
       slots.set(s.id, d);
     }
-    for (const b of slide.blocks) slots.get(slotFor(L, b)).append(make(b));
+    for (const b of slide.blocks) if (shown(b)) slots.get(slotFor(L, b)).append(make(b));
     if (empty) for (const s of L.slots) if (!slots.get(s.id).childElementCount) empty(slots.get(s.id), s);
   }
   chrome(shell, deck, slide);
@@ -120,6 +129,16 @@ export function hydrate(root) {
     const u = await assetURL(v.dataset.asset);
     if (u) v.src = u;
   });
+  // Slides 10: picture fills (a shape filled with a photo; a box with a photo behind it)
+  root.querySelectorAll('image[data-asset]').forEach(async im => {
+    if (im.getAttribute('href')) return;
+    const u = await assetURL(im.dataset.asset);
+    if (u) im.setAttribute('href', u);
+  });
+  root.querySelectorAll('[data-fill-asset]').forEach(async e => {
+    const u = await assetURL(e.dataset.fillAsset);
+    if (u) e.style.backgroundImage = `url("${u}")`;
+  });
   root.querySelectorAll('img[data-asset]').forEach(async img => {
     if (img.getAttribute('src') || !img.dataset.asset) return;
     const u = await assetURL(img.dataset.asset);
@@ -135,6 +154,7 @@ export function hydrate(root) {
 const tooFull = (shell, slack) => shell.scrollHeight > shell.clientHeight + slack
   || [...shell.querySelectorAll('.sl-slot:not(.slot-title):not(.slot-cap)')].some(s => s.scrollHeight > s.clientHeight + slack);
 export function fitText(shell) {
+  layoutSlide(shell);          // text on an arc, connectors: they need the slide on the page
   if (!shell.classList.contains('fixed') || shell.classList.contains('free') || !shell.isConnected) return 1;
   let fit = 1;
   shell.style.setProperty('--fit', '1');
@@ -146,7 +166,7 @@ export const overflowing = shell => shell.classList.contains('fixed') && !shell.
 // A slide shrunk to `width` pixels wide (fluid formats are cut at their design height).
 // With `height` too, the slide fits inside that box, centred (Your decks shows every format alike).
 export function thumb(deck, slide, width, height) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const k = height ? Math.min(width / f.w, height / f.h) : width / f.w;
   const box = document.createElement('div');
   box.className = 'sl-thumb';

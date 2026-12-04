@@ -12,6 +12,30 @@ const PAT = "'Patrick Hand', 'Caveat', cursive";
 export const FONTS = [
   ['Nunito', N], ['Lexend', LEX], ['Atkinson Hyperlegible', ATK], ['Fredoka', FRE],
   ['Merriweather', MER], ['Playfair Display', PLA], ['Patrick Hand', PAT],
+  // Slides 10: the font catalogue (bundled with the site; OFL or Apache 2.0)
+  ['Poppins', "'Poppins', system-ui, sans-serif"], ['Montserrat', "'Montserrat', system-ui, sans-serif"], ['Open Sans', "'Open Sans', system-ui, sans-serif"],
+  ['Lato', "'Lato', system-ui, sans-serif"], ['Quicksand', "'Quicksand', system-ui, sans-serif"], ['Space Grotesk', "'Space Grotesk', system-ui, sans-serif"],
+  ['Baloo 2', "'Baloo 2', 'Nunito', system-ui, sans-serif"], ['Comic Neue', "'Comic Neue', 'Patrick Hand', system-ui, sans-serif"],
+  ['Oswald', "'Oswald', 'Arial Narrow', sans-serif"], ['Bebas Neue', "'Bebas Neue', 'Oswald', 'Arial Narrow', sans-serif"],
+  ['Lora', "'Lora', Georgia, serif"], ['Roboto Slab', "'Roboto Slab', Georgia, serif"], ['DM Serif Display', "'DM Serif Display', Georgia, serif"], ['Abril Fatface', "'Abril Fatface', Georgia, serif"],
+  ['Caveat', "'Caveat', cursive"], ['Pacifico', "'Pacifico', cursive"], ['Lobster', "'Lobster', cursive"], ['Permanent Marker', "'Permanent Marker', cursive"],
+  ['Indie Flower', "'Indie Flower', cursive"], ['Amatic SC', "'Amatic SC', cursive"],
+];
+// how the catalogue is grouped in the font picker
+export const FONT_GROUPS = [
+  ['Clear', ['Nunito', 'Lexend', 'Atkinson Hyperlegible', 'Open Sans', 'Lato', 'Poppins', 'Montserrat', 'Quicksand', 'Space Grotesk']],
+  ['Friendly', ['Fredoka', 'Baloo 2', 'Comic Neue', 'Patrick Hand']],
+  ['Bold headlines', ['Bebas Neue', 'Oswald', 'Abril Fatface', 'DM Serif Display']],
+  ['Classic', ['Merriweather', 'Playfair Display', 'Lora', 'Roboto Slab']],
+  ['Handwritten', ['Caveat', 'Pacifico', 'Lobster', 'Permanent Marker', 'Indie Flower', 'Amatic SC']],
+];
+export const fontCSS = name => (FONTS.find(f => f[0] === name) || [])[1] || '';
+// Font pairings: a title font and a text font that work together
+export const PAIRINGS = [
+  ['Classroom', 'Fredoka', 'Nunito'], ['Modern', 'Montserrat', 'Open Sans'], ['Clean', 'Poppins', 'Lato'],
+  ['Headline', 'Bebas Neue', 'Lato'], ['Magazine', 'Abril Fatface', 'Lora'], ['Elegant', 'Playfair Display', 'Lato'],
+  ['Storybook', 'DM Serif Display', 'Quicksand'], ['Notebook', 'Patrick Hand', 'Comic Neue'], ['Poster', 'Oswald', 'Roboto Slab'],
+  ['Tech', 'Space Grotesk', 'Lexend'], ['Easy reading', 'Atkinson Hyperlegible', 'Atkinson Hyperlegible'], ['Hand-made', 'Permanent Marker', 'Indie Flower'],
 ];
 
 // bg, fg (text), h (titles), sub (subheadings), muted (quiet text), accent (bullets, marks), link,
@@ -51,8 +75,11 @@ export const COLOR_IDS = ['ink', 'teal', 'coral', 'amber', 'green'];
 export const MOODS = [['calm', 'Calm', 'calm'], ['bold', 'Bold', 'bold'], ['playful', 'Playful', 'sunny'], ['newspaper', 'Newspaper', 'newspaper'], ['moody', 'Dark and moody', 'moody'], ['classroom', 'Classroom', 'chalkboard']];
 
 export function getTheme(deck) {
-  if (deck?.customTheme && deck.theme === 'custom') return { ...THEMES[0], ...deck.customTheme, id: 'custom' };
-  return THEMES.find(t => t.id === deck?.theme) || THEMES[0];
+  const th = deck?.customTheme && deck.theme === 'custom' ? { ...THEMES[0], ...deck.customTheme, id: 'custom' } : THEMES.find(t => t.id === deck?.theme) || THEMES[0];
+  // a font pairing chosen for this deck goes over the theme's own fonts
+  const fp = deck?.fonts;
+  if (fp && (fontCSS(fp.h) || fontCSS(fp.b))) return { ...th, fontH: fontCSS(fp.h) || th.fontH, fontB: fontCSS(fp.b) || th.fontB, hWeight: fp.h && /Bebas|Abril|DM Serif|Pacifico|Lobster|Permanent|Indie|Amatic|Patrick/.test(fp.h) ? 400 : th.hWeight };
+  return th;
 }
 
 // CSS variables for a slide in this theme (prefixed --s- so they never clash with the app's own)

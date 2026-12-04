@@ -10,12 +10,13 @@
 //  BroadcastChannel; a phone can be the clicker (clicker.js). The audience sees neither.
 // ═══════════════════════════════════════════════
 import { t } from './i18n.js';
-import { esc, ICONS } from './ui.js';
-import { FORMATS, slideTitle } from './model.js';
+import { esc, el, ICONS } from './ui.js';
+import { FORMATS, fmtOf, slideTitle } from './model.js';
 import { renderSlide, fitText, ensureFonts, thumb } from './render.js';
 import { strokePath } from './blocks.js';
 import { hostClicker, clickerDialog } from './clicker.js';
 import { motionRuntime } from './motion.js';
+import { startRecording, recordingDone } from './record.js';
 import { playSound, playMusic, stopAllSounds } from './sounds.js';
 
 const M = motionRuntime();
@@ -42,10 +43,16 @@ const I = {
   black: svgI('<rect x="3" y="5" width="18" height="14" rx="2" fill="currentColor"/>'),
   presenter: svgI('<rect x="2" y="4" width="12" height="9" rx="1.5"/><path d="M16 7h6v10h-9v-2"/><path d="M6 17h4M8 13v4"/>'),
   phone: svgI('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
+  zoom: svgI('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>'),
+  contrast: svgI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'),
+  ask: svgI('<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.5a2 2 0 1 1 2.5 1.9c-.5.2-.5.6-.5 1.1M12 14.5v.1"/>'),
 };
 
-export function present(deck, start = 0, onExit = () => {}) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+// opts.record = { mic, camera }: present and record (Slides 14, record.js)
+// Slides 15: opts.rehearse (time each slide; opts.onRehearsed(times, total) at the end),
+// opts.auto = { seconds, loop } (plays by itself: slides without their own time get `seconds`)
+export function present(deck, start = 0, onExit = () => {}, opts = {}) {
+  const f = fmtOf(deck);
   let i = Math.max(0, Math.min(start, deck.slides.length - 1));
   let screen = '', tool = '', pen = PEN[0][0], typed = '', typedT = 0, k = 1;
   const ink = new Map();               // slide id → strokes (in slide pixels), for this showing only
@@ -59,6 +66,9 @@ export function present(deck, start = 0, onExit = () => {}) {
   ov.innerHTML = `<div class="sl-present-stage"><canvas class="sl-ink" aria-hidden="true"></canvas></div>
     <div class="sl-laser" hidden></div><div class="sl-spot" hidden></div><div class="sl-blank" hidden></div>
     <div class="sl-present-goto" hidden></div>
+    <div class="sl-reacts" aria-hidden="true"></div>
+    <div class="sl-aud-shown" role="status" hidden></div>
+    ${opts.rehearse ? `<div class="sl-rehearse" role="timer"><span>${esc(t('This slide'))} <b class="rh-slide">0:00</b></span><span>${esc(t('Total'))} <b class="rh-total">0:00</b></span><button type="button" class="rh-pause">${esc(t('Pause'))}</button></div>` : ''}
     <div class="sl-present-bar">
       <div class="sl-present-peek" aria-hidden="true"><span>${esc(t('Next'))}</span><div class="sl-peek-pic"></div></div>
       ${b('prev', ICONS.prev, t('Previous slide'))}
@@ -68,15 +78,21 @@ export function present(deck, start = 0, onExit = () => {}) {
       ${b('laser', I.laser, t('Laser pointer (L)'), 'aria-pressed="false"')}
       ${b('spot', I.spot, t('Spotlight (S)'), 'aria-pressed="false"')}
       ${b('pen', I.pen, t('Draw on the slide (D)'), 'aria-pressed="false"')}
+      ${b('zoom', I.zoom, t('Zoom in on a spot (Z), then click it'), 'aria-pressed="false"')}
       <span class="sl-pen-colors" hidden>${PEN.map(([c, n]) => `<button type="button" class="sl-pen-c" data-c="${c}" style="background:${c}" aria-label="${esc(t(n))}" aria-pressed="${c === pen}"></button>`).join('')}${b('wipe', I.wipe, t('Wipe the drawing (E)'))}</span>
       ${b('black', I.black, t('Black screen (B)'), 'aria-pressed="false"')}
+      ${b('contrast', I.contrast, t('High contrast (C): white and yellow words on black, for everyone to read'), `aria-pressed="${hcOn()}"`)}
       <span class="sl-present-sep"></span>
       ${b('full', I.full, t('Full screen (F)'))}
       ${b('presenter', I.presenter, t('Presenter view: notes, timer and the next slide, in another window'))}
       ${b('phone', I.phone, t('Use a phone as the clicker'))}
+      ${b('ask', I.ask, t('Questions and reactions from the class (Q)'), 'aria-pressed="false"')}
       ${b('exit', ICONS.close, t('Stop presenting'))}
     </div>`;
   document.body.append(ov);
+  // Slides 21: high contrast, remembered on this device (on by itself when the computer asks for more contrast)
+  const setContrast = on => { ov.classList.toggle('sl-hc', on); ov.querySelector('[data-a="contrast"]')?.setAttribute('aria-pressed', String(on)); try { localStorage.setItem('slides:hc', on ? '1' : '0'); } catch { /* */ } };
+  ov.classList.toggle('sl-hc', hcOn());
   const stage = ov.querySelector('.sl-present-stage'), canvas = ov.querySelector('.sl-ink'), g = canvas.getContext('2d');
   const q = s => ov.querySelector(s);
   const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null;
@@ -86,6 +102,8 @@ export function present(deck, start = 0, onExit = () => {}) {
   const state = () => ({ t: 'state', deck: deck.id, i, n: deck.slides.length, screen, step: stepN, steps: groups.length });
   const tell = () => {
     chan?.postMessage(state());
+    aud?.slide({ i, n: deck.slides.length, title: slideTitle(deck.slides[i]) || '' });
+    rehearseAt(i);
     const s = deck.slides[i], nx = deck.slides[i + 1];
     clicker?.state({ i, n: deck.slides.length, title: slideTitle(s), notes: s.notes || '', next: nx ? slideTitle(nx) || t('Slide {}', i + 2) : '' });
   };
@@ -137,8 +155,11 @@ export function present(deck, start = 0, onExit = () => {}) {
   // Moving on by itself after a few seconds (Animate → Next slide), once nothing is left to play
   const armAdvance = () => {
     clearTimeout(advanceT);
-    const sec = deck.slides[i]?.advance;
-    if (!sec || stepN < groups.length || i >= deck.slides.length - 1) return;
+    const sec = deck.slides[i]?.advance || opts.auto?.seconds;
+    if (!sec) return;
+    // playing by itself: the steps come one after another too
+    if (stepN < groups.length) { if (opts.auto) advanceT = setTimeout(() => { if (!screen && !clickBox) next(); }, 1500); return; }
+    if (i >= deck.slides.length - 1) { if (opts.auto?.loop) advanceT = setTimeout(() => { if (!screen && !clickBox) show(0, { dir: 1 }); }, sec * 1000); return; }
     advanceT = setTimeout(() => { if (!screen && !clickBox) next(); }, sec * 1000);
   };
   const fit = () => {
@@ -190,7 +211,8 @@ export function present(deck, start = 0, onExit = () => {}) {
   const setTool = x => {
     tool = tool === x ? '' : x;
     ov.dataset.tool = tool;
-    for (const a of ['laser', 'spot', 'pen']) q(`[data-a="${a}"]`).setAttribute('aria-pressed', String(tool === a));
+    for (const a of ['laser', 'spot', 'pen', 'zoom']) q(`[data-a="${a}"]`).setAttribute('aria-pressed', String(tool === a));
+    if (tool !== 'zoom') unzoom();
     q('.sl-pen-colors').hidden = tool !== 'pen';
     q('.sl-laser').hidden = tool !== 'laser';
     q('.sl-spot').hidden = tool !== 'spot';
@@ -232,9 +254,14 @@ export function present(deck, start = 0, onExit = () => {}) {
     else if (c === 'black' || c === 'white') setScreen(c);
     else if (c === 'exit') exit();
   };
+  let recCtl = null;
   const exit = () => {
+    // still recording: stop first (the recording then ends the show)
+    if (recCtl && recCtl.state !== 'inactive') { const c = recCtl; recCtl = null; c.stop(); return; }
     clearTimeout(advanceT);
     stopAllSounds();
+    aud?.stop(); aud = null;
+    if (opts.rehearse) { rehearseAt(-1); clearInterval(rhTick); setTimeout(() => opts.onRehearsed?.(rhTimes, rhTimes.reduce((a, x) => a + (x || 0), 0)), 0); }
     removeEventListener('keydown', key, true);
     removeEventListener('resize', fit);
     document.removeEventListener('fullscreenchange', onFs);
@@ -261,10 +288,13 @@ export function present(deck, start = 0, onExit = () => {}) {
     else if (k0 === 'l' || k0 === 'L') setTool('laser');
     else if (k0 === 's' || k0 === 'S') setTool('spot');
     else if (k0 === 'd' || k0 === 'D') setTool('pen');
+    else if (k0 === 'z' || k0 === 'Z') setTool('zoom');
+    else if (k0 === 'q' || k0 === 'Q') toggleAudience();
+    else if (k0 === 'c' || k0 === 'C') setContrast(!ov.classList.contains('sl-hc'));
     else if (k0 === 'e' || k0 === 'E') { strokes().length = 0; paintInk(); }
     else if (k0 === 'F5') e.preventDefault();          // some clickers send F5: don't reload the page
     else if (k0 === 'f' || k0 === 'F') toggleFull();
-    else if (k0 === 'Escape') { e.preventDefault(); if (clickBox) closeClicker(); else if (tool) setTool(tool); else if (screen) setScreen(screen); else exit(); }
+    else if (k0 === 'Escape') { e.preventDefault(); if (!q('.sl-aud-shown').hidden) q('.sl-aud-shown').hidden = true; else if (audBox) toggleAudience(); else if (clickBox) closeClicker(); else if (tool) setTool(tool); else if (screen) setScreen(screen); else exit(); }
     e.stopPropagation();
   };
   // Leaving full screen with the browser's own Esc also ends presenting. But browsers also leave
@@ -309,9 +339,11 @@ export function present(deck, start = 0, onExit = () => {}) {
     if (btn.dataset.c) { pen = btn.dataset.c; ov.querySelectorAll('.sl-pen-c').forEach(x => x.setAttribute('aria-pressed', String(x === btn))); return; }
     const a = btn.dataset.a;
     if (a === 'prev') go(-1); if (a === 'next') go(1); if (a === 'exit') exit();
-    if (a === 'laser' || a === 'spot' || a === 'pen') setTool(a);
+    if (a === 'laser' || a === 'spot' || a === 'pen' || a === 'zoom') setTool(a);
+    if (a === 'ask') toggleAudience();
     if (a === 'wipe') { strokes().length = 0; paintInk(); }
     if (a === 'black') setScreen('black');
+    if (a === 'contrast') setContrast(!ov.classList.contains('sl-hc'));
     if (a === 'presenter') openPresenter();
     if (a === 'phone') openClicker();
     if (a === 'full') toggleFull();
@@ -321,7 +353,8 @@ export function present(deck, start = 0, onExit = () => {}) {
   let sx = 0, sy = 0, st = 0;
   ov.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = Date.now(); });
   ov.addEventListener('pointerup', e => {
-    if (tool === 'pen' || e.target.closest('.sl-present-bar, .sl-clicker-box, .sl-blank, a, button, summary, details, video, iframe, input, .sl-tabs, .sl-embed, .sl-table-wrap, .sl-classroom')) return;
+    if (tool === 'zoom' && !e.target.closest('.sl-present-bar, .sl-aud, .sl-rehearse') && Math.hypot(e.clientX - sx, e.clientY - sy) < 10) { zoomAt(e.clientX, e.clientY); return; }
+    if (tool === 'pen' || e.target.closest('.sl-aud, .sl-rehearse, .sl-aud-shown') || e.target.closest('.sl-present-bar, .sl-clicker-box, .sl-blank, a, button, summary, details, video, iframe, input, .sl-tabs, .sl-embed, .sl-table-wrap, .sl-classroom')) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); return; }
     if (Date.now() - st < 500 && Math.hypot(dx, dy) < 10 && f.fixed) go(e.clientX < innerWidth / 3 ? -1 : 1);
@@ -335,9 +368,95 @@ export function present(deck, start = 0, onExit = () => {}) {
     e.preventDefault();
     goTo(deck.slides.findIndex(s => s.id === a.dataset.goto));
   });
+  // ── Slides 15: zoom in on a spot ──
+  let zoomed = false;
+  function zoomAt(x, y) {
+    if (!wrap) return;
+    if (zoomed) { unzoom(); return; }
+    const r = stage.getBoundingClientRect();
+    stage.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+    stage.style.transform = 'scale(2.2)';
+    stage.classList.add('sl-zoomed');
+    zoomed = true;
+  }
+  function unzoom() { if (!zoomed) return; stage.style.transform = ''; stage.classList.remove('sl-zoomed'); zoomed = false; }
+
+  // ── Slides 15: questions and reactions from the class (audience.js) ──
+  let aud = null, audBox = null;
+  function toggleAudience() {
+    if (audBox) { audBox.el.remove(); audBox = null; q('[data-a="ask"]').setAttribute('aria-pressed', 'false'); ov.focus(); return; }
+    import('./audience.js').then(A => {
+      if (!aud) {
+        aud = A.hostAudience({
+          code: c => audBox?.code(c), people: n => audBox?.people(n), questions: qs => { audBox?.questions(qs); q('[data-a="ask"]').dataset.n = qs.length ? String(qs.length) : ''; },
+          react: e => flyReaction(e), error: m => { const gt = q('.sl-present-goto'); gt.hidden = false; gt.textContent = m; setTimeout(() => { gt.hidden = true; }, 4000); },
+        });
+        tell();
+      }
+      audBox = A.audiencePanel(aud, { onClose: () => toggleAudience(), onShow: qn => showQuestion(qn) });
+      if (aud.code) audBox.code(aud.code);
+      audBox.questions(aud.questions);
+      ov.append(audBox.el);
+      q('[data-a="ask"]').setAttribute('aria-pressed', 'true');
+    });
+  }
+  function flyReaction(e) {
+    const box = q('.sl-reacts');
+    if (box.childElementCount > 30) return;
+    const r = el('span', { class: 'sl-react-fly' });
+    r.textContent = e;
+    r.style.left = (70 + Math.random() * 24) + '%';
+    r.style.setProperty('--drift', `${Math.round(Math.random() * 60 - 30)}px`);
+    box.append(r);
+    setTimeout(() => r.remove(), 3200);
+  }
+  function showQuestion(qn) {
+    if (!qn) return;
+    const box = q('.sl-aud-shown');
+    box.innerHTML = `<p>${esc(qn.text)}</p><small>${esc(qn.name || t('Anonymous'))}</small><button type="button" aria-label="${esc(t('Close'))}">×</button>`;
+    box.hidden = false;
+    box.querySelector('button').addEventListener('click', ev => { ev.stopPropagation(); box.hidden = true; });
+  }
+
+  // ── Slides 15: rehearse timings ──
+  const rhTimes = deck.slides.map(() => 0);
+  let rhAt = -1, rhSince = 0, rhPaused = false, rhTick = 0;
+  const mmss = ms => { const s2 = Math.round(ms / 1000); return `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
+  function rehearseAt(j) {
+    if (!opts.rehearse) return;
+    const now = performance.now();
+    if (rhAt >= 0 && !rhPaused) rhTimes[rhAt] += now - rhSince;
+    rhAt = j; rhSince = now;
+  }
+  if (opts.rehearse) {
+    rhTick = setInterval(() => {
+      if (rhPaused || rhAt < 0) return;
+      const live = performance.now() - rhSince;
+      q('.rh-slide').textContent = mmss(rhTimes[rhAt] + live);
+      q('.rh-total').textContent = mmss(rhTimes.reduce((a, x) => a + x, 0) + live);
+    }, 250);
+    q('.rh-pause').addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!rhPaused) { rehearseAt(rhAt); rhPaused = true; ev.currentTarget.textContent = t('Carry on'); }
+      else { rhPaused = false; rhSince = performance.now(); ev.currentTarget.textContent = t('Pause'); }
+    });
+  }
+  if (opts.auto) ov.classList.add('auto');
+
   show(i);
   ensureFonts(deck).then(() => { const s = wrap?.firstChild; if (s) { fitText(s); fit(); } });
   ov.focus();
-  ov.requestFullscreen?.().catch(() => {});
+  if (opts.record) {
+    // ask for the tab first (it needs the click that started this), then full screen
+    startRecording(ov, stage, { ...opts.record, onStop: r => { recCtl = null; exit(); recordingDone(r, deck.title); } })
+      .then(c => { recCtl = c; ov.focus(); })
+      .catch(() => { exit(); opts.onRecordFail?.(); });
+  } else ov.requestFullscreen?.().catch(() => {});
   return { exit, get index() { return i; } };
+}
+
+// High contrast while presenting: what this device chose last time, or what the computer asks for
+function hcOn() {
+  try { const v = localStorage.getItem('slides:hc'); if (v === '1' || v === '0') return v === '1'; } catch { /* */ }
+  return !!globalThis.matchMedia?.('(prefers-contrast: more)').matches;
 }

@@ -30,6 +30,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { models } from './models.js';
 import { vetro } from './vetro/index.ts';
 import { validIsbn, isbn13, isbnUrl, searchUrl, coverUrl, fromIsbnAnswer, fromSearchAnswer } from '../src/library/books.js';
+import * as SP from '../src/slides/stockphotos.js';
 
 const CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;   // no 0/O, 1/I/L
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -53,6 +54,7 @@ export default {
     }
     if (url.pathname.startsWith('/api/lospec/')) return lospec(url.pathname.slice('/api/lospec/'.length));
     if (url.pathname.startsWith('/api/books/')) return books(url);
+    if (url.pathname.startsWith('/api/photos/')) return photos(url);
     if (url.pathname.startsWith('/api/vetro/')) return vetro(request, url, env);
     if (url.pathname.startsWith('/models/')) return models(request, url);
     return env.ASSETS.fetch(request);
@@ -111,6 +113,42 @@ async function books(url) {
     return json({ error: 'not found' }, 404);
   } catch {
     return json({ error: 'lookup unavailable' }, 502);
+  }
+}
+
+// ClassMap Slides' free photos (src/slides/stockphotos.js): search words in, CC0 / public domain
+// pictures out. Only these three addresses, and only Openverse's own answers are followed.
+async function photos(url) {
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': status === 200 ? 'public, max-age=3600' : 'no-store' } });
+  const UA = { 'User-Agent': 'ClassMapSlides/1.0 (+https://classmap.dev/slides/)' };
+  const picture = async (u, max, ttl) => {
+    const res = await fetch(u, { cf: { cacheTtl: ttl, cacheEverything: true }, headers: { ...UA, Accept: 'image/*' }, redirect: 'follow' });
+    const type = (res.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (!res.ok || !SP.PICTURE_TYPE.test(type) || +(res.headers.get('Content-Length') || 0) > max) return null;
+    const body = await res.arrayBuffer();
+    if (body.byteLength > max) return null;
+    return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' } });
+  };
+  const path = url.pathname.slice('/api/photos/'.length);
+  try {
+    if (path === 'search') {
+      const q = url.searchParams.get('q') || '';
+      const page = Math.round(+(url.searchParams.get('page') || 1));
+      if (!SP.goodQuery(q) || !(page >= 1 && page <= SP.MAX_PAGE)) return json({ error: 'bad query' }, 400);
+      const res = await fetch(SP.searchUrl(q, page), { cf: { cacheTtl: 3600, cacheEverything: true }, headers: { ...UA, Accept: 'application/json' } });
+      if (!res.ok) return json({ error: 'search unavailable' }, 502);
+      return json(SP.fromSearch(await res.json(), page));
+    }
+    const m = /^(thumb|full)\/([0-9a-f-]{36})$/.exec(path);
+    if (!m || !SP.ID.test(m[2])) return json({ error: 'not found' }, 404);
+    if (m[1] === 'thumb') return (await picture(SP.thumbUrl(m[2]), SP.MAX_THUMB, 604800)) || json({ error: 'no picture' }, 404);
+    const res = await fetch(SP.detailUrl(m[2]), { cf: { cacheTtl: 86400, cacheEverything: true }, headers: { ...UA, Accept: 'application/json' } });
+    if (!res.ok) return json({ error: 'not found' }, 404);
+    const src = SP.fullFrom(await res.json());
+    if (!src) return json({ error: 'not free to use' }, 404);
+    return (await picture(src, SP.MAX_FULL, 604800)) || json({ error: 'no picture' }, 404);
+  } catch {
+    return json({ error: 'photos unavailable' }, 502);
   }
 }
 

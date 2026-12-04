@@ -32,7 +32,19 @@ export async function presenterView(root, deckId) {
       <span class="sl-pv-timer"><span class="sl-pv-elapsed">0:00</span>
         <button type="button" data-a="pause">${esc(t('Pause'))}</button><button type="button" data-a="reset">${esc(t('Reset'))}</button></span>
       <span class="sl-pv-clock"></span>
+      <button type="button" data-a="prompter" class="sl-pv-tp-btn">${esc(t('Teleprompter'))}</button>
     </header>
+    <section class="sl-tp" hidden aria-label="${esc(t('Teleprompter'))}">
+      <div class="sl-tp-bar">
+        <span class="sl-tp-count"></span>
+        <button type="button" data-tp="slower" aria-label="${esc(t('Scroll slower'))}">−</button><span class="sl-tp-speed"></span><button type="button" data-tp="faster" aria-label="${esc(t('Scroll faster'))}">+</button>
+        <button type="button" data-tp="smaller" aria-label="${esc(t('Smaller notes'))}">A−</button><button type="button" data-tp="bigger" aria-label="${esc(t('Bigger notes'))}">A+</button>
+        <button type="button" data-tp="mirror" aria-pressed="false">${esc(t('Mirror'))}</button>
+        <button type="button" data-tp="close">${esc(t('Back to presenter view'))}</button>
+      </div>
+      <div class="sl-tp-scroll"><div class="sl-tp-text"></div></div>
+      <p class="sl-tp-hint">${esc(t('The notes scroll by themselves. ↑ ↓ change the speed; S stops and starts; → and ← change slides.'))}</p>
+    </section>
     <section class="sl-pv-now"><div class="sl-pv-cur"></div><div class="sl-pv-screen" hidden></div></section>
     <aside class="sl-pv-side">
       <p class="sl-pv-label">${esc(t('Next'))}</p><div class="sl-pv-next"></div>
@@ -63,6 +75,46 @@ export async function presenterView(root, deckId) {
     $('.sl-pv-link', root).textContent = ended ? t('The presentation has ended') : linked ? t('In step with the presentation') : t('Rehearsing: no presentation open');
     $('.sl-pv-link', root).classList.toggle('on', linked && !ended);
     paintTimes();
+    if (tp.on) tpPaint(true);
+  };
+  // ── Teleprompter (Slides 15): the notes, big, scrolling by themselves; mirrored for a glass prompter ──
+  const TP = 'slides:prompter';
+  let tp = { on: false, speed: 2, size: 48, mirror: false, run: true }, tpY = 0, tpLast = 0;
+  try { tp = { ...tp, ...JSON.parse(localStorage.getItem(TP) || '{}'), on: false, run: true }; } catch { /* */ }
+  const tpSave = () => { try { localStorage.setItem(TP, JSON.stringify({ speed: tp.speed, size: tp.size, mirror: tp.mirror })); } catch { /* */ } };
+  const tpPaint = (fresh = false) => {
+    const sec = $('.sl-tp', root);
+    sec.hidden = !tp.on;
+    root.querySelector('.sl-pv').classList.toggle('prompting', tp.on);
+    if (!tp.on) return;
+    const txt = $('.sl-tp-text', root);
+    if (fresh) { txt.textContent = deck.slides[i].notes || t('No notes for this slide.'); tpY = 0; }
+    txt.style.fontSize = tp.size + 'px';
+    $('.sl-tp-scroll', root).classList.toggle('mirror', tp.mirror);
+    $('[data-tp="mirror"]', root).setAttribute('aria-pressed', String(tp.mirror));
+    $('.sl-tp-speed', root).textContent = tp.run ? t('Speed {}', tp.speed) : t('Stopped');
+    $('.sl-tp-count', root).textContent = t('{} of {}', i + 1, deck.slides.length);
+    $('.sl-tp-scroll', root).scrollTop = tpY;
+  };
+  const tpFrame = now => {
+    if (tp.on && tp.run && tpLast) {
+      const sc = $('.sl-tp-scroll', root);
+      tpY = Math.min(sc.scrollHeight - sc.clientHeight, tpY + (now - tpLast) / 1000 * tp.speed * 14);
+      sc.scrollTop = tpY;
+    }
+    tpLast = now;
+    requestAnimationFrame(tpFrame);
+  };
+  requestAnimationFrame(tpFrame);
+  const tpAct = a => {
+    if (a === 'slower') tp.speed = Math.max(1, tp.speed - 1);
+    if (a === 'faster') tp.speed = Math.min(10, tp.speed + 1);
+    if (a === 'smaller') tp.size = Math.max(24, tp.size - 6);
+    if (a === 'bigger') tp.size = Math.min(110, tp.size + 6);
+    if (a === 'mirror') tp.mirror = !tp.mirror;
+    if (a === 'run') tp.run = !tp.run;
+    if (a === 'close') tp.on = false;
+    tpSave(); tpPaint();
   };
   const paintTimes = () => {
     $('.sl-pv-times table', root).innerHTML = `<tr><th>${esc(t('Slide'))}</th><th>${esc(t('This time'))}</th><th>${esc(t('Last time'))}</th></tr>` +
@@ -86,8 +138,20 @@ export async function presenterView(root, deckId) {
     if (a === 'reset') { elapsed = 0; since = Date.now(); slideSince = Date.now(); times.fill(0); paintTimes(); }
     if (a === 'smaller' || a === 'bigger') { fontSize = Math.max(14, Math.min(44, fontSize + (a === 'bigger' ? 3 : -3))); $('.sl-pv-notes', root).style.fontSize = fontSize + 'px'; }
   };
-  root.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) act(a); });
+  root.addEventListener('click', e => {
+    const p2 = e.target.closest('[data-tp]')?.dataset.tp;
+    if (p2) { tpAct(p2); return; }
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'prompter') { tp.on = true; tp.run = true; tpPaint(true); return; }
+    if (a) act(a);
+  });
   addEventListener('keydown', e => {
+    if (tp.on) {
+      if (e.key === 'ArrowUp') { e.preventDefault(); tpAct('faster'); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); tpAct('slower'); return; }
+      if (e.key === 's' || e.key === 'S' || e.key === ' ') { e.preventDefault(); tpAct('run'); return; }
+      if (e.key === 'Escape') { tpAct('close'); return; }
+    }
     if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'n'].includes(e.key)) { e.preventDefault(); act('next'); }
     if (['ArrowLeft', 'ArrowUp', 'PageUp', 'p'].includes(e.key)) { e.preventDefault(); act('prev'); }
     if (['b', '.'].includes(e.key)) act('black');

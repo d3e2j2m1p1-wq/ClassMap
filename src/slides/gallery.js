@@ -8,11 +8,13 @@ import { $, $$, el, esc, ICONS, menu, openDialog, confirmBox, promptBox, passwor
 import { listDecks, loadDeck, saveDeck, deleteDeck, allDecks, encodeDecks, decodeDecks, putAssetsFromBackup, isLocked, unlockBytes } from './store.js';
 import { newDeck, cloneSlide, uid } from './model.js';
 import { thumb, ensureFonts } from './render.js';
-import { formatPicker } from './editor.js';
+import { formatPicker, pickedFormat } from './editor.js';
 import { importPptx } from './pptx.js';
 import { pasteDialog, docxItems, importPdf, parseText, notesItems } from './textimport.js';
 import { starterWizard } from './wizard.js';
 import { fromTemplate } from './remix.js';
+import { pickTemplate } from './templates.js';
+import { defaultKit, applyKit } from './brandkits.js';
 import { aiSettingsDialog, SPARK } from './aipanel.js';
 
 let root, openDeckId;
@@ -288,8 +290,11 @@ export async function newDeckDialog() {
     <div class="sl-mini-label">${esc(t('Slide size'))}</div>`;
   const picker = formatPicker('slides16');
   body.append(picker);
+  const kit = defaultKit();
+  if (kit) body.insertAdjacentHTML('beforeend', `<label class="sl-check sl-nd-kitrow"><input type="checkbox" class="sl-nd-kit" checked> ${esc(t('Use my brand kit: {}', kit.name))}</label>`);
   const ways = el('div', { class: 'sl-ways' });
   ways.innerHTML = `<div class="sl-mini-label">${esc(t('Or start from'))}</div>
+    <button type="button" class="sl-way" data-way="templates"><b>${esc(t('Templates'))}</b><small>${esc(t('Lessons, posters, certificates, newsletters…'))}</small></button>
     <button type="button" class="sl-way" data-way="wizard"><b>${esc(t('Starter wizard'))}</b><small>${esc(t('14 kinds of deck, built from a few answers'))}</small></button>
     <button type="button" class="sl-way" data-way="paste"><b>${esc(t('Paste in text'))}</b><small>${esc(t('An outline, notes or an essay'))}</small></button>
     <button type="button" class="sl-way" data-way="import"><b>${esc(t('Import a file'))}</b><small>${esc(t('PowerPoint, PDF, Word or text'))}</small></button>
@@ -301,13 +306,14 @@ export async function newDeckDialog() {
   await openDialog({
     title: t('New deck'), body, className: 'sl-new-dialog',
     actions: [{ label: t('Cancel'), value: null }, { label: t('Create'), kind: 'primary', onClick: async () => {
-      const format = $('[aria-checked="true"]', picker)?.dataset.f || 'slides16';
-      made = newDeck({ title: $('.sl-nd-name', body).value.trim(), format });
+      made = newDeck({ title: $('.sl-nd-name', body).value.trim(), ...pickedFormat(picker) });
+      if (kit && $('.sl-nd-kit', body)?.checked) applyKit(made, kit);   // Slides 16: your brand kit
       if (folder) made.folder = folder;
       try { await saveDeck(made); } catch { toast(t("Couldn't save: this browser is blocking storage")); made = null; return false; }
     } }],
   });
   if (made) openDeckId(made.id, { fresh: true });
+  if (way === 'templates') fromTemplates();
   if (way === 'wizard') wizard();
   if (way === 'paste') paste();
   if (way === 'import') pickImport();
@@ -315,6 +321,14 @@ export async function newDeckDialog() {
 }
 
 // ── Other ways to start: the wizard, pasted text, a template ──
+// Slides 16: the ready-made templates
+async function fromTemplates() {
+  const d = await pickTemplate();
+  if (!d) return;
+  if (folder && folder !== TPL) d.folder = folder;
+  try { await saveDeck(d); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+  openDeckId(d.id, { fresh: true });
+}
 async function save(deck, fresh) {
   if (folder && folder !== TPL) deck.folder = folder;
   try { await saveDeck(deck); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }

@@ -25,11 +25,43 @@ import '@fontsource/fredoka/latin-400.css';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/patrick-hand/latin-400.css';
+// Slides 10: the font catalogue (all OFL or Apache 2.0, bundled: a font is downloaded only when a slide uses it)
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource/montserrat/latin-400.css';
+import '@fontsource/montserrat/latin-700.css';
+import '@fontsource/open-sans/latin-400.css';
+import '@fontsource/open-sans/latin-700.css';
+import '@fontsource/lato/latin-400.css';
+import '@fontsource/lato/latin-700.css';
+import '@fontsource/quicksand/latin-400.css';
+import '@fontsource/quicksand/latin-700.css';
+import '@fontsource/space-grotesk/latin-400.css';
+import '@fontsource/space-grotesk/latin-700.css';
+import '@fontsource/oswald/latin-400.css';
+import '@fontsource/oswald/latin-700.css';
+import '@fontsource/bebas-neue/latin-400.css';
+import '@fontsource/baloo-2/latin-400.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/lora/latin-400.css';
+import '@fontsource/lora/latin-700.css';
+import '@fontsource/dm-serif-display/latin-400.css';
+import '@fontsource/roboto-slab/latin-400.css';
+import '@fontsource/roboto-slab/latin-700.css';
+import '@fontsource/abril-fatface/latin-400.css';
+import '@fontsource/pacifico/latin-400.css';
+import '@fontsource/permanent-marker/latin-400.css';
+import '@fontsource/indie-flower/latin-400.css';
+import '@fontsource/amatic-sc/latin-400.css';
+import '@fontsource/amatic-sc/latin-700.css';
+import '@fontsource/comic-neue/latin-400.css';
+import '@fontsource/comic-neue/latin-700.css';
+import '@fontsource/lobster/latin-400.css';
 import '../styles/theme-switch.css';
 import './slides.css';
 
 import { t, getLang, setLang } from './i18n.js';
-import { $, ICONS, toast, openDialog, pickFile } from './ui.js';
+import { $, ICONS, toast, openDialog, pickFile, promptBox } from './ui.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import { loadDeck, saveDeck, persist } from './store.js';
 import { initGallery, render as renderGallery, paste as galleryPaste, wizard as wizardFromGallery, hooks as galleryHooks } from './gallery.js';
@@ -39,7 +71,7 @@ import { buildDeck, outlineFor } from './wizard.js';
 import { TYPES, DEFAULTS } from './wizard-data.js';
 import { presenterView } from './presenter.js';
 import { phoneClicker } from './clicker.js';
-import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks } from './editor.js';
+import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
 import { mountAccount } from '../site/account.js';
@@ -82,13 +114,15 @@ lang.value = getLang();
 lang.addEventListener('change', () => { setLang(lang.value); location.reload(); });
 
 // Presenter view (a second window) and the phone clicker are pages of their own
-const solo = location.hash.match(/^#(presenter|clicker)=([\w-]+)/);
+const solo = location.hash.match(/^#(presenter|clicker|ask)=([\w-]+)/);
 if (solo) {
   document.body.classList.add('sl-solo', 'sl-solo-' + solo[1]);
   const box = document.createElement('div');
   box.id = 'solo';
   document.body.append(box);
-  if (solo[1] === 'presenter') presenterView(box, solo[2]); else phoneClicker(box, solo[2]);
+  if (solo[1] === 'presenter') presenterView(box, solo[2]);
+  else if (solo[1] === 'ask') import('./audience.js').then(A => A.askPage(box, solo[2]));   // Slides 15: a student asks and reacts
+  else phoneClicker(box, solo[2]);
 } else start();
 function start() {
 initGallery(gallery, (id, opts) => openRoute(id, opts));
@@ -152,10 +186,36 @@ if (driveReady()) {
 galleryHooks.receive = (code = '') => receiveDeck(id => { renderGallery(); openRoute(id); }, code);
 const rc = location.hash.match(/^#receive=([\w-]+)/);
 if (rc) { history.replaceState(null, '', location.pathname); galleryHooks.receive(rc[1]); }
-
-route();
+// Slides 19: a link to edit a deck together (#co=CODE-secret); the secret never leaves this browser
+if (/^#co=/.test(location.hash)) joinTogether(location.hash);
+else route();
 startFromLink();
 initThemeSwitch();
+async function joinTogether(hash) {
+  const { parseCoLink, joinSession } = await import('./coedit.js');
+  const link = parseCoLink(hash);
+  history.replaceState(null, '', location.pathname);
+  renderGallery();
+  if (!link) { toast(t("That link doesn't look right. Ask for it again.")); return; }
+  let name = '';
+  try { name = localStorage.getItem('slides:co-name') || ''; } catch { /* */ }
+  const v = await promptBox(t('Edit together'), name, { label: t('Your name, so the others know who is who'), ok: t('Join'), placeholder: t('For example: Ms. Rivera') });
+  if (v == null) return;
+  try { localStorage.setItem('slides:co-name', v); } catch { /* */ }
+  toast(t('Joining…'), 60000);
+  let opened = false;
+  const s = joinSession(link, { name: v || t('A teacher') });
+  s.hooks.onEnd = why => { if (!opened) toast(why === 'full' ? t('Too many people are editing this deck already.') : why === 'expired' ? t('That link has run out. Ask for a new one.') : t("That link isn't open right now. Ask the teacher who sent it to start Edit together again."), 7000); };
+  s.hooks.onDeck = async deck => {
+    if (opened) return;
+    opened = true;
+    toast(t('You’re editing together. Changes go to everyone.'), 4000);
+    // a copy on this device (the host's version replaces any older copy of the same deck)
+    await saveDeck(deck);
+    await openRoute(deck.id);
+    attachTogether(s);
+  };
+}
 // Ready-made links: /slides/?new=blank|paste|wizard|<type>[&topic=…&grade=…&lang=…&build=1], and
 // ?from=notes (a page sent from ClassMap Notes on this device)
 async function startFromLink() {

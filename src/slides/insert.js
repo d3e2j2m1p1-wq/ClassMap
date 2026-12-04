@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════
 import { pickSound, soundTitle } from './sounds.js';
 import { t } from './i18n.js';
-import { $, $$, el, esc, openDialog, toast } from './ui.js';
+import { $, $$, el, esc, openDialog, toast, pickFile } from './ui.js';
 import { getTheme, themeVars } from './themes.js';
 import { chartSVG, CHART_KINDS } from './charts.js';
 import { diagramSVG, DIAGRAM_KINDS } from './diagrams.js';
@@ -110,6 +110,23 @@ function gridEditor(head, rows, onChange) {
       <div class="sl-grid-btns"><button type="button" class="sl-link-btn" data-g="row">+ ${esc(t('Row'))}</button><button type="button" class="sl-link-btn" data-g="col">+ ${esc(t('Series'))}</button>
       <button type="button" class="sl-link-btn" data-g="-row" ${rows.length < 2 ? 'disabled' : ''}>− ${esc(t('Row'))}</button><button type="button" class="sl-link-btn" data-g="-col" ${head.length < 3 ? 'disabled' : ''}>− ${esc(t('Series'))}</button></div>`;
   };
+  // Slides 18: paste a block of cells from a spreadsheet, and it fills the grid from that cell
+  wrap.addEventListener('paste', e => {
+    const text = e.clipboardData?.getData('text/plain') || '';
+    if (!/[\t\n]/.test(text.trim())) return;
+    e.preventDefault();
+    const r0 = +e.target.dataset.r, c0 = +e.target.dataset.c;
+    const cells = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+    cells.forEach((line, i) => line.forEach((v, j) => {
+      const r = r0 + i, c = c0 + j;
+      if (c >= 12) return;
+      while (c >= head.length) { head.push(t('Series {}', head.length)); rows.forEach(x => x.push('')); }
+      if (r < 0) head[c] = v.trim();
+      else { while (r >= rows.length && rows.length < 60) rows.push(head.map(() => '')); if (rows[r]) rows[r][c] = v.trim(); }
+    }));
+    draw(); onChange();
+  });
+  wrap.redraw = () => draw();
   wrap.addEventListener('input', e => {
     const r = +e.target.dataset.r, c = +e.target.dataset.c;
     if (r < 0) head[c] = e.target.value; else rows[r][c] = e.target.value;
@@ -128,22 +145,53 @@ function gridEditor(head, rows, onChange) {
   return wrap;
 }
 
-export async function editChart(deck, chart) {
+const KIND_HINT = {
+  pie: 'Pie and Donut use the first series.', donut: 'Pie and Donut use the first series.', number: 'Big number shows the first series, up to four.',
+  scatter: 'Scatter puts the first series across and the second one up. Each row is one dot.', stacked: 'Stacked puts each row’s series on top of each other.',
+};
+// linked: the chart follows a table on its slide (made with "Make a chart")
+export async function editChart(deck, chart, { linked = false } = {}) {
   const c = structuredClone(chart);
   c.head = c.head?.length > 1 ? c.head : ['', t('Series {}', 1)];
   c.rows = c.rows?.length ? c.rows.map(r => c.head.map((_, i) => r[i] ?? '')) : [['', '']];
+  let follows = linked;
   const body = el('div', { class: 'sl-edit2' });
   const prev = previewBox(deck);
-  body.innerHTML = `<div class="sl-edit2-form">${seg(CHART_KINDS, c.kind, 'kind')}<p class="sl-hint-line">${esc(t('Type the numbers. Pie and Big number use the first series.'))}</p></div>`;
+  body.innerHTML = `<div class="sl-edit2-form">${seg(CHART_KINDS, c.kind, 'kind')}<p class="sl-hint-line sl-ch-hint"></p>
+    <div class="sl-ch-follow" ${follows ? '' : 'hidden'}><p>${esc(t('This chart follows the table on this slide. Change the numbers in the table and the chart changes too.'))}</p>
+      <button type="button" class="sl-link-btn sl-ch-unlink">${esc(t('Stop following the table'))}</button></div>
+    <div class="sl-ch-data" ${follows ? 'hidden' : ''}><p class="sl-hint-line">${esc(t('Type the numbers, paste cells from a spreadsheet, or bring in a file.'))}
+      <button type="button" class="sl-link-btn sl-ch-file">${esc(t('Bring in data…'))}</button></p></div></div>`;
   const form = $('.sl-edit2-form', body);
+  const hint = () => { $('.sl-ch-hint', body).textContent = t(KIND_HINT[c.kind] || 'Each row is a label; each column after it is a series.'); };
   const draw = () => { prev.innerHTML = `<figure class="sl-chart">${chartSVG(c)}</figure>`; };
-  form.append(gridEditor(c.head, c.rows, draw));
+  const grid = gridEditor(c.head, c.rows, draw);
+  $('.sl-ch-data', body).append(grid);
   body.append(prev);
-  body.addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { c.kind = b.dataset.kind; pressSeg(body, 'kind', b); draw(); } });
-  draw();
+  body.addEventListener('click', async e => {
+    const b = e.target.closest('[data-kind]');
+    if (b) { c.kind = b.dataset.kind; pressSeg(body, 'kind', b); hint(); draw(); return; }
+    if (e.target.closest('.sl-ch-unlink')) { follows = false; $('.sl-ch-follow', body).hidden = true; $('.sl-ch-data', body).hidden = false; return; }
+    if (e.target.closest('.sl-ch-file')) {
+      const [f] = await pickFile({ accept: '.csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      if (!f) return;
+      try {
+        const { readSheetFile } = await import('./merge.js');
+        const got = (await readSheetFile(f)).filter(r => r.some(v => String(v ?? '').trim()));
+        if (got.length < 2) { toast(t('That file has no rows to chart.')); return; }
+        const cols = Math.min(12, Math.max(2, ...got.map(r => r.length)));
+        const fit = r => Array.from({ length: cols }, (_, i) => String(r[i] ?? '').trim());
+        c.head.splice(0, c.head.length, ...fit(got[0]));
+        c.rows.splice(0, c.rows.length, ...got.slice(1, 61).map(fit));
+        if (got.length > 61) toast(t('Only the first 60 rows came in.'));
+        grid.redraw(); draw();
+      } catch { toast(t('That file could not be read. Try a CSV or an Excel file.')); }
+    }
+  });
+  hint(); draw();
   let ok = false;
   await openDialog({ title: t('Chart'), body, className: 'sl-wide-dialog', actions: [{ label: t('Cancel'), value: null }, { label: t('Done'), kind: 'primary', onClick: () => { ok = true; } }] });
-  return ok ? { kind: c.kind, head: c.head, rows: c.rows } : null;
+  return ok ? { kind: c.kind, head: c.head, rows: c.rows, from: follows ? chart.from : undefined } : null;
 }
 
 export async function editDiagram(deck, d) {

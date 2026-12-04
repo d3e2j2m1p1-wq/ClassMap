@@ -12,7 +12,7 @@ import { thumb, ensureFonts } from './render.js';
 import { docText } from './model.js';
 import { isVisual } from './blockdata.js';
 import { putAsset } from './store.js';
-import { formatPicker } from './editor.js';
+import { formatPicker, pickedFormat } from './editor.js';
 
 const layoutBtn = (L, on) => `<button type="button" class="sl-layout" data-layout="${L.id}" aria-pressed="${on}">
   <svg viewBox="0 0 64 36" aria-hidden="true">${LAYOUT_PICS[L.id] || ''}</svg><span>${esc(t(L.name))}</span></button>`;
@@ -238,7 +238,8 @@ export async function themeBuilder(deck, slide, initial = null, { match = false 
 export async function pageSetup(deck) {
   const st = deck.setup || {};
   const body = el('div', { class: 'sl-setup' });
-  body.append(formatPicker(deck.format));
+  const picker = formatPicker(deck.format, deck);
+  body.append(picker);
   body.insertAdjacentHTML('beforeend', `
     <label class="sl-field"><span>${esc(t('Margins'))}</span><select class="ps-margins">
       ${[['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']].map(([v, l]) => `<option value="${v}" ${st.margins === v ? 'selected' : ''}>${esc(t(l))}</option>`).join('')}
@@ -254,7 +255,7 @@ export async function pageSetup(deck) {
     title: t('Page setup'), body, className: 'sl-new-dialog',
     actions: [{ label: t('Cancel'), value: null }, { label: t('Apply'), kind: 'primary', onClick: () => {
       out = {
-        format: $('[aria-checked="true"]', body)?.dataset.f || deck.format,
+        ...pickedFormat(picker, deck.format),
         setup: { margins: $('.ps-margins', body).value, header: $('.ps-header', body).value.trim(), footer: $('.ps-footer', body).value.trim(),
           numbers: $('.ps-numbers', body).checked, onTitle: $('.ps-onTitle', body).checked },
       };

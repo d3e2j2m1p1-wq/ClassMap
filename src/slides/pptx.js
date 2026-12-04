@@ -157,7 +157,11 @@ async function readChart(zip, path) {
   if (!plot) return null;
   const types = [...plot.children].map(c => c.nodeName).filter(n => /Chart$/.test(n));
   const type = types[0] || '';
-  const kind = /pie|doughnut|ofPie/i.test(type) ? 'pie' : /line|area|scatter|radar/i.test(type) ? 'line' : 'bar';
+  // Slides 18: more kinds come through as themselves
+  const first = [...plot.children].find(c => c.nodeName === type);
+  const dir = first && all(first, 'c:barDir')[0]?.getAttribute('val'), group = first && all(first, 'c:grouping')[0]?.getAttribute('val');
+  const kind = /doughnut/i.test(type) ? 'donut' : /pie|ofPie/i.test(type) ? 'pie' : /area/i.test(type) ? 'area' : /scatter|bubble/i.test(type) ? 'scatter' : /line|radar/i.test(type) ? 'line'
+    : /stacked/i.test(group || '') ? 'stacked' : dir === 'bar' ? 'hbar' : 'bar';
   const series = all(plot, 'c:ser');
   const strPts = n => { const pts = all(n, 'c:pt'); const out = []; pts.forEach(p => { out[num(p, 'idx')] = kid(p, 'c:v')?.textContent ?? ''; }); return out; };
   const cats = series[0] ? strPts(kid(series[0], 'c:cat') || kid(series[0], 'c:xVal')) : [];

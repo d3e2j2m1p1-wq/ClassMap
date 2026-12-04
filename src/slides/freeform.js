@@ -76,6 +76,7 @@ export function drawFrame(ctx) {
     const n = ev.shiftKey ? 10 : 1;
     ctx.onBegin();
     block.box = { ...block.box, x: block.box.x + d[0] * n, y: block.box.y + d[1] * n };
+    for (const f of ctx.followers || []) { f.block.box = { ...f.block.box, x: f.block.box.x + d[0] * n, y: f.block.box.y + d[1] * n }; place1(f); }
     apply(); ctx.onEnd();
   });
   const apply = () => {
@@ -86,6 +87,8 @@ export function drawFrame(ctx) {
     ctx.onLive?.(b);
   };
   ctx.redraw = place;
+  // Slides 12: the rest of a group moves with it
+  const place1 = f => { f.el.style.left = f.block.box.x + 'px'; f.el.style.top = f.block.box.y + 'px'; };
 
   // one drag: move, resize from the left or right, or rotate
   const drag = (ev, h) => {
@@ -94,6 +97,7 @@ export function drawFrame(ctx) {
     const target = ev.target.closest('[data-h]') || ev.target;
     try { target.setPointerCapture(ev.pointerId); } catch { /* */ }
     const start = { ...block.box }, px = ev.clientX, py = ev.clientY;
+    const fstart = (ctx.followers || []).map(f => ({ ...f.block.box }));
     const W = shell.offsetWidth, H = shell.offsetHeight;
     const bh = e.offsetHeight;
     const snap = 8 / k;
@@ -115,6 +119,7 @@ export function drawFrame(ctx) {
           if (sy) { b.y += sy.d; guides.push(['h', sy.at]); }
         }
         b.x = Math.round(b.x); b.y = Math.round(b.y);
+        (ctx.followers || []).forEach((f, i) => { f.block.box = { ...fstart[i], x: fstart[i].x + b.x - start.x, y: fstart[i].y + b.y - start.y }; place1(f); });
       } else if (h === 'e' || h === 'w') {
         const rad = (start.r || 0) * Math.PI / 180;
         const along = dx * Math.cos(rad) + dy * Math.sin(rad);

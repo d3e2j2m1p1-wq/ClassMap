@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════
 import { t } from './i18n.js';
 import { $, el, esc, openDialog } from './ui.js';
-import { FORMATS, uid, fixDeck, textBlock } from './model.js';
+import { FORMATS, fmtOf, uid, fixDeck, textBlock } from './model.js';
 import { backToGrid } from './freeform.js';
 import { docFromLines } from './pptx.js';
 
@@ -21,7 +21,7 @@ export const REMIX = [
 
 // Change a deck's shape: freeform slides scale to the new size, or go back into their layout
 export function reshape(deck, format) {
-  const from = FORMATS[deck.format] || FORMATS.slides16, to = FORMATS[format];
+  const from = fmtOf(deck), to = FORMATS[format];
   if (!to) return deck;
   for (const s of deck.slides) {
     if (!s.free) continue;

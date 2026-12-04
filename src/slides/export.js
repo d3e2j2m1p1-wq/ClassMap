@@ -9,13 +9,15 @@
 //  then reads positions from the page, so what comes out matches what's on screen.
 // ═══════════════════════════════════════════════
 import { domToBlob } from 'modern-screenshot';
-import { FORMATS } from './model.js';
+import { FORMATS, fmtOf, physicalPx } from './model.js';
 import { renderSlide, fitText, ensureFonts } from './render.js';
 import { getAsset } from './store.js';
 import { getTheme } from './themes.js';
 import { chartLabel } from './charts.js';
 import { outlineWords } from './diagrams.js';
 import { writePptx } from './pptxout.js';
+import { styled } from './style.js';
+import { hasPhoto } from './photo.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -105,7 +107,9 @@ function markerText(li, type) {
 const shellSize = shell => ({ w: shell.offsetWidth, h: Math.max(shell.offsetHeight, shell.scrollHeight) });
 
 // ── Pictures ──
-export async function slidePNGs(deck, indexes, { scale = 2, onProgress } = {}) {
+export async function slidePNGs(deck, indexes, { scale = 0, onProgress } = {}) {
+  // a size in screen pixels comes out at exactly that many pixels; a board at its own size; anything else at twice the design size
+  scale ||= deck.format === 'custom' && deck.size?.unit === 'px' ? deck.size.pw / fmtOf(deck).w : fmtOf(deck).board ? 1 : 2;   // a board is big already
   const st = await stage(deck, indexes);
   try {
     const out = [];
@@ -149,7 +153,39 @@ function textLines(shell) {
 }
 
 // ── PDF ──
-// opts = { notes: false, scale: 2, onProgress }
+// Slides 13: for a print shop, each page gets 1/8 inch (3 mm) of bleed and crop marks. The slide is
+// drawn at 300 dots per inch and its edges are mirrored into the bleed, so a trim that's a little off
+// never leaves a white line. TrimBox and BleedBox tell the printer where to cut.
+const BLEED = 9, SLUG = 27;   // points: 1/8 in of bleed; 3/8 in from the cut to the edge of the sheet
+async function withBleed(jpeg, b) {
+  const bmp = await createImageBitmap(jpeg);
+  const W = bmp.width, H = bmp.height;
+  const c = document.createElement('canvas');
+  c.width = W + 2 * b; c.height = H + 2 * b;
+  const g = c.getContext('2d');
+  g.drawImage(bmp, b, b);
+  // mirror each edge (and corner) outwards
+  const strip = (sx, sy, sw, sh, dx, dy, fx, fy) => { g.save(); g.translate(dx + (fx < 0 ? sw : 0), dy + (fy < 0 ? sh : 0)); g.scale(fx, fy); g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh); g.restore(); };
+  strip(0, 0, b, H, 0, b, -1, 1);                 // left
+  strip(W - b, 0, b, H, W + b, b, -1, 1);         // right
+  strip(0, 0, W, b, b, 0, 1, -1);                 // top
+  strip(0, H - b, W, b, b, H + b, 1, -1);         // bottom
+  strip(0, 0, b, b, 0, 0, -1, -1);                // corners
+  strip(W - b, 0, b, b, W + b, 0, -1, -1);
+  strip(0, H - b, b, b, 0, H + b, -1, -1);
+  strip(W - b, H - b, b, b, W + b, H + b, -1, -1);
+  bmp.close?.();
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+}
+function cropMarks(page, x, y, w, h, rgb) {
+  const len = SLUG - BLEED - 4, th = 0.5, black = rgb(0, 0, 0);
+  for (const cx of [x, x + w]) for (const cy of [y, y + h]) {
+    const ox = cx === x ? -1 : 1, oy = cy === y ? -1 : 1;
+    page.drawLine({ start: { x: cx + ox * (BLEED + 4), y: cy }, end: { x: cx + ox * (BLEED + 4 + len), y: cy }, thickness: th, color: black });
+    page.drawLine({ start: { x: cx, y: cy + oy * (BLEED + 4) }, end: { x: cx, y: cy + oy * (BLEED + 4 + len) }, thickness: th, color: black });
+  }
+}
+// opts = { notes: false, print: false (bleed and crop marks), scale, onProgress }
 export async function deckPDF(deck, indexes, opts = {}) {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
@@ -166,15 +202,43 @@ export async function deckPDF(deck, indexes, opts = {}) {
     for (const [n, it] of st.shells.entries()) {
       opts.onProgress?.(n, st.shells.length);
       const { w, h } = shellSize(it.shell);
-      const png = await snap(it.shell, { scale: opts.scale || 2, type: 'image/jpeg', quality: 0.9, bg: '#FFFFFF' });
-      const img = await pdf.embedJpg(await png.arrayBuffer());
+      // the real size: points = real px × 0.75 (a deck with its own size prints at that size)
+      const P = 0.75 * physicalPx(deck).w / fmtOf(deck).w;
+      // a deck with its own size: the page is exactly that size (the design's rounding stretches by a hair)
+      const real = deck.format === 'custom' ? physicalPx(deck) : null;
+      const PW = real ? real.w * 0.75 : w * P, PH = real ? real.h * 0.75 : h * P, PY = PH / h;
+      const dpi = opts.print ? 300 : 150;
+      const scale = opts.scale || Math.min(8000 / Math.max(w, h), Math.max(2, (w * P / 72) * dpi / w));
+      let png = await snap(it.shell, { scale, type: 'image/jpeg', quality: 0.9, bg: '#FFFFFF' });
       const lines = textLines(it.shell);
+      if (opts.print) {
+        const bPx = Math.max(1, Math.round(BLEED / (P / scale)));
+        png = await withBleed(png, bPx);
+        const img = await pdf.embedJpg(await png.arrayBuffer());
+        const tw = PW, th = PH;
+        const page = pdf.addPage([tw + 2 * SLUG, th + 2 * SLUG]);
+        page.drawImage(img, { x: SLUG - BLEED, y: SLUG - BLEED, width: tw + 2 * BLEED, height: th + 2 * BLEED });
+        page.setTrimBox(SLUG, SLUG, tw, th);
+        page.setBleedBox(SLUG - BLEED, SLUG - BLEED, tw + 2 * BLEED, th + 2 * BLEED);
+        page.drawRectangle({ x: 0, y: 0, width: tw + 2 * SLUG, height: SLUG - BLEED, color: rgb(1, 1, 1) });   // keep the sheet's edge clean outside the bleed
+        page.drawRectangle({ x: 0, y: th + SLUG + BLEED, width: tw + 2 * SLUG, height: SLUG - BLEED, color: rgb(1, 1, 1) });
+        page.drawRectangle({ x: 0, y: 0, width: SLUG - BLEED, height: th + 2 * SLUG, color: rgb(1, 1, 1) });
+        page.drawRectangle({ x: tw + SLUG + BLEED, y: 0, width: SLUG - BLEED, height: th + 2 * SLUG, color: rgb(1, 1, 1) });
+        cropMarks(page, SLUG, SLUG, tw, th, rgb);
+        for (const l of lines) {
+          const text = clean(l.text);
+          if (!text.trim()) continue;
+          const size = Math.max(2, l.size * P * 0.95);
+          page.drawText(text, { x: SLUG + l.left * P, y: SLUG + th - l.bottom * PY + size * 0.22, size, font, opacity: 0 });
+        }
+        continue;
+      }
+      const img = await pdf.embedJpg(await png.arrayBuffer());
       const notes = opts.notes ? String(it.slide.notes || '').trim() : '';
-      // pages: points = px × 0.75. With notes: the slide on top of a Letter page, the notes under it.
-      const P = 0.75;
+      // With notes: the slide on top of a Letter page, the notes under it.
       const layout = notes
         ? (() => { const pw = 612, ph = 792, m = 40, sw = pw - 2 * m, sh = sw * (h / w); return { pw, ph, sx: m, sy: ph - m - Math.min(sh, ph * 0.55), sw, sh: Math.min(sh, ph * 0.55), k: Math.min(sw, (ph * 0.55) * (w / h)) / w }; })()
-        : { pw: w * P, ph: h * P, sx: 0, sy: 0, sw: w * P, sh: h * P, k: P };
+        : { pw: PW, ph: PH, sx: 0, sy: 0, sw: PW, sh: PH, k: P };
       const page = pdf.addPage([layout.pw, layout.ph]);
       const dw = w * layout.k, dh = h * layout.k;
       page.drawImage(img, { x: layout.sx + (layout.sw - dw) / 2, y: layout.sy + (layout.sh - dh) / 2, width: dw, height: dh });
@@ -411,9 +475,11 @@ async function sceneOf(deck, it, info) {
     const b = blocks.get(e.dataset.id);
     const rot = free && b.box?.r ? b.box.r : 0;
     const before = objects.length;
-    switch (b.type) {
+    // a look PowerPoint can't draw itself (gradients, patterns, text effects, curves, see-through,
+    // shadows) or a connector: a picture of it, as it is on the slide
+    switch (b.type === 'connector' || styled(b) ? '' : b.type) {
       case 'text': case 'sources': { const o = textObject(e, b); if (o) objects.push(o); break; }
-      case 'card': case 'toggle': case 'tabs': {
+      case 'card': case 'sticky': case 'toggle': case 'tabs': {
         const st = boxStyle(e);
         const o = textObject(e, b, { ...(st.fill || st.line ? { fill: st.fill, line: st.line, lineW: st.lineW, radius: st.radius, geom: st.radius ? 'roundRect' : 'rect' } : {}) });
         if (o) objects.push(o);
@@ -438,6 +504,7 @@ async function sceneOf(deck, it, info) {
       }
       case 'image': {
         const img = e.querySelector('img');
+        if (hasPhoto(b.photo)) { await rasterize(e, b); break; }   // Slides 11: cropped, shaped or filtered, as it is on the slide
         const pic = img && b.asset ? await pictureBlob(b.asset, { pixel: !!b.pixel }) : null;
         if (!pic) { await rasterize(e, b); break; }
         const gm = imageGeometry(img, rel);
@@ -463,7 +530,7 @@ async function sceneOf(deck, it, info) {
       }
       case 'chart': {
         const svg = e.querySelector('svg');
-        if (!svg || b.kind === 'number' || !(b.rows || []).length) { await rasterize(e, b); break; }
+        if (!svg || b.kind === 'number' || b.kind === 'scatter' || !(b.rows || []).length) { await rasterize(e, b); break; }   // a scatter goes as a picture
         const r = rel(svg);
         const v = n => toHex(getComputedStyle(shell).getPropertyValue(n).trim()) || toHex(getComputedStyle(shell).getPropertyValue(n));
         objects.push({ kind: 'chart', ...r, chart: { kind: b.kind, head: b.head, rows: b.rows }, alt: chartLabel(b), colors: info.colors, fg: info.fg, bg: info.bg, grid: v('--s-rule') || '#DDDDDD', font: info.fontB, size: 22 * (r.w / 800) });
@@ -538,7 +605,7 @@ async function videoPoster(w, h, label) {
 
 // The deck as a PowerPoint file. opts = { t, onProgress }
 export async function deckPPTX(deck, opts = {}) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const th = getTheme(deck);
   const st = await stage(deck);
   try {
@@ -572,13 +639,15 @@ export async function deckPPTX(deck, opts = {}) {
 // Fixed slides print at their own size (16:9 → 13.33 × 7.5 in), which printers scale to the paper;
 // a Page deck flows onto Letter pages; cards each start a new page.
 export async function printDeck(deck) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const st = await stage(deck);
   st.host.classList.add('sl-print-host');
   st.host.inert = false;
   const page = document.createElement('style');
   const inch = v => (v / 96).toFixed(3) + 'in';
-  page.textContent = f.fixed ? `@page { size: ${inch(f.w)} ${inch(f.h)}; margin: 0; }`
+  // a deck with its own size prints at its real size (the design is scaled to it)
+  const real = physicalPx(deck), zoom = real.w / f.w;
+  page.textContent = f.fixed ? `@page { size: ${inch(real.w)} ${inch(real.h)}; margin: 0; }${Math.abs(zoom - 1) > 0.001 ? ` .sl-print-host .sl-slide { zoom: ${zoom.toFixed(5)}; }` : ''}`
     : deck.format === 'page' ? '@page { size: letter; margin: 0; }' : `@page { size: ${inch(f.w)} ${inch(f.h)}; margin: 0; }`;
   document.head.append(page);
   document.documentElement.classList.add('sl-printing');

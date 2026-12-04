@@ -25,6 +25,8 @@ export default defineConfig({
   // The dev server (and so the tests) prepares these big libraries when it starts, instead of the
   // first time a page asks for one (which reloads the page halfway through, e.g. a PDF import).
   optimizeDeps: {
+    // onnxruntime (Remove background in Slides) finds its .wasm file next to itself, so it is served as it is
+    exclude: ['onnxruntime-web'],
     include: ['jszip', 'pdfjs-dist/legacy/build/pdf.mjs', 'mammoth/mammoth.browser.js', 'modern-screenshot', 'pdf-lib', 'qrcode-generator'],
   },
   build: {

@@ -7,14 +7,14 @@
 // ═══════════════════════════════════════════════
 import { t } from './i18n.js';
 import { el, esc, $, $$ } from './ui.js';
-import { docText, FORMATS } from './model.js';
+import { docText, FORMATS, fmtOf } from './model.js';
 import { renderSlide, fitText } from './render.js';
 import { ENTRANCES, EMPHASES, EXITS, TRANSITIONS, SPEEDS, STARTS, ADVANCE, EFFECTS, motionRuntime } from './motion.js';
 import { pickSound, soundTitle, playSound, playMusic, stopAllSounds } from './sounds.js';
 
 const uid = () => Math.random().toString(36).slice(2, 12);
 const KIND = { in: 'Entrance', em: 'Emphasis', out: 'Exit' };
-const NAMES = { image: 'Picture', video: 'Video', table: 'Table', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button',
+const NAMES = { sticky: 'Sticky note', connector: 'Connector', image: 'Picture', video: 'Video', table: 'Table', chart: 'Chart', diagram: 'Diagram', drawing: 'Drawing', icon: 'Icon', embed: 'Embed', button: 'Button',
   sources: 'Sources', toggle: 'Toggle', tabs: 'Tabs', card: 'Card', shape: 'Shape', timer: 'Timer', picker: 'Name picker', seating: 'Seating chart', tally: 'Tally',
   gameboard: 'Game board', flashcards: 'Flashcards', text: 'Text' };
 const TEXTY = new Set(['text', 'card', 'toggle', 'shape']);
@@ -26,8 +26,11 @@ const DEL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke=
 const PLAY = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
 
 // A short name for a block: the first words of text, or what it is
+const SHAPE_NAMES = { rect: 'Rectangle', roundRect: 'Rounded rectangle', ellipse: 'Circle', triangle: 'Triangle', diamond: 'Diamond', pentagon: 'Pentagon', hexagon: 'Hexagon', octagon: 'Octagon', parallelogram: 'Parallelogram', trapezoid: 'Trapezoid', star5: 'Star', star4: 'Four-point star', star6: 'Six-point star', burst: 'Burst', heart: 'Heart', plus: 'Plus', ring: 'Ring', frame: 'Frame', speech: 'Speech bubble', thought: 'Thought bubble', cloud: 'Cloud', banner: 'Banner', tag: 'Tag', rightArrow: 'Arrow', leftArrow: 'Arrow left', upArrow: 'Arrow up', downArrow: 'Arrow down', doubleArrow: 'Two-way arrow', chevron: 'Chevron', line: 'Line' };
 export function blockLabel(b) {
-  const doc = b.doc || (b.type === 'toggle' ? null : null);
+  if (b.name) return b.name;   // Slides 12: a name given in Layers
+  if (b.type === 'shape' && !b.doc?.content?.some(n => n.content?.length)) return t(SHAPE_NAMES[b.shape] || 'Shape');
+  const doc = b.doc || (b.type === 'toggle' ? null : null);   // (sticky notes too: their words name them)
   let words = doc ? docText(doc).split('\n')[0] : b.type === 'toggle' ? b.title : b.type === 'button' ? b.label : '';
   words = (words || '').trim();
   const what = t(NAMES[b.type] || 'Block');
@@ -54,7 +57,7 @@ export function paintMotion(box, slide, { selectedId = '' } = {}) {
       </div>
       ${tr.kind === 'morph' ? `<p class="sl-mo-tip">${esc(t('Magic Move slides the parts this slide shares with the one before into their new places. Duplicate a slide, then move or resize things on the copy.'))}</p>` : ''}
       <button type="button" class="sl-link-btn" data-a="tr-all">${esc(t('Use this transition on every slide'))}</button>
-      <label class="sl-field"><span>${esc(t('Next slide'))}</span><select data-f="advance">${ADVANCE.map(s => `<option value="${s}"${(slide.advance || 0) === s ? ' selected' : ''}>${esc(s ? t('By itself after {} seconds', s) : t('On a click'))}</option>`).join('')}</select></label>
+      <label class="sl-field"><span>${esc(t('Next slide'))}</span><select data-f="advance">${[...new Set([...ADVANCE, slide.advance || 0])].sort((a, b) => a - b).map(s => `<option value="${s}"${(slide.advance || 0) === s ? ' selected' : ''}>${esc(s ? t('By itself after {} seconds', s) : t('On a click'))}</option>`).join('')}</select></label>
       <div class="sl-mo-music">
         <span class="sl-mo-label">${esc(t('Music'))}</span>
         <button type="button" class="sl-mo-snd" data-a="music">${SND}<span>${esc(m ? soundTitle(m.id) : t('No music'))}</span></button>
@@ -179,7 +182,7 @@ export function wireMotion(box, { getDeck, getSlide, change }) {
 // Preview: the slide comes in (from the one before, with its transition) and plays every step
 export function preview(deck, slide) {
   const M = motionRuntime();
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const i = deck.slides.indexOf(slide);
   const ov = el('div', { class: 'sl-overlay sl-mo-prev', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Preview') });
   ov.innerHTML = `<div class="sl-mo-prev-box"><div class="sl-mo-prev-stage"></div>

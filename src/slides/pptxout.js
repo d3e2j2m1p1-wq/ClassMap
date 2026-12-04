@@ -111,12 +111,14 @@ function chartData(c) {
   const head = c.head || [''];
   const rows = (c.rows || []).filter(r => r.some(v => String(v).trim()));
   const series = head.slice(1).map((h, i) => ({ name: h || `Series ${i + 1}`, i: i + 1 })).filter(s => rows.some(r => num(r[s.i]) != null));
-  return { rows, series: c.kind === 'pie' ? series.slice(0, 1) : series };
+  return { rows, series: c.kind === 'pie' || c.kind === 'donut' ? series.slice(0, 1) : series };
 }
 export function chartXml(o) {
   const { rows, series } = chartData(o.chart);
   const n = rows.length;
-  const kind = o.chart.kind === 'line' ? 'line' : o.chart.kind === 'pie' ? 'pie' : 'bar';
+  // Slides 18: columns, bars across, stacked, line, area, pie and donut are real PowerPoint charts
+  const ck = o.chart.kind;
+  const kind = ck === 'line' ? 'line' : ck === 'area' ? 'area' : ck === 'pie' || ck === 'donut' ? 'pie' : 'bar';
   const txt = (o.size || 14) * 0.75 * 100;
   const font = `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${Math.round(txt)}">${clr(o.fg)}${o.font ? `<a:latin typeface="${x(o.font)}"/>` : ''}</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`;
   const cat = `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${rows.map((r, j) => `<c:pt idx="${j}"><c:v>${x(r[0])}</c:v></c:pt>`).join('')}</c:strCache></c:strRef></c:cat>`;
@@ -128,15 +130,18 @@ export function chartXml(o) {
       const pts = rows.map((_, j) => `<c:dPt><c:idx val="${j}"/><c:bubble3D val="0"/><c:spPr>${clr(o.colors[j % o.colors.length])}<a:ln w="19050">${clr(o.bg) || '<a:noFill/>'}</a:ln></c:spPr></c:dPt>`).join('');
       return `<c:ser><c:idx val="${si}"/><c:order val="${si}"/>${tx}${pts}<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${font}<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="0"/></c:dLbls>${cat}${val}</c:ser>`;
     }
+    if (kind === 'area') return `<c:ser><c:idx val="${si}"/><c:order val="${si}"/>${tx}<c:spPr><a:solidFill><a:srgbClr val="${hex(color) || '0E8A9E'}"><a:alpha val="${series.length > 1 ? 55000 : 70000}"/></a:srgbClr></a:solidFill><a:ln w="38100">${clr(color)}</a:ln></c:spPr>${cat}${val}</c:ser>`;
     if (kind === 'line') return `<c:ser><c:idx val="${si}"/><c:order val="${si}"/>${tx}<c:spPr><a:ln w="57150" cap="rnd">${clr(color)}<a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="8"/><c:spPr>${clr(o.bg) || '<a:noFill/>'}<a:ln w="38100">${clr(color)}</a:ln></c:spPr></c:marker>${cat}${val}<c:smooth val="0"/></c:ser>`;
-    const lbl = series.length === 1 && n <= 10 ? `<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${font}<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>` : '';
+    const lbl = series.length === 1 && n <= 10 && ck !== 'stacked' ? `<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${font}<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>` : '';
     return `<c:ser><c:idx val="${si}"/><c:order val="${si}"/>${tx}<c:spPr>${clr(color)}</c:spPr><c:invertIfNegative val="0"/>${lbl}${cat}${val}</c:ser>`;
   }).join('');
-  const axes = kind === 'pie' ? '' : `<c:catAx><c:axId val="111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="19050">${clr(o.grid) || '<a:noFill/>'}</a:ln></c:spPr>${font}<c:crossAx val="222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`
-    + `<c:valAx><c:axId val="222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="9525">${clr(o.grid) || '<a:noFill/>'}</a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${font}<c:crossAx val="111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>`;
-  const plot = kind === 'pie' ? `<c:pieChart><c:varyColors val="1"/>${ser}<c:firstSliceAng val="0"/></c:pieChart>`
+  const across = ck === 'hbar';
+  const axes = kind === 'pie' ? '' : `<c:catAx><c:axId val="111"/><c:scaling><c:orientation val="${across ? 'maxMin' : 'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${across ? 'l' : 'b'}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr><a:ln w="19050">${clr(o.grid) || '<a:noFill/>'}</a:ln></c:spPr>${font}<c:crossAx val="222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`
+    + `<c:valAx><c:axId val="222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${across ? 'b' : 'l'}"/><c:majorGridlines><c:spPr><a:ln w="9525">${clr(o.grid) || '<a:noFill/>'}</a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${font}<c:crossAx val="111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>`;
+  const plot = kind === 'pie' ? (ck === 'donut' ? `<c:doughnutChart><c:varyColors val="1"/>${ser}<c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>` : `<c:pieChart><c:varyColors val="1"/>${ser}<c:firstSliceAng val="0"/></c:pieChart>`)
     : kind === 'line' ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/><c:axId val="111"/><c:axId val="222"/></c:lineChart>`
-      : `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${ser}<c:gapWidth val="40"/><c:axId val="111"/><c:axId val="222"/></c:barChart>`;
+      : kind === 'area' ? `<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:axId val="111"/><c:axId val="222"/></c:areaChart>`
+        : `<c:barChart><c:barDir val="${across ? 'bar' : 'col'}"/><c:grouping val="${ck === 'stacked' ? 'stacked' : 'clustered'}"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${ck === 'stacked' ? 60 : 40}"/>${ck === 'stacked' ? '<c:overlap val="100"/>' : ''}<c:axId val="111"/><c:axId val="222"/></c:barChart>`;
   const legend = kind === 'pie' || series.length > 1 ? `<c:legend><c:legendPos val="${kind === 'pie' ? 'r' : 't'}"/><c:overlay val="0"/>${font}</c:legend>` : '';
   return `${HEAD}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}"><c:roundedCorners val="0"/>`
     + `<c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/>${plot}${axes}<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>`

@@ -11,26 +11,30 @@
 import JSZip from 'jszip';
 import { t, tn } from './i18n.js';
 import { $, el, esc, ICONS, openDialog, download, toast, passwordBox } from './ui.js';
-import { FORMATS } from './model.js';
+import { FORMATS, fmtOf } from './model.js';
 import { encodeDecks, lockBytes } from './store.js';
 
 const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const canShareFiles = files => { try { return !!navigator.canShare?.({ files }); } catch { return false; } };
 
-// opts = { cur (current slide), flush(), send(), drive: { ready, save(deck), saveAsSlides(deck, blob) } }
+// opts = { cur (current slide), flush(), send(), together() (Slides 19), drive: { ready, save(deck), saveAsSlides(deck, blob) } }
 export function shareDialog(deck, opts = {}) {
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const many = deck.slides.length > 1;
   const tile = (k, icon, name, sub, extra = '') => `<div class="sl-share-tile" data-k="${k}"><button type="button" class="sl-share-go">${icon}<b>${esc(name)}</b><small>${esc(sub)}</small></button>${extra}</div>`;
   const body = el('div', { class: 'sl-share' });
   body.innerHTML = `
+    ${opts.together ? `<button type="button" class="sl-share-co" data-k="together">${ICONS.share}<span><b>${esc(t('Edit together'))}</b><small>${esc(t('Work on this deck at the same time as other teachers. Locked end to end; nothing is kept online.'))}</small></span></button>` : ''}
     ${opts.send ? `<button type="button" class="sl-share-send" data-k="send">${ICONS.send}<span><b>${esc(t('Send to another device'))}</b><small>${esc(t('To your other devices, or to a colleague or student. Locked end to end; nothing is kept online.'))}</small></span></button>` : ''}
     <h3>${esc(t('Download'))}</h3>
     <div class="sl-share-grid">
       ${tile('pptx', ICONS.file, t('PowerPoint'), t('Editable in PowerPoint, Keynote and Google Slides'))}
-      ${tile('pdf', ICONS.file, t('PDF'), t('To print or post. Its words stay searchable.'), `<label class="sl-share-opt"><input type="checkbox" class="opt-notes"> ${esc(t('With speaker notes'))}</label>`)}
+      ${tile('pdf', ICONS.file, t('PDF'), t('To print or post. Its words stay searchable.'), `<label class="sl-share-opt"><input type="checkbox" class="opt-notes"> ${esc(t('With speaker notes'))}</label><label class="sl-share-opt"><input type="checkbox" class="opt-print"> ${esc(t('For a print shop: bleed and crop marks'))}</label>`)}
       ${tile('png', ICONS.picture, t('Pictures (PNG)'), f.fixed && ['square', 'story', 'graphic'].includes(deck.format) ? t('Ready for social media and newsletters') : t('Each slide as a picture'), many ? `<label class="sl-share-opt"><input type="checkbox" class="opt-all" checked> ${esc(t('All slides'))}</label>` : '')}
       ${tile('web', ICONS.web, t('Web page'), t('One file for Google Classroom, Canvas or Google Sites'))}
+      ${tile('video', ICONS.play || ICONS.picture, t('Video (MP4)'), t('The slides play by themselves, with their animation steps'), `<label class="sl-share-opt">${esc(t('Each slide'))} <select class="opt-secs">${[3, 5, 8, 10, 15].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${esc(t('{} seconds', n))}</option>`).join('')}</select></label><label class="sl-share-opt"><input type="checkbox" class="opt-steps" checked> ${esc(t('Show animation steps'))}</label>`)}
+      ${tile('gif', ICONS.picture, t('GIF'), t('A looping picture for a newsletter, a website or a message'))}
+      ${opts.record ? tile('record', ICONS.play || ICONS.picture, t('Record yourself presenting'), t('A lesson video with your voice (and camera), saved on this device')) : ''}
       ${tile('file', ICONS.lock, t('ClassMap Slides file'), t('Opens in ClassMap Slides on any device, comments and all'), `<label class="sl-share-opt"><input type="checkbox" class="opt-lock"> ${esc(t('Lock with a password'))}</label>`)}
       ${tile('print', ICONS.print, t('Print'), t('One slide per page'))}
     </div>
@@ -75,18 +79,20 @@ export function shareDialog(deck, opts = {}) {
   let safe = (s, ext) => s + '.' + ext;
 
   body.addEventListener('click', async e => {
-    const go = e.target.closest('.sl-share-go, .sl-share-send');
+    const go = e.target.closest('.sl-share-go, .sl-share-send, .sl-share-co');
     if (!go || busy) return;
     const k = go.closest('[data-k]').dataset.k;
     const ex = await import('./export.js');
     safe = ex.safeName;
     const progress = label => (n, of) => working(`${label} ${t('{} of {}', n + 1, of)}`);
+    const progressShare = label => f => working(`${label} ${Math.round(f * 100)}%`);
     busy = true;
     body.classList.add('busy');
     out.hidden = true; out.innerHTML = '';
     try {
       await opts.flush?.();
       if (k === 'send') { ov?.querySelector('.sl-dialog-x')?.click(); opts.send(); return; }
+      if (k === 'together') { ov?.querySelector('.sl-dialog-x')?.click(); opts.together(); return; }
       if (k === 'print') { working(t('Getting the slides ready to print…')); await ex.printDeck(deck); out.hidden = true; return; }
       if (k === 'pptx') {
         const blob = await ex.deckPPTX(deck, { t, onProgress: progress(t('Making the PowerPoint…')) });
@@ -94,7 +100,8 @@ export function shareDialog(deck, opts = {}) {
       }
       if (k === 'pdf') {
         ex.setNotesLabel(t('Speaker notes'));
-        const blob = await ex.deckPDF(deck, null, { notes: $('.opt-notes', body).checked, onProgress: progress(t('Making the PDF…')) });
+        const shop = $('.opt-print', body).checked;
+        const blob = await ex.deckPDF(deck, null, { notes: !shop && $('.opt-notes', body).checked, print: shop, onProgress: progress(shop ? t('Making the print PDF (300 dpi)…') : t('Making the PDF…')) });
         finished([{ blob, name: safe(deck.title, 'pdf') }]);
       }
       if (k === 'png') {
@@ -102,6 +109,19 @@ export function shareDialog(deck, opts = {}) {
         const list = await ex.slidePNGs(deck, all ? null : [opts.cur || 0], { onProgress: progress(t('Making the pictures…')) });
         const base = safe(deck.title, 'png').replace(/\.png$/, '');
         finished(list.map((x, i) => ({ blob: x.blob, name: list.length === 1 ? `${base}${all ? '' : '-' + (x.index + 1)}.png` : `${base}-${String(i + 1).padStart(2, '0')}.png` })));
+      }
+      if (k === 'record') { ov?.querySelector('.sl-dialog-x')?.click(); opts.record(); return; }
+      if (k === 'video' || k === 'gif') {
+        const v = await import('./video.js');
+        const o = { seconds: +($('.opt-secs', body)?.value || 5), steps: !!$('.opt-steps', body)?.checked };
+        if (k === 'video') {
+          if (!v.canMakeVideo()) { out.hidden = false; out.innerHTML = `<p class="sl-share-busy">${esc(t('This browser can\'t make videos. Try Chrome, Edge or Safari 17 or later.'))}</p>`; return; }
+          const r = await v.deckVideo(deck, { ...o, onProgress: progressShare(t('Making the video…')) });
+          finished([{ blob: r.blob, name: safe(deck.title, r.ext) }]);
+        } else {
+          const r = await v.deckGIF(deck, { ...o, width: 800, onProgress: progressShare(t('Making the GIF…')) });
+          finished([{ blob: r.blob, name: safe(deck.title, 'gif') }]);
+        }
       }
       if (k === 'web') {
         working(t('Making the web page…'));

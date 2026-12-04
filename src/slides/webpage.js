@@ -7,7 +7,7 @@
 //  Present plays the deck's animations, transitions, music and sound buttons (the sounds it uses
 //  are built into the file too).
 // ═══════════════════════════════════════════════
-import { FORMATS } from './model.js';
+import { FORMATS, fmtOf } from './model.js';
 import { stage } from './export.js';
 import { getAsset } from './store.js';
 import { getTheme } from './themes.js';
@@ -60,11 +60,12 @@ async function customFontCSS(deck) {
 // opts = { t } (the words, in the page's language)
 export async function deckWebPage(deck, opts = {}) {
   const t = opts.t || (s => s);
-  const f = FORMATS[deck.format] || FORMATS.slides16;
+  const f = fmtOf(deck);
   const th = getTheme(deck);
   const st = await stage(deck);
   try {
     const families = new Set(['Nunito', ...[th.fontH, th.fontB].map(s => String(s).split(',')[0].replace(/["']/g, '').trim())]);
+    deck.slides.forEach(sl => sl.blocks.forEach(b => { if (b.style?.font) families.add(b.style.font); }));   // fonts picked in Style
     // pictures and videos into the file
     const cache = new Map();
     const inline = async hash => {

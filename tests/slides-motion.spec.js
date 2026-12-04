@@ -47,7 +47,7 @@ test('Animate panel: add effects, the order shows on the slide, transition and n
   await panel.locator('.sl-mo-item').first().locator('[data-k="by"]').check();
   await panel.locator('.sl-mo-item').first().locator('[data-k="fx"]').selectOption('from-left');
   // the star: a ta-da right after
-  await panel.locator('[data-f="pick"]').selectOption({ label: 'Shape' });
+  await panel.locator('[data-f="pick"]').selectOption({ label: 'Star' })   // shapes are named by kind (Slides 12);
   await panel.locator('[data-add="em"]').click();
   const second = panel.locator('.sl-mo-item').nth(1);
   await second.locator('[data-k="fx"]').selectOption('tada');

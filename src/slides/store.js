@@ -125,13 +125,28 @@ export async function putAsset(blob) {
   const hash = hex(await crypto.subtle.digest('SHA-256', bytes)).slice(0, 32);
   const db = await open();
   const tx = db.transaction('assets', 'readwrite');
-  tx.objectStore('assets').put({ hash, blob: new Blob([bytes], { type: blob.type || 'image/png' }), type: blob.type || 'image/png' });
+  const store = tx.objectStore('assets');
+  const rq = store.get(hash);   // keep the date it was first added
+  rq.onsuccess = () => store.put({ hash, blob: new Blob([bytes], { type: blob.type || 'image/png' }), type: blob.type || 'image/png', at: rq.result?.at || Date.now() });
   await done(tx);
   return hash;
 }
 export async function getAsset(hash) {
   const db = await open();
   return get(db.transaction('assets').objectStore('assets').get(hash));
+}
+// Your pictures (Slides 11): every picture on this device, newest first (older ones, saved before
+// the date was kept, come last). Only what the list needs: no picture is read here.
+export async function listAssets() {
+  const db = await open();
+  const store = db.transaction('assets').objectStore('assets');
+  const rows = await new Promise((res, rej) => {
+    const out = [];
+    const rq = store.openCursor();
+    rq.onsuccess = () => { const c = rq.result; if (!c) return res(out); const v = c.value; out.push({ hash: v.hash, type: v.type || v.blob?.type || '', at: v.at || 0, size: v.blob?.size || 0 }); c.continue(); };
+    rq.onerror = () => rej(rq.error);
+  });
+  return rows.filter(r => /^image\//.test(r.type) && !/svg/.test(r.type)).sort((a, b) => b.at - a.at);
 }
 const urls = new Map();
 // An address the page can show the picture from (made once per picture)

@@ -6,7 +6,9 @@
 // ═══════════════════════════════════════════════
 import { t } from './i18n.js';
 import { renderDoc } from './pm.js';
+import { applyStyle, svgFill, markers, DASH, cssColor } from './style.js';
 import { chartSVG } from './charts.js';
+import { shownRows, isFormula } from './formulas.js';
 import { diagramSVG } from './diagrams.js';
 import { providerName, embedKind } from './embeds.js';
 import { luminance } from './themes.js';
@@ -54,9 +56,10 @@ export function renderBlock(b, { imageEl }) {
     case 'table': {
       e = mk('div', 'sl-table-wrap');
       const tb = mk('table', 'sl-table');
+      const shown = shownRows(b.rows);   // Slides 18: formulas show their answers
       b.rows.forEach((r, i) => {
         const tr = mk('tr');
-        r.forEach(c => { const td = mk(i === 0 && b.header ? 'th' : 'td'); td.textContent = c; tr.append(td); });
+        r.forEach((c, j) => { const td = mk(i === 0 && b.header ? 'th' : 'td', isFormula(c) ? 'sl-fx' : ''); td.textContent = shown[i][j]; tr.append(td); });
         tb.append(tr);
       });
       e.append(tb);
@@ -125,11 +128,20 @@ export function renderBlock(b, { imageEl }) {
       break;
     }
     case 'card': e = mk('div', `sl-cardblock tone-${b.tone || 'plain'}`); e.append(renderDoc(b.doc)); break;
+    case 'sticky': e = mk('div', `sl-sticky c-${b.color || 'yellow'}`); e.append(renderDoc(b.doc)); break;   // Slides 17
     case 'shape': e = shapeEl(b); if (b.doc) { const tx = renderDoc(b.doc); tx.classList.add('sl-shape-text'); e.append(tx); } break;
+    case 'connector': {
+      // drawn once the slide is on the page (style.js layoutSlide): it needs where the two blocks are
+      e = mk('div', 'sl-connector');
+      Object.assign(e.dataset, { from: b.from, to: b.to, route: b.route || 'straight', head: b.head || 'arrow', tail: b.tail || 'none', lw: String(b.lw || 4), dash: b.dash || '', color: cssColor(b.line) || colorVar(b.line || 'ink') });
+      e.innerHTML = '<svg class="sl-cn-svg" preserveAspectRatio="none" aria-hidden="true"></svg>';
+      break;
+    }
     default: e = CLASS_TYPES.includes(b.type) ? renderClassBlock(b) : mk('div');
   }
   e.dataset.id = b.id;
   e.dataset.mm = b.mm || b.id;      // Magic Move: a copied block keeps its original's key
+  if (b.type !== 'connector') applyStyle(e, b);
   return e;
 }
 
@@ -176,15 +188,44 @@ export function shapeEl(b) {
 export function shapeSVG(b) {
   const W = Math.round(100 * (b.ar || 1.6) * 100) / 100, H = 100;
   const px = b.box?.w ? W / b.box.w : 0.25;               // viewBox units per design pixel
-  const sw = b.line ? Math.max(0.5, (b.lw || 2) * px) : 0;
+  const st = b.style || {};
+  const bd = st.bd;                                   // Style panel border, else the shape's own outline
+  const lineC = bd ? bd.c : b.line, lineW = bd ? bd.w : b.lw || 2;
+  const sw = lineC ? Math.max(0.5, lineW * px) : 0;
   const i = sw / 2;
-  const fill = paint(b.fill), stroke = b.line ? paint(b.line) : 'none';
-  const at = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"`;
+  const sf = st.fill ? svgFill(st.fill, b.id) : null;
+  const fill = sf ? sf.paint : paint(b.fill), stroke = lineC ? paint(lineC) : 'none';
+  const dash = bd && DASH[bd.d] ? ` stroke-dasharray="${DASH[bd.d](sw)}" stroke-linecap="round"` : '';
+  const at = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}`;
+  const defs = sf?.defs || '';
+  const q = (k, v) => (v * (b.ar || 1.6) * 100) / 100;     // x in viewBox units (W wide)
+  const poly = pts => `<polygon points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" ${at}/>`;
+  const star = (n, inner) => { const pts = []; for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + (k * Math.PI) / n, r = k % 2 ? inner : 1; pts.push([W / 2 + (W / 2 - i) * r * Math.cos(a), 50 + (50 - i) * r * Math.sin(a)]); } return poly(pts); };
+  const ngon = n => { const pts = []; for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k * 2 * Math.PI) / n; pts.push([W / 2 + (W / 2 - i) * Math.cos(a), 50 + (50 - i) * Math.sin(a)]); } return poly(pts); };
+  void q;
   const n = Math.min(W * 0.3, 50), hw = Math.min(W * 0.45, 55), hh = Math.min(45, W * 0.5);
   let d;
   switch (b.shape) {
     case 'ellipse': d = `<ellipse cx="${W / 2}" cy="50" rx="${W / 2 - i}" ry="${50 - i}" ${at}/>`; break;
-    case 'roundRect': d = `<rect x="${i}" y="${i}" width="${W - sw}" height="${H - sw}" rx="${Math.min(W, H) * 0.16}" ${at}/>`; break;
+    case 'roundRect': d = `<rect x="${i}" y="${i}" width="${W - sw}" height="${H - sw}" rx="${st.r ? Math.min(W, H) / 2 * Math.min(1, st.r / 100) : Math.min(W, H) * 0.16}" ${at}/>`; break;
+    // Slides 10: more shapes
+    case 'pentagon': d = ngon(5); break;
+    case 'octagon': d = ngon(8); break;
+    case 'star4': d = star(4, 0.42); break;
+    case 'star6': d = star(6, 0.55); break;
+    case 'burst': d = star(12, 0.78); break;
+    case 'parallelogram': d = `<path d="M${W * 0.22},${i} H${W - i} L${W * 0.78},${H - i} H${i} Z" ${at}/>`; break;
+    case 'trapezoid': d = `<path d="M${W * 0.2},${i} H${W * 0.8} L${W - i},${H - i} H${i} Z" ${at}/>`; break;
+    case 'plus': d = `<path d="M${W * 0.36},${i} H${W * 0.64} V36 H${W - i} V64 H${W * 0.64} V${H - i} H${W * 0.36} V64 H${i} V36 H${W * 0.36} Z" ${at}/>`; break;
+    case 'heart': d = `<path d="M${W / 2},${H - i} C${W * 0.1},70 ${i},45 ${i},28 C${i},12 ${W * 0.14},${i + 2} ${W * 0.28},${i + 2} C${W * 0.4},${i + 2} ${W / 2},14 ${W / 2},24 C${W / 2},14 ${W * 0.6},${i + 2} ${W * 0.72},${i + 2} C${W * 0.86},${i + 2} ${W - i},12 ${W - i},28 C${W - i},45 ${W * 0.9},70 ${W / 2},${H - i} Z" ${at}/>`; break;
+    case 'speech': d = `<path d="M${W * 0.08},${i} H${W * 0.92} Q${W - i},${i} ${W - i},10 V62 Q${W - i},72 ${W * 0.92},72 H${W * 0.34} L${W * 0.16},${H - i} L${W * 0.2},72 H${W * 0.08} Q${i},72 ${i},62 V10 Q${i},${i} ${W * 0.08},${i} Z" ${at}/>`; break;
+    case 'thought': d = `<path d="M${W * 0.2},64 C${W * 0.02},66 ${W * 0.02},36 ${W * 0.16},32 C${W * 0.14},10 ${W * 0.4},4 ${W * 0.48},16 C${W * 0.56},2 ${W * 0.84},4 ${W * 0.84},26 C${W - i},28 ${W - i},58 ${W * 0.82},62 C${W * 0.8},76 ${W * 0.56},78 ${W * 0.5},68 C${W * 0.42},80 ${W * 0.22},78 ${W * 0.2},64 Z" ${at}/><circle cx="${W * 0.2}" cy="82" r="5" ${at}/><circle cx="${W * 0.12}" cy="94" r="3" ${at}/>`; break;
+    case 'cloud': d = `<path d="M${W * 0.22},${H - i} C${W * 0.04},${H - i} ${i},70 ${W * 0.12},58 C${W * 0.06},34 ${W * 0.28},24 ${W * 0.38},32 C${W * 0.42},8 ${W * 0.7},4 ${W * 0.74},28 C${W * 0.94},24 ${W - i},52 ${W * 0.88},62 C${W - i},76 ${W * 0.9},${H - i} ${W * 0.78},${H - i} Z" ${at}/>`; break;
+    case 'banner': d = `<path d="M${i},${i} H${W - i} L${W * 0.9},50 L${W - i},${H - i} H${i} L${W * 0.1},50 Z" ${at}/>`; break;
+    case 'tag': d = `<path d="M${i},${i} H${W * 0.8} L${W - i},50 L${W * 0.8},${H - i} H${i} Z" ${at}/><circle cx="${W * 0.8}" cy="50" r="6" fill="var(--s-bg)"/>`; break;
+    case 'ring': d = `<path fill-rule="evenodd" d="M${W / 2},${i} A${W / 2 - i},${50 - i} 0 1 1 ${W / 2 - 0.01},${i} Z M${W / 2},28 A${W * 0.22},22 0 1 0 ${W / 2 + 0.01},28 Z" ${at}/>`; break;
+    case 'doubleArrow': d = `<path d="M${i},50 L${hw * 0.8},${i} V25 H${W - hw * 0.8} V${i} L${W - i},50 L${W - hw * 0.8},${H - i} V75 H${hw * 0.8} V${H - i} Z" ${at}/>`; break;
+    case 'frame': d = `<path fill-rule="evenodd" d="M${i},${i} H${W - i} V${H - i} H${i} Z M${W * 0.1},14 V86 H${W * 0.9} V14 Z" ${at}/>`; break;
     case 'triangle': d = `<path d="M${W / 2},${i} L${W - i},${H - i} L${i},${H - i} Z" ${at}/>`; break;
     case 'rtTriangle': d = `<path d="M${i},${i} L${W - i},${H - i} L${i},${H - i} Z" ${at}/>`; break;
     case 'diamond': d = `<path d="M${W / 2},${i} L${W - i},50 L${W / 2},${H - i} L${i},50 Z" ${at}/>`; break;
@@ -204,11 +245,13 @@ export function shapeSVG(b) {
     case 'line': {
       const lw = Math.max(1, (b.lw || 3) * px), s = paint(b.line || b.fill || 'ink');
       const [x1, y1, x2, y2] = b.flat === 'h' ? [0, 50, W, 50] : b.flat === 'v' ? [W / 2, 0, W / 2, H] : (b.flip || '').includes('h') !== (b.flip || '').includes('v') ? [W, 0, 0, H] : [0, 0, W, H];
-      d = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${lw}" stroke-linecap="round"/>`;
+      const mk = markers(b, 'ln-' + String(b.id).replace(/[^\w-]/g, ''), s);
+      const dd = DASH[b.dash] ? ` stroke-dasharray="${DASH[b.dash](lw)}"` : '';
+      d = `<defs>${mk.defs}</defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${lw}" stroke-linecap="round"${dd}${mk.start}${mk.end}/>`;
       break;
     }
     default: d = `<rect x="${i}" y="${i}" width="${W - sw}" height="${H - sw}" ${at}/>`;
   }
   const flip = b.shape !== 'line' && b.flip ? ` style="transform:scale(${b.flip.includes('h') ? -1 : 1},${b.flip.includes('v') ? -1 : 1})"` : '';
-  return `<svg class="sl-shape-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"${flip}>${d}</svg>`;
+  return `<svg class="sl-shape-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"${flip}>${defs ? `<defs>${defs}</defs>` : ''}${d}</svg>`;
 }
