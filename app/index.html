@@ -4,16 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ClassMap — Seating Chart Maker</title>
-<meta name="description" content="ClassMap seating chart maker: add your class, build the room, and auto-assign seats that follow your rules. Free, works offline.">
+<meta name="description" content="ClassMap seating chart maker: add your names, build the room, and auto-assign seats that follow your rules. For classrooms, events, teams or anything with seats. Free, works offline.">
 <link rel="canonical" href="https://classmap.dev/app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ClassMap">
 <meta property="og:url" content="https://classmap.dev/app/">
 <meta property="og:title" content="ClassMap — make a seating chart">
-<meta property="og:description" content="Free seating chart maker for teachers. Works offline; class lists stay on your device.">
+<meta property="og:description" content="Free seating chart maker for any room. Works offline; your lists stay on your device.">
 <meta property="og:image" content="https://classmap.dev/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="ClassMap helps teachers create and manage classroom seating charts with drag-and-drop ease.">
 <meta name="theme-color" content="#0E8A9E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +58,7 @@
     <button class="hbtn hbtn-ghost hbtn-icon" id="redoBtn" onclick="redo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><i data-ic="redo"></i></button>
     <button class="hbtn hbtn-ghost" onclick="printChart()" title="Print this chart" aria-label="Print"><i data-ic="print"></i><span class="hb-label"> Print</span></button>
     <button class="hbtn hbtn-ghost" onclick="openPresent()" title="Show the chart full screen, for the projector" aria-label="Present"><i data-ic="present"></i><span class="hb-label"> Present</span></button>
-    <button class="hbtn hbtn-ghost hb-send" onclick="sendCurrentChart()" title="Send this chart to another device or teacher" aria-label="Send this chart"><i data-ic="send"></i><span class="hb-label"> Send</span></button>
+    <button class="hbtn hbtn-ghost hb-send" onclick="sendCurrentChart()" title="Send this chart to another device or person" aria-label="Send this chart"><i data-ic="send"></i><span class="hb-label"> Send</span></button>
     <button class="hbtn hbtn-ghost hb-home" onclick="goHome()" aria-label="Home"><i data-ic="home"></i><span class="hb-label"> Home</span></button>
     <button class="theme-switch hb-theme" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
     <div class="tool-dd" id="moreDD" onmouseleave="this.classList.remove('suppress')">
@@ -73,7 +72,7 @@
         <button class="tm-item phone-only" onclick="toggleTheme();closeMoreMenu()"><span>◐ Light / dark</span></button>
         <button class="tm-item lang-btn" onclick="toggleLanguage();closeMoreMenu()" data-no-i18n><span>🌐 Español</span></button>
         <button class="tm-item" onclick="manualSave();closeMoreMenu()"><span>💾 Save now</span><small>also saves automatically</small></button>
-        <button class="tm-item" onclick="sendCurrentChart();closeMoreMenu()"><span>⇡ Send this chart…</span><small>to a device or teacher</small></button>
+        <button class="tm-item" onclick="sendCurrentChart();closeMoreMenu()"><span>⇡ Send this chart…</span><small>to a device or person</small></button>
         <button class="tm-item" onclick="exportData();closeMoreMenu()"><span>⬇ Export chart file</span></button>
         <button class="tm-item" onclick="openAssistant();closeMoreMenu()"><span>💬 Ask ClassMap…</span><small>questions, or things to do</small></button>
         <button class="tm-item" onclick="document.getElementById('importDataFile').click();closeMoreMenu()"><span>📂 Import chart file</span></button>
@@ -343,17 +342,10 @@
       <img class="landing-logo-wren" src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em class="landing-subtitle">Seating</em>
     </a>
     <div class="landing-header-spacer"></div>
-    <nav class="landing-links" aria-label="ClassMap apps">
-      <a href="/notes/">Notes</a>
-      <a href="/slides/">Slides</a>
-      <a href="/library/">Library</a>
-      <a href="/pixel/">Pixel</a>
-    </nav>
+    <div id="cmBar"></div><!-- the shared app bar: apps, language, account (src/site/appbar.js) -->
     <div class="landing-header-actions">
-      <button type="button" class="hdr-btn hdr-send" onclick="openShare()" aria-label="Send or receive classes" title="Send classes and charts to another device or teacher, or receive them with a code"><i data-ic="send"></i><span>Send</span></button>
-      <div id="acctArea"></div>
+      <button type="button" class="hdr-btn hdr-send" onclick="openShare()" aria-label="Send or receive classes" title="Send classes and charts to another device or person, or receive them with a code"><i data-ic="send"></i><span>Send</span></button>
       <div id="syncArea" class="sync-area"></div>
-      <button type="button" class="hdr-btn lang-btn" onclick="toggleLanguage()" data-no-i18n title="Español / English"><i data-ic="globe"></i><span>Español</span></button>
       <div class="home-more" id="homeMore">
         <button class="hdr-icon gear-btn" onclick="toggleHomeMore(event)" aria-haspopup="true" aria-expanded="false" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.3.4.5.4h4c.2 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg><i class="hm-dot" id="backupReminder" hidden></i></button>
         <div class="home-more-menu" role="menu" hidden>
@@ -422,7 +414,7 @@
             <button class="ld-tab" data-tab="rules" onclick="switchLandingTab('rules',this)"><i data-ic="rules"></i>Rules</button>
             <button class="ld-tab" data-tab="tools" onclick="switchLandingTab('tools',this)"><i data-ic="tools"></i>Tools</button>
           </div>
-          <button class="btn btn-ghost btn-sm ld-send" onclick="sendClass()" title="Send this class and its charts to another device or teacher"><i data-ic="send"></i>Send class</button>
+          <button class="btn btn-ghost btn-sm ld-send" onclick="sendClass()" title="Send this class and its charts to another device or person"><i data-ic="send"></i>Send class</button>
           <button class="btn btn-primary btn-sm" onclick="createNewChart()"><i data-ic="plus"></i>New chart</button>
         </div>
 

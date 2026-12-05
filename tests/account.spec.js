@@ -50,11 +50,11 @@ test('sign in from the header: the same account on every page and app, then sign
   await page.goto('/apps/');
   await expect(page.locator('.sh-acct [data-acct="me"]')).toBeVisible();
   await page.goto('/slides/');
-  await expect(page.locator('.sl-acct [data-acct="me"]')).toBeVisible();
+  await expect(page.locator('.sl-appbar [data-acct="me"]')).toBeVisible();
   await page.goto('/pixel/');
-  await expect(page.locator('.px-acct [data-acct="me"]')).toBeVisible();
+  await expect(page.locator('.px-appbar [data-acct="me"]')).toBeVisible();
   await page.goto('/app/');
-  await expect(page.locator('#acctArea [data-acct="me"]')).toBeVisible();
+  await expect(page.locator('#cmBar [data-acct="me"]')).toBeVisible();
   await page.goto('/library/');
   await expect(page.locator('[data-acct="me"]')).toBeVisible({ timeout: 15000 });
 
@@ -71,7 +71,7 @@ test('sign in from the header: the same account on every page and app, then sign
   expect(await store(page, 'cm-account')).toBeNull();
   // the apps show nothing when signed out
   await page.goto('/slides/');
-  await expect(page.locator('.sl-acct')).toBeEmpty();
+  await expect(page.locator('.sl-appbar .cm-bar-acct')).toBeEmpty();
   expect(errors).toEqual([]);
 });
 
@@ -88,10 +88,10 @@ test('Seating: Drive saving uses the header account without asking which one, an
   expect(drive.uploads).toBe(1);
 
   // Sign out from the account button here turns off Drive saving too
-  await page.locator('#acctArea [data-acct="me"]').click();
-  await page.locator('#acctArea [data-acct="out"]').click();
-  await page.locator('#acctArea [data-acct="yes"]').click();
-  await expect(page.locator('#acctArea')).toBeEmpty();
+  await page.locator('#cmBar [data-acct="me"]').click();
+  await page.locator('#cmBar [data-acct="out"]').click();
+  await page.locator('#cmBar [data-acct="yes"]').click();
+  await expect(page.locator('#cmBar .cm-bar-acct')).toBeEmpty();
   await expect(page.getByRole('button', { name: /Sign in with Google/ })).toBeVisible();
   expect(await store(page, 'classmap_sync')).toBeNull();
 });
@@ -150,7 +150,7 @@ test('the account picture: choose a colour or a picture (kept on this device), e
   expect(look.pic.length).toBeLessThan(20000);      // made small: 128 px
   // the apps show the same picture
   await page.goto('/slides/');
-  await expect(page.locator('.sl-acct [data-acct="me"]')).toHaveCSS('background-image', /data:image\//);
+  await expect(page.locator('.sl-appbar [data-acct="me"]')).toHaveCSS('background-image', /data:image\//);
   // Remove picture goes back to the letter
   await page.goto('/');
   await me.click();

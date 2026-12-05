@@ -11,7 +11,8 @@ import { Library, Search, School, Calendar, Settings, BarChart3, Lock, Home, Ref
 import { GestureThresholds, MotionTokens } from "@/theme/motion";
 import { useVetroAuth } from "@/components/providers/AuthProvider";
 import { addThemeSwitch, removeThemeSwitch } from "../../../ui/themeSwitch.js";
-import { mountAccount } from "../../../site/account.js";
+import { mountAppBar } from "../../../site/appbar.js";
+import "../../../site/appbar.css";
 import { cn } from "@/lib/cn";
 import { pageOn } from "@/features";
 
@@ -53,11 +54,11 @@ function ThemeLens() {
   return <button ref={ref} type="button" className="theme-switch cm-lens" title="Light / dark — tap, or drag the lens" aria-label="Dark mode" />;
 }
 
-// ClassMap's one sign-in: a round initial with your account (only shows once you're signed in)
-function AccountBadge() {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  useEffect(() => { mountAccount(ref.current); }, []);
-  return <span ref={ref} />;
+// ClassMap's shared app bar: the apps, the language switch and the account (src/site/appbar.js)
+function AppBar() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { mountAppBar(ref.current, { app: "library" }); }, []);
+  return <div ref={ref} className="cm-bar-light" />;
 }
 
 const G_LOGO = (
@@ -157,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <b>ClassMap</b><em>Library</em>
               </a>
               <div className="ml-auto flex items-center gap-2">
-                <AccountBadge />
+                <AppBar />
                 <SyncButton />
                 <ThemeLens />
               </div>

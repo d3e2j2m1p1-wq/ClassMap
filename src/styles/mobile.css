@@ -80,8 +80,9 @@ body.presenting .zoom-bar { display: none; }
   .tm-inner { max-width: calc(100vw - 16px); }
 
   /* Toasts sit above the helper button instead of under it */
-  .cm-undo-toast, .cm-undo-toast.show { left: 10px; right: 10px; transform: none; bottom: 70px; max-width: none; }
-  .toast { left: 10px; right: 10px; bottom: 70px; }
+  /* above the helper bubble, which starts 112px up on a phone (src/ai/assistant.js) */
+  .cm-undo-toast, .cm-undo-toast.show { left: 10px; right: 10px; transform: none; bottom: 168px; max-width: none; }
+  .toast { left: 10px; right: 10px; bottom: 168px; }
   .ai-bubble { width: 46px; height: 46px; }
 }
 

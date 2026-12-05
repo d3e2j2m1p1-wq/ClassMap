@@ -57,7 +57,8 @@ export async function initAssistant() {
 
 // ── The button: drag it anywhere, it remembers ──
 function placeBubble() {
-  const pos = prefs.pos || { r: 20, b: 20 };
+  // on a phone it starts above the bottom row (the new-class box and its Add button), until it's dragged
+  const pos = prefs.pos || { r: 16, b: innerWidth <= 700 ? 112 : 20 };
   const max = (v, lim) => Math.max(8, Math.min(v, lim));
   bubble.style.right = max(pos.r, innerWidth - 60) + 'px';
   bubble.style.bottom = max(pos.b, innerHeight - 60) + 'px';

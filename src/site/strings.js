@@ -7,7 +7,7 @@
 export const ES = {
   // header + footer
   apps: 'Apps', guides: 'Guías', prefsBtn: 'Hazlo tuyo: idioma, tema y apariencia', home: 'Inicio de ClassMap',
-  footAbout: 'ClassMap es un conjunto de herramientas gratis para docentes y para todos: mapas de asientos, notas y pizarra, diapositivas, una biblioteca y pixel art.',
+  footAbout: 'ClassMap es un conjunto de herramientas gratis para todos: mapas de asientos, notas y pizarra, diapositivas, una biblioteca y pixel art.',
   footPrivacy: 'Tu trabajo se queda en este dispositivo. La sincronización es opcional y solo va a tu propio Google Drive.',
   footApps: 'Apps', footGuides: 'Guías', footMore: 'Más',
   fSeat: 'Mapas de asientos', fNotes: 'Notas', fSlides: 'Diapositivas', fLibrary: 'Biblioteca', fPixel: 'Pixel',
@@ -26,7 +26,7 @@ export const ES = {
   chipFree: 'Gratis', chipAcct: 'Cuenta opcional', chipOffline: 'Sin conexión', chipLang: 'Español e inglés',
   seat: 'Mapas de asientos', notes: 'Notas', slides: 'Diapositivas', library: 'Biblioteca', pixel: 'Pixel', startHere: 'Empieza aquí',
   p1title: 'Sienta a todos con un clic.', p1b1: 'Dibuja la sala con filas, parejas o mesas.', p1b2: 'Las reglas separan a unos y juntan a otros.', p1b3: 'Preséntalo, imprímelo o pasa lista desde él.',
-  p2title: 'Planes, listas y una pizarra sin fin.', p2b1: 'Plantillas para planes de clase, agendas y planes para suplentes.', p2b2: 'Convierte cualquier página en pizarra.', p2b3: 'Listas de tareas, tablas y tableros kanban.',
+  p2title: 'Planes, listas y una pizarra sin fin.', p2b1: 'Plantillas para agendas, planes y listas.', p2b2: 'Convierte cualquier página en pizarra.', p2b3: 'Listas de tareas, tablas y tableros kanban.',
   p3title: 'Presenta con un selector de nombres incluido.', p3b1: 'Crea una presentación en minutos o abre un PowerPoint.', p3b2: 'Encuestas rápidas, un temporizador y el selector de nombres en cualquier diapositiva.', p3b3: 'Presenta a pantalla completa, con tu teléfono como control.',
   p4title: 'Organiza una biblioteca de clase.', p4b1: 'Escanea o escribe un ISBN y el libro aparece con su portada.', p4b2: 'Presta libros en tres toques y mira quién tiene cada uno.', p4b3: 'Audiolibros y vídeos desde tu propio Drive.',
   p5title: 'Pixel art, por diversión.', p5b1: 'Lápiz, relleno, borrador y cuentagotas.', p5b2: 'Anima fotograma a fotograma.', p5b3: 'Modo Pintura con pinceles y capas.',

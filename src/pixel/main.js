@@ -58,7 +58,8 @@ import { BUILT_IN } from './core/palettes.js';
 import { lospecSlug } from './core/colorops.js';
 import { fetchLospec } from './ui/paltools.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
-import { mountAccount } from '../site/account.js';
+import { mountAppBar } from '../site/appbar.js';
+import '../site/appbar.css';
 
 // Light (cream paper) unless ClassMap was set to dark
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
@@ -420,7 +421,8 @@ initGallery(gallery, openArt);
 // Received artwork: one piece opens straight away; several show in the gallery
 initShare({ onReceived: id => { if (id) openArt(id); else if (!state.sprite) renderGallery(); } });
 initThemeSwitch();
-mountAccount(document.querySelector('.px-acct'));   // ClassMap's one sign-in (shows once you're signed in)
+// the shared app bar: the apps and the account (Pixel's language switch comes with its Spanish)
+mountAppBar(document.querySelector('.px-appbar'), { app: 'pixel', lang: false });
 // A link like /pixel/?new=1&w=32&h=32&mode=indexed&palette=sweetie-16&name=Robot makes a ready canvas
 const link = new URLSearchParams(location.search);
 if (link.has('new')) newFromLink(link).finally(() => history.replaceState(null, '', location.pathname + location.hash));

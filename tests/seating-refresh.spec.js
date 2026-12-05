@@ -24,7 +24,8 @@ test('home header: one slim band like the other apps, no flowers, Seating in the
   expect(box.height).toBeLessThanOrEqual(62);
   await expect(page.locator('.landing-sprig, .landing-sprig-wrap')).toHaveCount(0);
   await expect(page.locator('.landing-subtitle')).toHaveText('Seating');
-  await expect(page.locator('.landing-links a')).toHaveText(['Notes', 'Slides', 'Library', 'Pixel']);
+  await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Slides', 'Library', 'Pixel']);
+  await expect(page.locator('#cmBar .cm-bar-apps a[aria-current]')).toHaveText('Seating charts');
   // Send at the top opens Send or receive; the sidebar has no send card or code box any more
   await page.locator('.landing-header .hdr-send').click();
   await expect(page.locator('#shareDialog h2')).toHaveText('Send or receive classes');
@@ -120,7 +121,7 @@ test('phone: the header fits, and someone new sees the welcome before the empty 
   const bar = await page.locator('.landing-header').boundingBox();
   expect(bar.height).toBeLessThanOrEqual(62);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  for (const sel of ['.hdr-send', '.lang-btn', '#homeMore [aria-haspopup]', '#themeSwitchHome']) {
+  for (const sel of ['.hdr-send', '.cm-bar-menu-btn', '#homeMore [aria-haspopup]', '#themeSwitchHome']) {
     const b = await page.locator('.landing-header ' + sel).boundingBox();
     expect(b.x + b.width).toBeLessThanOrEqual(360);
   }

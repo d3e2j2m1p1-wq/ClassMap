@@ -63,7 +63,7 @@ export function renderTimeline(classId) {
       card.innerHTML = `
         <div class="chart-card-pic">${chartPreview(ch.data)}</div>
         <div class="chart-card-tools">
-          <button class="chart-card-send" onclick="sendChart('${ch.id}',event)" title="Send this chart to another device or teacher" aria-label="Send chart">${icon('send', 16)}</button>
+          <button class="chart-card-send" onclick="sendChart('${ch.id}',event)" title="Send this chart to another device or person" aria-label="Send chart">${icon('send', 16)}</button>
           <button class="chart-card-dup" onclick="duplicateChart('${ch.id}',event)" title="Copy to today" aria-label="Copy chart to today">${icon('copy', 16)}</button>
           <button class="chart-card-del" onclick="deleteChart('${ch.id}',event)" title="Delete" aria-label="Delete chart">${icon('close', 16)}</button>
         </div>

@@ -243,14 +243,35 @@ function Strip({ pages, ratios, start, onPlace, onEnd, onBars, end }: {
   const ended = useRef(false);
   const timer = useRef(0);
 
-  // back to where you were
+  // back to where you were. On a busy device the strip may not have its full height yet when it
+  // opens, so the spot is set again as the strip grows, until it's reached, the reader scrolls
+  // or two seconds pass.
   useLayoutEffect(() => {
     const r = root.current;
-    const el = r?.querySelector<HTMLElement>(`[data-i="${start.at}"]`);
-    if (r && el) r.scrollTop = el.offsetTop + start.frac * el.offsetHeight;
-    lastY.current = r?.scrollTop || 0;
-    // a chapter short enough to fit on the screen is read as soon as it's open
-    if (r && r.scrollHeight <= r.clientHeight + 4) { ended.current = true; onEnd(); }
+    if (!r) return;
+    const target = () => {
+      const el = r.querySelector<HTMLElement>(`[data-i="${start.at}"]`);
+      return el ? el.offsetTop + start.frac * el.offsetHeight : 0;
+    };
+    const place = () => { r.scrollTop = target(); lastY.current = r.scrollTop; };
+    // a chapter short enough to fit on the screen is read as soon as it's open (once it has a size)
+    const checkShort = () => {
+      if (ended.current || r.clientHeight === 0) return;
+      if (r.scrollHeight <= r.clientHeight + 4) { ended.current = true; onEnd(); }
+    };
+    place();
+    checkShort();
+    if (Math.abs(r.scrollTop - target()) <= 2 && r.clientHeight > 0) return;
+    let done = false;
+    const stop = () => { if (done) return; done = true; ro.disconnect(); window.clearTimeout(t); r.removeEventListener("wheel", stop); r.removeEventListener("touchstart", stop); r.removeEventListener("keydown", stop); };
+    const ro = new ResizeObserver(() => { place(); checkShort(); if (r.clientHeight > 0 && Math.abs(r.scrollTop - target()) <= 2) stop(); });
+    ro.observe(r);
+    if (r.firstElementChild) ro.observe(r.firstElementChild);
+    const t = window.setTimeout(stop, 2000);
+    r.addEventListener("wheel", stop, { passive: true });
+    r.addEventListener("touchstart", stop, { passive: true });
+    r.addEventListener("keydown", stop);
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -298,10 +319,11 @@ function Strip({ pages, ratios, start, onPlace, onEnd, onBars, end }: {
       className="h-full overflow-y-auto overscroll-contain" data-testid="reader-scroll">
       <div className="mx-auto w-full max-w-[940px]">
         {ratios.map((ratio, i) => (
-          // the space is held at the page's measured shape until it loads; then the picture keeps its own
-          <div key={i} data-i={i} className="relative w-full" style={srcs[i] ? undefined : { aspectRatio: `1 / ${ratio}` }}>
+          // the space is held at the page's measured shape, before and after it loads: a picture that is
+          // still decoding has no height, and letting the strip shrink for that moment would lose your place
+          <div key={i} data-i={i} className="relative w-full" style={{ aspectRatio: `1 / ${ratio}` }}>
             {srcs[i]
-              ? <img src={srcs[i]} alt={`Page ${i + 1}`} className="block h-auto w-full select-none" draggable={false} />
+              ? <img src={srcs[i]} alt={`Page ${i + 1}`} className="absolute inset-0 block h-full w-full select-none" draggable={false} />
               : <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/30" /></div>}
           </div>
         ))}

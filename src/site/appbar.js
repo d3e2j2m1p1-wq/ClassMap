@@ -1,0 +1,83 @@
+// ═══════════════════════════════════════════════
+//  One app bar for every ClassMap app (Seating charts, Slides, Library, Pixel).
+//    mountAppBar(el, { app: 'slides', lang: true, onLang })
+//  fills `el` with the same three things in the same order everywhere:
+//    · the ClassMap apps (the one you're in is marked). On a narrow screen they fold into an "Apps"
+//      menu, and on a phone the language switch goes into that menu too, to leave room.
+//    · the language switch (ClassMap's 'cm-lang', shared by every app). By default it saves the
+//      choice and reloads the page; an app that can switch on the spot passes onLang.
+//    · the account button (src/site/account.js; it shows once you're signed in, on the website or
+//      through an app's own Google Drive button).
+//  Each app keeps its own wordmark, its own buttons and the light / dark lens around it.
+//  Nothing here talks to a server.
+// ═══════════════════════════════════════════════
+import { mountAccount } from './account.js';
+
+const APPS = [
+  { id: 'seating', href: '/app/', en: 'Seating charts', es: 'Mapas de asientos' },
+  { id: 'notes', href: '/notes/', en: 'Notes', es: 'Notas' },
+  { id: 'slides', href: '/slides/', en: 'Slides', es: 'Diapositivas' },
+  { id: 'library', href: '/library/', en: 'Library', es: 'Biblioteca' },
+  { id: 'pixel', href: '/pixel/', en: 'Pixel', es: 'Pixel' },
+];
+const S = {
+  en: { apps: 'ClassMap apps', menu: 'Apps', other: 'Español', otherTitle: 'Cambiar a español', home: 'ClassMap website' },
+  es: { apps: 'Apps de ClassMap', menu: 'Apps', other: 'English', otherTitle: 'Switch to English', home: 'Sitio de ClassMap' },
+};
+const ICON_GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>';
+const ICON_APPS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>';
+
+export function currentLang() {
+  let l = '';
+  try { l = localStorage.getItem('cm-lang') || ''; } catch { /* storage blocked */ }
+  if (!l) l = /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
+  return l === 'es' ? 'es' : 'en';
+}
+
+export function mountAppBar(el, { app, lang = true, onLang } = {}) {
+  if (!el) return null;
+  el.classList.add('cm-bar');
+  el.setAttribute('data-no-i18n', '');   // Seating translates its page by itself; this bar has its own words
+  let menuOpen = false;
+
+  const paint = () => {
+    const L = currentLang(), s = S[L];
+    el.innerHTML = `
+      <nav class="cm-bar-apps" aria-label="${s.apps}">
+        ${APPS.map(a => `<a href="${a.href}" data-app="${a.id}"${a.id === app ? ' aria-current="page"' : ''}>${a[L]}</a>`).join('')}
+      </nav>
+      <div class="cm-bar-menu">
+        <button type="button" class="cm-bar-btn cm-bar-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="${s.apps}" title="${s.apps}">${ICON_APPS}<span>${s.menu}</span></button>
+        <div class="cm-bar-pop" role="menu" hidden>
+          ${APPS.map(a => `<a role="menuitem" href="${a.href}" data-app="${a.id}"${a.id === app ? ' aria-current="page"' : ''}>${a[L]}</a>`).join('')}
+          ${lang ? `<button type="button" role="menuitem" class="cm-bar-pop-lang" lang="${L === 'es' ? 'en' : 'es'}">${ICON_GLOBE}<span>${s.other}</span></button>` : ''}
+          <a role="menuitem" class="cm-bar-home" href="/">${s.home}</a>
+        </div>
+      </div>
+      ${lang ? `<button type="button" class="cm-bar-btn cm-bar-lang" lang="${L === 'es' ? 'en' : 'es'}" title="${s.otherTitle}" aria-label="${s.otherTitle}">${ICON_GLOBE}<span>${s.other}</span></button>` : ''}
+      <span class="cm-bar-acct" data-account></span>`;
+    mountAccount(el.querySelector('.cm-bar-acct'));   // shows once you're signed in (each app's own Drive button signs in too)
+
+    const btn = el.querySelector('.cm-bar-menu-btn'), pop = el.querySelector('.cm-bar-pop');
+    const show = open => { menuOpen = open; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+    btn.addEventListener('click', e => { e.stopPropagation(); show(!menuOpen); if (menuOpen) pop.querySelector('a')?.focus(); });
+    pop.addEventListener('keydown', e => { if (e.key === 'Escape') { show(false); btn.focus(); } });
+    const switchLang = () => {
+      const next = currentLang() === 'es' ? 'en' : 'es';
+      try { localStorage.setItem('cm-lang', next); } catch { /* private mode */ }
+      document.documentElement.lang = next;
+      if (onLang) { menuOpen = false; onLang(next); paint(); } else location.reload();
+    };
+    el.querySelector('.cm-bar-lang')?.addEventListener('click', switchLang);
+    el.querySelector('.cm-bar-pop-lang')?.addEventListener('click', switchLang);
+  };
+  document.addEventListener('click', e => {
+    if (!menuOpen || el.contains(e.target)) return;
+    menuOpen = false;
+    const pop = el.querySelector('.cm-bar-pop'), btn = el.querySelector('.cm-bar-menu-btn');
+    if (pop) pop.hidden = true;
+    btn?.setAttribute('aria-expanded', 'false');
+  });
+  paint();
+  return { repaint: paint };
+}

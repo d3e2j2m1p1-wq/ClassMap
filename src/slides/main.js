@@ -60,7 +60,7 @@ import '@fontsource/lobster/latin-400.css';
 import '../styles/theme-switch.css';
 import './slides.css';
 
-import { t, getLang, setLang } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { $, ICONS, toast, openDialog, pickFile, promptBox } from './ui.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import { loadDeck, saveDeck, persist } from './store.js';
@@ -74,7 +74,8 @@ import { phoneClicker } from './clicker.js';
 import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
-import { mountAccount } from '../site/account.js';
+import { mountAppBar } from '../site/appbar.js';
+import '../site/appbar.css';
 const drive = () => import('./drive.js');
 
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
@@ -86,10 +87,6 @@ const gallery = $('#gallery'), editor = $('#editor');
 // words in the page itself
 const words = () => {
   $('.sl-brand').setAttribute('aria-label', t('ClassMap home'));
-  $('.sl-top-links').setAttribute('aria-label', t('ClassMap apps'));
-  const links = document.querySelectorAll('.sl-top-links a');
-  links[0].textContent = t('Notes'); links[1].textContent = t('Seating charts'); links[2].textContent = t('Pixel');
-  $('.sl-lang').setAttribute('aria-label', t('Language'));
   for (const [sel, w] of [['.sl-back', 'Back to your decks'], ['.sl-undo', 'Undo'], ['.sl-redo', 'Redo'], ['.sl-deck-more', 'Deck options']]) {
     $(sel).setAttribute('aria-label', t(w)); $(sel).title = t(w);
   }
@@ -102,16 +99,13 @@ const words = () => {
   $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
 };
 words();
-mountAccount($('.sl-acct'));   // ClassMap's one sign-in (shows once you're signed in)
+mountAppBar($('.sl-appbar'), { app: 'slides' });   // the shared app bar: the apps, the language (reloads), the account
 $('.sl-back').innerHTML = ICONS.back;
 $('.sl-undo').innerHTML = ICONS.undo;
 $('.sl-redo').innerHTML = ICONS.redo;
 $('.sl-deck-more').innerHTML = ICONS.more;
 $('.sl-pr-ico').innerHTML = ICONS.play;
 $('.sl-sh-ico').innerHTML = ICONS.share;
-const lang = $('.sl-lang');
-lang.value = getLang();
-lang.addEventListener('change', () => { setLang(lang.value); location.reload(); });
 
 // Presenter view (a second window) and the phone clicker are pages of their own
 const solo = location.hash.match(/^#(presenter|clicker|ask)=([\w-]+)/);

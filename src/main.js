@@ -30,6 +30,8 @@ import './styles/theme-switch.css';
 import './styles/mobile.css';
 import './styles/refresh.css';
 import './styles/themes.css';
+import './site/appbar.css';
+import { mountAppBar } from './site/appbar.js';
 
 import { store } from './core/store.js';
 import { autoAssign, clearAssignments, toggleAssignPanel } from './assign/autoAssign.js';
@@ -185,6 +187,8 @@ initIcons();        // line icons in the header and panels
 initThemes();       // the colour theme from Make it yours (also in ⚙ on the home page)
 initLanguage();     // English or Spanish (🌐 on the home page)
 langButtons();
+// the shared app bar on the home screen: the apps, the language switch and the account
+mountAppBar(document.getElementById('cmBar'), { app: 'seating', onLang: l => { if (l !== getLang()) toggleLanguage(); } });
 
 initLayoutCanvas();
 initLayoutKeys();
