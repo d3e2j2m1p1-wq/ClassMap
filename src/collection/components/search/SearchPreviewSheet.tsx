@@ -191,7 +191,7 @@ export function SearchPreviewSheet({
                   try {
                     const { addToClassShelf } = await import("../../../library/quickadd.js");
                     const { tracks } = await addToClassShelf(item, picked.files);
-                    notify({ title: "Added to the Class shelf", subtitle: tracks ? `${item.title}, with ${tracks} audio file${tracks === 1 ? "" : "s"}` : item.title, tone: "success", expanded: true });
+                    notify({ title: "Added to Books", subtitle: tracks ? `${item.title}, with ${tracks} audio file${tracks === 1 ? "" : "s"}` : item.title, tone: "success", expanded: true });
                     onClose();
                     router.push("/books");
                   } catch {
@@ -201,7 +201,7 @@ export function SearchPreviewSheet({
                 }}
                 className="relative overflow-hidden flex w-full items-center justify-center gap-2 rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white shadow-sm vetro-pill-glint"
               >
-                {addPhase === "saving" ? <Loader2 className="h-5 w-5 animate-spin" /> : <><BookOpen className="h-4 w-4" /><span>Add to the Class shelf</span></>}
+                {addPhase === "saving" ? <Loader2 className="h-5 w-5 animate-spin" /> : <><BookOpen className="h-4 w-4" /><span>Add to Books</span></>}
               </motion.button>
             ) : (
               <motion.button
@@ -240,7 +240,7 @@ export function SearchPreviewSheet({
                     className="inline-flex items-center gap-1.5"
                   >
                     <Check className="h-4 w-4 stroke-[2.8]" />
-                    <span>Open Title Page</span>
+                    <span>Open title page</span>
                   </motion.span>
                 )}
               </motion.button>

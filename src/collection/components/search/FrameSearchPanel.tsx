@@ -74,7 +74,7 @@ export function FrameSearchPanel({
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Frame search failed.";
       setError(msg);
-      notify({ title: "Frame Search Error", subtitle: msg, tone: "error", expanded: true });
+      notify({ title: "Frame search didn't work", subtitle: msg, tone: "error", expanded: true });
     } finally {
       setLoading(false);
     }

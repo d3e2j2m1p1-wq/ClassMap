@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════
-//  ClassMap Library — the class library: the "Class shelf" section of ClassMap Library
+//  ClassMap Library — the Books shelf: books you lend, a section of ClassMap Library
 //  (classmap.dev/library/#/books). The Library app (src/collection) shows it with mountClassroom().
 //  Phase L1: shelves and catalogue. Add books by ISBN (typed or scanned), by searching
 //  Open Library, or by hand with a photo of the cover; shelves by author, level or genre;
@@ -14,7 +14,7 @@ import '@fontsource/caveat/latin-700.css';
 import './library.css';
 import './embed.css';
 
-import { t, tn, getLang, setLang } from './i18n.js';
+import { t, tn, getLang } from './i18n.js';
 import { $, $$, el, esc, ICONS, openDialog, confirmBox, toast, menu, pickFile, pickFiles, canPickFolder, download } from './ui.js';
 import { listBooks, saveBook, deleteBook, saveLoan, audioSummary, listTracks, tracksHere, getListen, addTracks, deleteAudio, isAudioFile, saveCover, fixBook, backupBlob, readBackup, restore, persist, listLoans, listLogs } from './store.js';
 import { loadClasses } from './classes.js';
@@ -97,10 +97,9 @@ function render() {
   const tab = all.length ? v.tab : 'shelves';
   main.innerHTML = `
     <div class="lb-head">
-      <div><h1>${esc(t('Class library'))}</h1>
-        <p class="lb-sub">${all.length ? esc([tn(all.length, '{} book', '{} books'), tn(copies, '{} copy', '{} copies'), out.length ? t('{} checked out', out.length) : ''].filter(Boolean).join(' · ')) : esc(t('Every book in your classroom, on one shelf. It stays on this device.'))}</p></div>
+      <div><h1>${esc(t('Books'))}</h1>
+        <p class="lb-sub">${all.length ? esc([tn(all.length, '{} book', '{} books'), tn(copies, '{} copy', '{} copies'), out.length ? t('{} checked out', out.length) : ''].filter(Boolean).join(' · ')) : esc(t('Every book you lend, on one shelf. It stays on this device.'))}</p></div>
       <div class="lb-head-actions">
-        <select class="lb-lang" aria-label="${esc(t('Language'))}"><option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option><option value="es"${getLang() === 'es' ? ' selected' : ''}>Español</option></select>
         <button type="button" class="lb-btn lb-btn-primary lb-add">${ICONS.plus}<span>${esc(t('Add a book'))}</span></button>
         <button type="button" class="lb-btn lb-btn-ghost lb-more" aria-label="${esc(t('More'))}" title="${esc(t('More'))}">${ICONS.more}</button>
       </div>
@@ -120,7 +119,6 @@ function render() {
 
   const area = $('.lb-shelf-area', main);
   wireHead(all);
-  $('.lb-lang', main).addEventListener('change', e => { setLang(e.target.value); document.documentElement.lang = getLang(); render(); });
   $$('.lb-tab', main).forEach(b => b.addEventListener('click', () => { state.view.tab = b.dataset.tab; saveView(); render(); $(`.lb-tab[data-tab="${b.dataset.tab}"]`, main).focus(); }));
   $('.lb-tabs', main)?.addEventListener('keydown', e => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -591,7 +589,7 @@ async function backup() {
   const blob = await backupBlob();
   const audio = state.audio?.size;
   const d = new Date();
-  download(blob, `${t('Class library')} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.cmlibrary`);
+  download(blob, `${t('Books')} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.cmlibrary`);
   toast(audio ? t('Backup downloaded. Audio files aren’t in it (they’re too big): keep your copies of them.') : t('Backup downloaded. Keep it somewhere safe.'), audio ? 5000 : 2800);
 }
 async function restoreBackup() {

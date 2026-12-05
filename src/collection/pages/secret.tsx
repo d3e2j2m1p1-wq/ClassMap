@@ -92,7 +92,7 @@ export default function SecretFolderPage() {
     setPinDraft("");
     setConfirmPinDraft("");
     setUnlocked(true);
-    notify({ title: "Secret Vault unlocked", tone: "success" });
+    notify({ title: "Secret vault unlocked", tone: "success" });
   };
 
   const handleVerifyPin = async (e: React.FormEvent) => {
@@ -119,7 +119,7 @@ export default function SecretFolderPage() {
         setErrorMsg("Biometric verification failed.");
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Biometrics cancelled.");
+      setErrorMsg(err instanceof Error ? err.message : "Passkey cancelled.");
     } finally {
       setBusy(false);
     }
@@ -132,7 +132,7 @@ export default function SecretFolderPage() {
       await registerVaultPasskey();
       setHasPasskey(true);
       notify({
-        title: "Biometric Passkey Enabled",
+        title: "Passkey turned on",
         subtitle: "Use Face ID / Touch ID / Windows Hello next time.",
         tone: "success",
         expanded: true
@@ -158,9 +158,9 @@ export default function SecretFolderPage() {
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-vetro-orange/20 text-vetro-orange">
               <Lock className="h-8 w-8" />
             </div>
-            <h1 className="text-xl font-black tracking-tight">Secret Folder</h1>
+            <h1 className="text-xl font-black tracking-tight">Secret folder</h1>
             <p className="text-xs text-white/65 leading-relaxed">
-              Titles in the Secret Folder are hidden from your collection, favorites, statistics
+              Titles in the secret folder are hidden from your collection, favorites, statistics
               and reminders on this device. It's a lock, not encryption: anyone who can open this
               browser's storage could still find them.
             </p>
@@ -175,7 +175,7 @@ export default function SecretFolderPage() {
           {!hasPin ? (
             <form onSubmit={handleCreatePin} className="space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wider text-vetro-orange">
-                Set Up Local Vault PIN
+                Set up a vault PIN
               </div>
               <input
                 type="password"
@@ -192,14 +192,14 @@ export default function SecretFolderPage() {
                 autoComplete="off"
                 value={confirmPinDraft}
                 onChange={(e) => setConfirmPinDraft(e.target.value)}
-                placeholder="Confirm PIN"
+                placeholder="Confirm the PIN"
                 className="w-full rounded-full bg-white/10 px-4 py-3 text-center text-sm tracking-widest outline-none focus:ring-2 focus:ring-vetro-orange"
               />
               <button
                 type="submit"
                 className="w-full rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white shadow-sm"
               >
-                Create PIN &amp; Open Vault
+                Create a PIN and open the vault
               </button>
             </form>
           ) : (
@@ -214,7 +214,7 @@ export default function SecretFolderPage() {
                   className="flex w-full items-center justify-center gap-2 rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
                 >
                   <Fingerprint className="h-5 w-5" />
-                  <span>Unlock with Biometrics</span>
+                  <span>Unlock with a passkey</span>
                 </motion.button>
               )}
 
@@ -227,7 +227,7 @@ export default function SecretFolderPage() {
                     autoComplete="off"
                     value={pinDraft}
                     onChange={(e) => setPinDraft(e.target.value)}
-                    placeholder="Enter Vault PIN"
+                    placeholder="Enter the vault PIN"
                     className="w-full rounded-full bg-white/10 pl-10 pr-4 py-3 text-center text-sm tracking-widest outline-none focus:ring-2 focus:ring-vetro-orange"
                   />
                 </div>
@@ -265,7 +265,7 @@ export default function SecretFolderPage() {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-              Secret Folder
+              Secret folder
             </h1>
             <p className="text-xs text-white/60">
               {secretTitles?.length ?? 0} hidden titles · Auto-locks when you leave the tab
@@ -308,7 +308,7 @@ export default function SecretFolderPage() {
           <h2 className="text-base font-bold">Nothing hidden yet</h2>
           <p className="text-xs text-white/65 max-w-sm mx-auto leading-relaxed">
             Open any title&apos;s ⋯ menu on Collection Home (or tap the Lock icon on a
-            Title Details page) to move it into the Secret Folder.
+            Title Details page) to move it into the secret folder.
           </p>
         </div>
       ) : (

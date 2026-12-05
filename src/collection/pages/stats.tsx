@@ -89,7 +89,7 @@ export default function StatsPage() {
             className="glass-thin inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-vetro-orange"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            AI Connect
+            AI comments
           </Link>
         )}
       </header>
@@ -99,7 +99,7 @@ export default function StatsPage() {
         {/* Tile 1: Completion Ring & Totals */}
         <FlipStatTile
           cardId="overview"
-          title="Library Overview"
+          title="Library overview"
           description="Tracks how much of your visible library is completed alongside total episodes watched, chapters read, and audiobook hours listened."
           snapshotSummary={`titles=${stats.totalTitles},completed=${stats.completedTitles},ep=${stats.watchedEpisodes},ch=${stats.readChapters},hrs=${stats.listenedHours}`}
           localFallbackInsight={
@@ -164,7 +164,7 @@ export default function StatsPage() {
         {/* Tile 2: Rating Distribution Bars */}
         <FlipStatTile
           cardId="ratings"
-          title="Rating Distribution"
+          title="Ratings"
           description="Histogram of your 1–10 scores across visible titles, showing whether you're a tough critic or generous rater."
           snapshotSummary={`avg=${stats.avgRating},rated=${stats.ratedCount},buckets=${stats.ratingBuckets.map((b) => b.count).join(",")}`}
           localFallbackInsight={
@@ -218,7 +218,7 @@ export default function StatsPage() {
         {/* Tile 3: Media Mix */}
         <FlipStatTile
           cardId="mix"
-          title="Format Breakdown"
+          title="Formats"
           description="Distribution across Anime, Movies, Series, Manga, and Audiobooks in your non-secret collection."
           snapshotSummary={stats.mediaBreakdown.map((m) => `${m.label}:${m.count}`).join(",")}
           localFallbackInsight={
@@ -262,7 +262,7 @@ export default function StatsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-vetro-orange" />
-            <h2 className="text-sm font-bold">16-Week Activity Heatmap</h2>
+            <h2 className="text-sm font-bold">Activity, last 16 weeks</h2>
           </div>
 
           <div className="flex rounded-full bg-black/5 dark:bg-white/10 p-0.5 text-[11px] font-semibold">
@@ -323,7 +323,7 @@ export default function StatsPage() {
         <GlassSurface variant="tier2" radius="lg" className="p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-vetro-orange" />
-            <h2 className="text-sm font-bold">Top Genres &amp; Completion</h2>
+            <h2 className="text-sm font-bold">Top genres and completion</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

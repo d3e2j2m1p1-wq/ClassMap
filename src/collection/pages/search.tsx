@@ -29,10 +29,10 @@ type SearchTab = SearchDirection | "FRAME";
 
 const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "ANIME", label: "Anime" },
-  { id: "TV_SERIES", label: "Movies & Series" },
+  { id: "TV_SERIES", label: "Movies and series" },
   { id: "MANGA", label: "Manga" },
   { id: "BOOKS", label: "Books" },
-  { id: "FRAME", label: "By Frame" }
+  { id: "FRAME", label: "By frame" }
 ];
 
 const SUGGESTIONS: Record<SearchDirection, string[]> = {
@@ -162,7 +162,7 @@ export default function SearchPage() {
             <GlassSurface variant="tier2" radius="lg" className="p-5 space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-vetro-orange">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Try Searching</span>
+                <span>Try searching</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTIONS[tab].map((s) => (

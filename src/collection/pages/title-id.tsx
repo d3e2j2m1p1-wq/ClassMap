@@ -190,7 +190,7 @@ export default function TitleDetailsPage() {
         seasonNumber: 1,
         name:
           item.mediaType === "MOVIE"
-            ? "Feature Film"
+            ? "Feature film"
             : item.mediaType === "MANGA"
             ? "Chapters"
             : "Season 1",
@@ -411,7 +411,7 @@ export default function TitleDetailsPage() {
                 whileTap={{ scale: 0.92 }}
                 transition={MotionTokens.press}
                 onClick={() => void toggleFavorite(item.id)}
-                aria-label="Toggle favorite"
+                aria-label="Favorite"
                 className={`glass-thin flex h-9 w-9 items-center justify-center rounded-full ${
                   item.isFavorite ? "text-vetro-orange" : "text-[var(--text-primary)]"
                 }`}
@@ -419,7 +419,7 @@ export default function TitleDetailsPage() {
                 <Heart className={`h-4 w-4 ${item.isFavorite ? "fill-current" : ""}`} />
               </motion.button>
 
-              {/* Move to / Return from Secret Folder */}
+              {/* Move to / Take out of the secret folder */}
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.92 }}
@@ -427,7 +427,7 @@ export default function TitleDetailsPage() {
                 onClick={async () => {
                   const next = await toggleTitleSecret(item.id);
                   notify({
-                    title: next ? "Moved to Secret Folder" : "Returned to Collection",
+                    title: next ? "Moved to the secret folder" : "Returned to Collection",
                     subtitle: next
                       ? "Hidden from main feed, stats & recommendations."
                       : "Visible in Collection again.",
@@ -435,8 +435,8 @@ export default function TitleDetailsPage() {
                     expanded: true
                   });
                 }}
-                aria-label={isSecret ? "Return from Secret Folder" : "Move to Secret Folder"}
-                title={isSecret ? "In Secret Folder (click to unhide)" : "Move to Secret Folder"}
+                aria-label={isSecret ? "Take out of the secret folder" : "Move to the secret folder"}
+                title={isSecret ? "In the secret folder (click to take it out)" : "Move to the secret folder"}
                 className={`glass-thin flex h-9 w-9 items-center justify-center rounded-full ${
                   isSecret ? "text-vetro-orange bg-vetro-orange/20" : ""
                 }`}
@@ -578,7 +578,7 @@ export default function TitleDetailsPage() {
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>
                       {item.mediaType === "MOVIE"
-                        ? "Watch Movie"
+                        ? "Watch the movie"
                         : `Watch Ep. ${Math.min(Math.max(1, watchedRows.length + 1), totalUnits || 999)}`}
                     </span>
                   </motion.button>
@@ -686,7 +686,7 @@ export default function TitleDetailsPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            {item.mediaType === "MANGA" ? "Chapters" : "Episodes & Seasons"}
+            {item.mediaType === "MANGA" ? "Chapters" : "Episodes and seasons"}
           </h2>
           {metaLoading && (
             <span className="text-xs text-[var(--text-secondary)]">
@@ -736,7 +736,7 @@ export default function TitleDetailsPage() {
       <SpringBottomSheet
         open={statusSheetOpen}
         onClose={() => setStatusSheetOpen(false)}
-        title="Watch Status"
+        title="Status"
       >
         <div className="space-y-1.5">
           {WATCH_STATUSES.map((st) => {
@@ -771,7 +771,7 @@ export default function TitleDetailsPage() {
       <SpringBottomSheet
         open={ratingSheetOpen}
         onClose={() => setRatingSheetOpen(false)}
-        title="Title Rating"
+        title="Title rating"
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
@@ -787,7 +787,7 @@ export default function TitleDetailsPage() {
                   : "border-[var(--border-subtle)] bg-black/5 dark:bg-white/5"
               }`}
             >
-              <div className="text-sm font-bold">Auto Rating</div>
+              <div className="text-sm font-bold">Automatic rating</div>
               <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 Your direct title score ({item.rating > 0 ? RatingScale.format(item.rating) : "unrated"}).
               </div>
@@ -817,7 +817,7 @@ export default function TitleDetailsPage() {
                   : "border-[var(--border-subtle)] bg-black/5 dark:bg-white/5"
               }`}
             >
-              <div className="text-sm font-bold">Manual (Episode Avg)</div>
+              <div className="text-sm font-bold">Manual (episode average)</div>
               <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 {episodeAvg !== null
                   ? `Mean of rated episodes: ★ ${episodeAvg.toFixed(1)}`
@@ -871,7 +871,7 @@ export default function TitleDetailsPage() {
       <SpringBottomSheet
         open={datesSheetOpen}
         onClose={() => setDatesSheetOpen(false)}
-        title="Watch Dates"
+        title="Watch dates"
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
@@ -914,11 +914,11 @@ export default function TitleDetailsPage() {
           {tracking.datesMode === "AUTO" ? (
             <div className="rounded-ios-md bg-black/5 dark:bg-white/5 p-4 text-xs space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Auto Start Date:</span>
+                <span className="text-[var(--text-secondary)]">Started on:</span>
                 <span className="font-semibold">{tracking.autoStartDate ?? "Not recorded"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Auto Finish Date:</span>
+                <span className="text-[var(--text-secondary)]">Finished on:</span>
                 <span className="font-semibold">{tracking.autoFinishDate ?? "Not recorded"}</span>
               </div>
             </div>

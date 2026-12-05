@@ -32,8 +32,9 @@ try {
 } catch (e) { document.documentElement.className = 'pre-light'; }
 // a Send & receive link for the class library (…/library/#receive=CODE) opens the Class shelf
 if (/^#receive=/.test(location.hash)) history.replaceState(null, '', location.pathname + '#/books?receive=' + location.hash.slice(9));
-// opening Library: back to your collection or the Class shelf, wherever you were last
-try { if (!/^#\/./.test(location.hash) && !/^#receive=/.test(location.hash) && localStorage.getItem('cm-lib-last') === '/books') history.replaceState(null, '', location.pathname + '#/books'); } catch (e) {}
+// opening Library: the Books shelf first, or your Collection if that's where you were last
+// (a bare /library/ only: #/ is the Collection itself)
+try { if (location.hash.length <= 1 && localStorage.getItem('cm-lib-last') !== '/') history.replaceState(null, '', location.pathname + '#/books'); } catch (e) {}
 </script>
 </head>
 <body>

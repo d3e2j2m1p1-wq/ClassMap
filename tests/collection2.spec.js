@@ -24,24 +24,24 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   return errors;
 }
 async function starters(page) {
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await expect(page.getByText(/4 titles/)).toBeVisible();
 }
 const navTo = (page, name) => page.locator(`nav[aria-label="Sections"] a:has-text("${name}"), nav[aria-label="Shortcuts"] a[aria-label="${name}"]`).first().click();
 
 test('the menu has the V2 pages; Settings shows its parts', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
-  await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret Vault"]')).toBeVisible();
+  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Books', 'Collection', 'Search', 'Calendar', 'Statistics']);
+  await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret vault"]')).toBeVisible();
   await navTo(page, 'Settings');
   await expect(page).toHaveURL(/#\/settings$/);
-  await expect(page.getByText('Appearance & Layout')).toBeVisible();
-  await expect(page.getByText('Local Storage & Backup')).toBeVisible();
+  await expect(page.getByText('Appearance and layout')).toBeVisible();
+  await expect(page.getByText('Storage and backup')).toBeVisible();
   await expect(page.getByText('Account & Cloud Sync')).toHaveCount(0);
   await expect(page.getByText('Google Drive sync', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -52,10 +52,10 @@ test('settings: back up the collection, clear it, and bring it back', async ({ p
   await starters(page);
   await navTo(page, 'Settings');
   const dl = page.waitForEvent('download');
-  await page.getByText('Export JSON Backup').click();
+  await page.getByText('Export a JSON backup').click();
   const file = await (await dl).path();
   expect(readFileSync(file, 'utf8')).toContain('SPY x FAMILY');
-  await page.getByText('Clear Local Browser Database').click();
+  await page.getByText('Clear the database in this browser').click();
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page.getByText('Local database cleared')).toBeVisible();
   await page.locator('input[type=file][accept="application/json"]').setInputFiles(file);
@@ -89,7 +89,7 @@ test('statistics work out from the collection', async ({ page }) => {
   await expect(page.getByRole('heading').first()).toBeVisible();
   await expect(page.locator('main')).toContainText(/4/);
   // without an AI key, flipping a tile explains the number, with no AI
-  await page.getByText('Library Overview', { exact: true }).first().click();
+  await page.getByText('Library overview', { exact: true }).first().click();
   await expect(page.getByText('Generating AI commentary')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -102,7 +102,7 @@ test('frame search: a screenshot goes to the worker, and the anime comes back', 
     route.fulfill({ json: { matches: [{ anilistId: 21, malId: 21, title: 'One Piece', altTitle: null, similarity: 0.97, episode: 1, fromSec: 60, toSec: 63, previewImageUrl: null, previewVideoUrl: null, posterUrl: null, episodes: 1100, rating: 8.7, releaseYear: 1999, genres: ['Adventure'], description: 'Pirates.' }] } });
   });
   await navTo(page, 'Search');
-  await page.getByRole('button', { name: 'By Frame' }).click();
+  await page.getByRole('button', { name: 'By frame' }).click();
   await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'frame.png', mimeType: 'image/png', buffer: PNG });
   await expect(page.getByText('One Piece').first()).toBeVisible();
   expect(gotImage).toBe(true);

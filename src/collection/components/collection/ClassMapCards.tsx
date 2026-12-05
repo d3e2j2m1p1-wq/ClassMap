@@ -77,9 +77,9 @@ function MoreMenu({ item, actions, className = "" }: { item: TitleItem; actions:
             transition={{ duration: 0.14 }} className="glass-thick absolute right-0 top-12 z-50 w-48 origin-top-right rounded-2xl p-1.5 text-[var(--text-primary)]"
             onClick={(e) => e.stopPropagation()}>
             {item_(<Heart className={cn("h-4 w-4", item.isFavorite && "fill-current text-[#F25F6B]")} />, item.isFavorite ? "Unfavorite" : "Favorite", () => actions.onToggleFavorite(item))}
-            {item_(<Pencil className="h-4 w-4" />, "Edit Title", () => actions.onEdit(item))}
-            {item_(<Copy className="h-4 w-4" />, "Copy Title", () => actions.onCopyTitle(item))}
-            {item_(<Lock className="h-4 w-4" />, "Secret Folder", () => actions.onMoveToSecret(item))}
+            {item_(<Pencil className="h-4 w-4" />, "Edit title", () => actions.onEdit(item))}
+            {item_(<Copy className="h-4 w-4" />, "Copy title", () => actions.onCopyTitle(item))}
+            {item_(<Lock className="h-4 w-4" />, "Secret folder", () => actions.onMoveToSecret(item))}
             {item_(<Trash2 className="h-4 w-4" />, "Delete", () => actions.onDelete(item), true)}
           </motion.div>
         )}

@@ -173,7 +173,7 @@ export default function CalendarPage() {
     }
   };
 
-  const monthHeading = cursorDate.toLocaleDateString("en-US", {
+  const monthHeading = cursorDate.toLocaleDateString(document.documentElement.lang === "es" ? "es" : "en-US", {
     month: "long",
     year: "numeric"
   });
@@ -183,7 +183,7 @@ export default function CalendarPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Release Calendar
+            Release calendar
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
             Tap any day to fold into Week view and browse scheduled episodes.
@@ -202,7 +202,7 @@ export default function CalendarPage() {
             }`}
           >
             <Library className="h-3.5 w-3.5" />
-            My Collection
+            My collection
           </button>
           <button
             type="button"
@@ -214,7 +214,7 @@ export default function CalendarPage() {
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
-            Airing Radar
+            Airing now
           </button>
         </div>
       </header>
@@ -344,7 +344,7 @@ export default function CalendarPage() {
             className="mx-auto flex flex-col items-center gap-1 pt-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-vetro-orange"
           >
             <span className="h-1 w-10 rounded-full bg-black/20 dark:bg-white/25" />
-            <span>Expand Month</span>
+            <span>Show the month</span>
           </button>
         )}
       </GlassSurface>
@@ -355,7 +355,7 @@ export default function CalendarPage() {
           <h3 className="text-sm font-bold flex items-center gap-2">
             <CalendarIcon className="h-4 w-4 text-vetro-orange" />
             <span>
-              {selectedDate.toLocaleDateString("en-US", {
+              {selectedDate.toLocaleDateString(document.documentElement.lang === "es" ? "es" : "en-US", {
                 weekday: "long",
                 month: "long",
                 day: "numeric"
@@ -381,7 +381,7 @@ export default function CalendarPage() {
                   onClick={() => setFeedMode("radar")}
                   className="font-semibold text-vetro-orange underline"
                 >
-                  Airing Radar
+                  Airing now
                 </button>{" "}
                 to browse this week&apos;s global schedule.
               </p>
@@ -390,7 +390,7 @@ export default function CalendarPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {selectedReleases.map((rel) => {
-              const airTime = new Date(rel.airingAtMs).toLocaleTimeString("en-US", {
+              const airTime = new Date(rel.airingAtMs).toLocaleTimeString(document.documentElement.lang === "es" ? "es" : "en-US", {
                 hour: "numeric",
                 minute: "2-digit"
               });

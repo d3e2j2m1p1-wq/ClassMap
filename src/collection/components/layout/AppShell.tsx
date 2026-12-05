@@ -24,8 +24,8 @@ interface NavItem {
 
 // the pill menu on top of the frame
 const SECTIONS: NavItem[] = [
+  { href: "/books", label: "Books", icon: School },
   { href: "/", label: "Collection", icon: Library },
-  { href: "/books", label: "Class shelf", icon: School },
   { href: "/search", label: "Search", icon: Search },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/stats", label: "Statistics", icon: BarChart3 }
@@ -34,13 +34,13 @@ const SECTIONS: NavItem[] = [
 const SHORTCUTS: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/secret", label: "Secret Vault", icon: Lock },
+  { href: "/secret", label: "Secret vault", icon: Lock },
   { href: "/settings", label: "Settings", icon: Settings }
 ];
 // phones
 const DOCK: NavItem[] = [
+  { href: "/books", label: "Books", icon: School },
   { href: "/", label: "Collection", icon: Library },
-  { href: "/books", label: "Class shelf", icon: School },
   { href: "/search", label: "Search", icon: Search },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/stats", label: "Statistics", icon: BarChart3 },

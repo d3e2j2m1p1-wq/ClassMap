@@ -18,7 +18,7 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   return errors;
 }
@@ -104,7 +104,7 @@ test('manga chapters: the list syncs, Keep in Google Drive copies them, another 
   test.setTimeout(120000);
   const drive = newDrive();
   const { page: A, errors: errA } = await device(browser, drive);
-  await A.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await A.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await syncOn(A);
   await openTitle(A, 'SPY x FAMILY');
   const ch = A.waitForEvent('filechooser');
@@ -160,7 +160,7 @@ test('files picked from Drive need no copy; a link works everywhere; a Class she
   test.setTimeout(120000);
   const drive = newDrive({ pick1: Buffer.from('video bytes') });
   const { page: A, errors: errA } = await device(browser, drive, [{ id: 'pick1', name: 'Show S01E03.mp4', mimeType: 'video/mp4' }]);
-  await A.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await A.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await syncOn(A);
   // a video picked from Drive, and a link
   await openTitle(A, 'Severance');
@@ -173,7 +173,7 @@ test('files picked from Drive need no copy; a link works everywhere; a Class she
   await A.getByLabel('Video link').press('Enter');
   await expect(vids.locator('[data-video]')).toHaveCount(2);
   // a Class shelf book with its audio from this computer, kept in Drive
-  await navTo(A, 'Class shelf');
+  await navTo(A, 'Books');
   await A.locator('.lb-add').first().click();
   await A.getByRole('button', { name: 'Type it in yourself' }).click();
   await A.locator('.lb-edit input[name="title"]').fill('Hatchet');
@@ -201,7 +201,7 @@ test('files picked from Drive need no copy; a link works everywhere; a Class she
   await B.keyboard.press('Escape');
   await expect(vidsB.getByRole('button', { name: 'Play S1 · Episode 3' })).toBeVisible();
   // the audiobook: in Drive, then Listen
-  await navTo(B, 'Class shelf');
+  await navTo(B, 'Books');
   await B.locator('.lb-book', { hasText: 'Hatchet' }).click();
   await expect(B.locator('.lb-audio-away')).toContainText('The audio is in Google Drive');
   await expect(B.locator('.lb-listen')).toHaveCount(0);

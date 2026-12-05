@@ -189,7 +189,7 @@ test('the home page, the guide and the guides list link to Library', async ({ pa
   await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
   await expect(page.locator('footer a[href="library/"]')).toHaveCount(1);
-  await expect(page.locator('#library .pn-big')).toHaveText('Run a class library.');
+  await expect(page.locator('#library .pn-big')).toHaveText('Lend books, and keep track of what you watch.');
   await expect(page.locator('#library a[href="library/#/books"]')).toBeVisible();
   await expect(page.locator('#library a[href="apps/#library"]')).toBeVisible();
   await page.click('#library a[href="guides/classmap-library/"]');

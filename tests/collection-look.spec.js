@@ -6,9 +6,9 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await expect(page.getByTestId('title-list').locator('li')).toHaveCount(4);
   return errors;
 }
@@ -37,7 +37,7 @@ test('home: keep-going cards, a list with round buttons, and the feature card th
   await expect(row.getByRole('button', { name: 'Unfavorite Severance' })).toHaveAttribute('aria-pressed', 'true');
   // the ⋯ menu
   await row.getByRole('button', { name: 'Actions for Severance' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Edit Title' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Edit title' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem')).toHaveCount(0);
   // the big play button opens the title

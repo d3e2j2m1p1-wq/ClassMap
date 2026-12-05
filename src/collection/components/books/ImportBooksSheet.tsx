@@ -62,7 +62,7 @@ export function ImportBooksSheet({
         narrator: bookNarrator
       });
       notify({
-        title: "Audiobook Imported",
+        title: "Audiobook imported",
         subtitle: `${created.title} ready to play offline.`,
         tone: "success",
         expanded: true
@@ -73,7 +73,7 @@ export function ImportBooksSheet({
       onClose();
     } catch (err) {
       notify({
-        title: "Import Failed",
+        title: "Import failed",
         subtitle: err instanceof Error ? err.message : "Could not import files",
         tone: "error",
         expanded: true
@@ -141,7 +141,7 @@ export function ImportBooksSheet({
   };
 
   return (
-    <SpringBottomSheet open={open} onClose={onClose} title="Add Audiobooks">
+    <SpringBottomSheet open={open} onClose={onClose} title="Add audiobooks">
       <div className="space-y-4">
         {/* Mode Switch */}
         <div className="grid grid-cols-2 gap-1.5 rounded-full bg-black/5 dark:bg-white/10 p-1 text-xs font-semibold">
@@ -178,7 +178,7 @@ export function ImportBooksSheet({
               type="text"
               value={bookTitle}
               onChange={(e) => setBookTitle(e.target.value)}
-              placeholder="Book Title (optional — inferred from folder name)"
+              placeholder="Book title (optional; taken from the folder name)"
               className="w-full rounded-ios-sm bg-black/5 dark:bg-white/10 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-vetro-orange"
             />
 
@@ -290,7 +290,7 @@ export function ImportBooksSheet({
                   required
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
-                  placeholder="API Token (Bearer)"
+                  placeholder="API token"
                   className="w-full rounded-ios-sm bg-black/5 dark:bg-white/10 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-vetro-orange"
                 />
               ) : (

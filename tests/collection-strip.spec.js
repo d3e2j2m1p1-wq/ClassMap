@@ -35,9 +35,9 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto('/library/');
+  await page.goto('/library/#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await page.locator('[data-testid=title-list] a', { hasText: 'SPY x FAMILY' }).click();
   await expect(page.getByTestId('manga-files')).toBeVisible();
   return errors;
@@ -100,7 +100,7 @@ test('a Tapas folder: episodes in order, read as one seamless strip you just scr
 });
 
 test('which chapters read as a strip, and which as pages', async ({ page }) => {
-  await page.goto('/library/');
+  await page.goto('/library/#/');
   const r = await page.evaluate(async () => {
     const { looksLikeStrip } = await import('/src/collection/manga/MangaReader.tsx');
     const s = (...a) => a.map(([w, h]) => ({ w, h }));

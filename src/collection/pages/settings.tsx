@@ -132,7 +132,7 @@ export default function SettingsPage() {
       }
     }
     notify({
-      title: "In-App Notification Preview",
+      title: "Notification preview",
       subtitle:
         perm === "denied"
           ? "Browser notifications are blocked in site settings; showing it here instead."
@@ -149,7 +149,7 @@ export default function SettingsPage() {
     if (canPromptInstall) {
       const outcome = await promptInstall();
       if (outcome === "accepted") {
-        notify({ title: "Installing My collection…", tone: "success" });
+        notify({ title: "Installing Library…", tone: "success" });
       }
       return;
     }
@@ -213,7 +213,7 @@ export default function SettingsPage() {
 
       {isConfigured && <InsetGroupedSection
         title="Google Drive sync"
-        footer="Optional. Keeps your collection and your class library in step across your devices, through one file in your own Google Drive (ClassMap only sees that file). Titles in the secret folder, manga chapters, videos and audio stay on this device."
+        footer="Optional. Keeps your collection and your books in step across your devices, through one file in your own Google Drive (ClassMap only sees that file). Titles in the secret folder, manga chapters, videos and audio stay on this device."
       >
         {authMode === "authenticated" && user ? (
           <>
@@ -253,7 +253,7 @@ export default function SettingsPage() {
         )}
       </InsetGroupedSection>}
 
-      <InsetGroupedSection title="Appearance & Layout">
+      <InsetGroupedSection title="Appearance and layout">
         <InsetGroupedRow
           icon={<Palette className="h-4 w-4" />}
           iconBg="bg-vetro-orange"
@@ -282,7 +282,7 @@ export default function SettingsPage() {
         <InsetGroupedRow
           icon={<Sparkles className="h-4 w-4" />}
           iconBg="bg-vetro-gray"
-          label="Reduced Motion"
+          label="Reduce motion"
           subtitle="Minimizes spring bounce and transitions"
           trailing={
             <button
@@ -311,11 +311,11 @@ export default function SettingsPage() {
         />
       </InsetGroupedSection>
 
-      {(pageOn("/ai") || pageOn("/secret")) && <InsetGroupedSection title="Intelligence & Privacy">
+      {(pageOn("/ai") || pageOn("/secret")) && <InsetGroupedSection title="AI and privacy">
         {pageOn("/ai") && <InsetGroupedRow
           icon={<BrainCircuit className="h-4 w-4" />}
           iconBg="bg-vetro-orange"
-          label="AI Connect (BYOK)"
+          label="AI comments (your own key)"
           subtitle="Connect OpenRouter, Gemini, OpenAI, or Anthropic for Stats insights"
           value={aiLabel}
           showChevron
@@ -324,21 +324,21 @@ export default function SettingsPage() {
         {pageOn("/secret") && <InsetGroupedRow
           icon={<Lock className="h-4 w-4" />}
           iconBg="bg-[#1C1C1E]"
-          label="Secret Folder"
-          subtitle="Biometric Passkey / PIN protected vault hidden from feed & stats"
+          label="Secret folder"
+          subtitle="A vault with a passkey or PIN, hidden from your feed and statistics"
           showChevron
           onClick={() => router.push("/secret")}
         />}
       </InsetGroupedSection>}
 
       <InsetGroupedSection
-        title="PWA, Notifications & Offline Cache"
-        footer="Install My collection on your phone's home screen or your computer to open it in its own window, with covers kept for offline."
+        title="Install, notifications and offline"
+        footer="Install Library on your phone's home screen or your computer to open it in its own window, with covers kept for offline."
       >
         <InsetGroupedRow
           icon={<Smartphone className="h-4 w-4" />}
           iconBg="bg-vetro-green"
-          label="Install My collection"
+          label="Install Library"
           subtitle={
             isStandalone
               ? "Running in standalone PWA mode"
@@ -346,7 +346,7 @@ export default function SettingsPage() {
               ? "Ready to install on this device"
               : isIosSafari
               ? "Tap for iOS Safari Home Screen steps"
-              : "Install via browser address bar"
+              : "Install from the browser's address bar"
           }
           value={isStandalone ? "Installed" : "Install"}
           showChevron={!isStandalone}
@@ -356,7 +356,7 @@ export default function SettingsPage() {
         <InsetGroupedRow
           icon={<Bell className="h-4 w-4" />}
           iconBg="bg-vetro-orange"
-          label="Quiet Reminders"
+          label="Quiet reminders"
           subtitle="Nudge about titles paused 3+ weeks (10:00–21:00, respects Mute & Secret)"
           trailing={
             <button
@@ -380,7 +380,7 @@ export default function SettingsPage() {
         <InsetGroupedRow
           icon={<Bell className="h-4 w-4" />}
           iconBg="bg-vetro-gray"
-          label="Send Test Notification"
+          label="Send a test notification"
           subtitle={`Browser permission: ${notificationPermission}`}
           showChevron
           onClick={() => void handleTestNotification()}
@@ -389,7 +389,7 @@ export default function SettingsPage() {
         <InsetGroupedRow
           icon={<HardDrive className="h-4 w-4" />}
           iconBg="bg-vetro-gray"
-          label="Clear Offline Cover Cache"
+          label="Clear saved covers"
           subtitle="Frees cached artwork without touching your IndexedDB collection"
           showChevron
           onClick={async () => {
@@ -399,11 +399,11 @@ export default function SettingsPage() {
         />
       </InsetGroupedSection>
 
-      <InsetGroupedSection title="Local Storage & Backup">
+      <InsetGroupedSection title="Storage and backup">
         <InsetGroupedRow
           icon={<Download className="h-4 w-4" />}
           iconBg="bg-vetro-gray"
-          label="Export JSON Backup"
+          label="Export a JSON backup"
           subtitle="Download your IndexedDB collection and progress"
           showChevron
           onClick={() => void handleExport()}
@@ -411,15 +411,15 @@ export default function SettingsPage() {
         <InsetGroupedRow
           icon={<Upload className="h-4 w-4" />}
           iconBg="bg-vetro-gray"
-          label="Import JSON Backup"
-          subtitle="Merge titles from a My collection (or Vetro Web) JSON export"
+          label="Import a JSON backup"
+          subtitle="Merge titles from a Library (or Vetro) JSON export"
           showChevron
           onClick={() => fileInputRef.current?.click()}
         />
         <InsetGroupedRow
           icon={<Trash2 className="h-4 w-4" />}
           iconBg="bg-vetro-deepRed"
-          label="Clear Local Browser Database"
+          label="Clear the database in this browser"
           subtitle="Deletes IndexedDB data on this device only"
           showChevron
           onClick={() => setConfirmClear(true)}
@@ -439,8 +439,8 @@ export default function SettingsPage() {
       <SpringPopupDialog
         open={iosGuideOpen}
         onClose={() => setIosGuideOpen(false)}
-        title="Install on iPhone / iPad"
-        description="In Safari, tap the Share button at the bottom of the screen, then tap 'Add to Home Screen'. My collection will open full-screen with its own icon, and can send notifications."
+        title="Install on iPhone or iPad"
+        description="In Safari, tap the Share button at the bottom of the screen, then tap 'Add to Home Screen'. Library will open full-screen with its own icon, and can send notifications."
         actions={
           <button
             type="button"
@@ -455,8 +455,8 @@ export default function SettingsPage() {
       <SpringPopupDialog
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
-        title="Clear local database?"
-        description="This removes all titles and progress stored in this browser's IndexedDB. Cloud data in Supabase is untouched."
+        title="Clear the database in this browser?"
+        description="This removes all titles and progress stored in this browser's IndexedDB. Your Google Drive copy, if you keep one, is untouched."
         actions={
           <>
             <button

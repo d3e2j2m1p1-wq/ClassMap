@@ -16,7 +16,7 @@ export default function OfflinePage() {
           <WifiOff className="h-7 w-7" />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-xl font-bold tracking-tight">You&apos;re Offline</h1>
+          <h1 className="text-xl font-bold tracking-tight">You&apos;re offline</h1>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             Online search and remote streams need a connection, but your saved
             Collection, Statistics, and local Audiobooks in IndexedDB remain

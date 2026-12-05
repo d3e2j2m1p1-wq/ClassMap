@@ -144,7 +144,7 @@ export function SeasonsAccordion({
                 ) : (
                   <>
                     <CheckCheck className="h-3.5 w-3.5" />
-                    Mark All
+                    Mark all
                   </>
                 )}
               </button>

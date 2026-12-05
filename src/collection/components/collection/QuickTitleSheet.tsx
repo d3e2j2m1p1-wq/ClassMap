@@ -148,7 +148,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
     <SpringBottomSheet
       open={open}
       onClose={onClose}
-      title={editing ? "Edit Title" : "Add Title"}
+      title={editing ? "Edit title" : "Add a title"}
     >
       <form onSubmit={handleSave} className="space-y-3.5">
         {/* Cover Picker Row */}
@@ -174,7 +174,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
                 className="inline-flex items-center gap-1.5 rounded-full bg-vetro-orange/15 px-3 py-1.5 text-xs font-semibold text-vetro-orange"
               >
                 <ImagePlus className="h-3.5 w-3.5" />
-                Upload Cover
+                Upload cover
               </button>
               {(coverDataUrl || imagePath) && (
                 <button
@@ -298,14 +298,14 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-              Watch Status
+              Status
             </label>
             <select
               value={watchStatus}
               onChange={(e) => setWatchStatus(e.target.value as WatchStatus | "AUTO")}
               className="w-full rounded-ios-sm bg-black/5 dark:bg-[#262626] px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-vetro-orange"
             >
-              <option value="AUTO">Auto (defaults to Not Started)</option>
+              <option value="AUTO">Auto (starts as Not started)</option>
               {WATCH_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {WATCH_STATUS_META[st].label}
@@ -323,6 +323,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
               value={imdbId}
               onChange={(e) => setImdbId(e.target.value)}
               placeholder="tt15239678"
+              data-no-i18n
               className="w-full rounded-ios-sm bg-black/5 dark:bg-white/10 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-vetro-orange"
             />
           </div>
@@ -330,7 +331,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-            Genres / Tags (comma-separated)
+            Genres and tags (separated by commas)
           </label>
           <input
             type="text"
@@ -343,7 +344,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-            Personal Note
+            Personal note
           </label>
           <textarea
             rows={2}
@@ -355,7 +356,7 @@ export function QuickTitleSheet({ open, editing, onClose }: QuickTitleSheetProps
         </div>
 
         <label className="flex items-center justify-between rounded-ios-sm bg-black/5 dark:bg-white/5 px-3.5 py-2.5 cursor-pointer">
-          <span className="text-sm font-medium">Pin to Favorites Strip</span>
+          <span className="text-sm font-medium">Pin to favorites</span>
           <input
             type="checkbox"
             checked={isFavorite}

@@ -8,23 +8,23 @@ async function open(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [] } }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   return errors;
 }
 async function starters(page) {
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await expect(page.getByText('SPY x FAMILY').first()).toBeVisible();
 }
 const navTo = (page, name) => page.locator(`nav[aria-label="Sections"] a:has-text("${name}"), nav[aria-label="Shortcuts"] a[aria-label="${name}"]`).first().click();
 
 test('V3 is on: the secret folder is in the menu; no email sign-in', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
-  await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret Vault"]')).toBeVisible();
+  await expect(page.locator('nav[aria-label="Sections"] a')).toHaveText(['Books', 'Collection', 'Search', 'Calendar', 'Statistics']);
+  await expect(page.locator('nav[aria-label="Shortcuts"] a[aria-label="Secret vault"]')).toBeVisible();
   await expect(page.getByRole('link', { name: /Sign In/i })).toHaveCount(0);
   await navTo(page, 'Settings');
-  await expect(page.getByText('AI Connect (BYOK)')).toBeVisible();
+  await expect(page.getByText('AI comments (your own key)')).toBeVisible();
   await expect(page.getByText('Account & Cloud Sync')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -33,21 +33,21 @@ test('secret folder: a PIN (kept only as a salted hash), hiding a title, locking
   const errors = await open(page);
   await starters(page);
   await page.locator('[data-testid=title-list] a', { hasText: 'Severance' }).click();   // open it from the list
-  await page.getByRole('button', { name: 'Move to Secret Folder' }).click();
-  await expect(page.getByRole('button', { name: 'Return from Secret Folder' })).toBeVisible();
+  await page.getByRole('button', { name: 'Move to the secret folder' }).click();
+  await expect(page.getByRole('button', { name: 'Take out of the secret folder' })).toBeVisible();
   await navTo(page, 'Collection');
   await expect(page.getByText('SPY x FAMILY').first()).toBeVisible();
   await expect(page.getByText('Severance')).toHaveCount(0);
 
-  await navTo(page, 'Secret Vault');
+  await navTo(page, 'Secret vault');
   await expect(page.getByText("It's a lock, not encryption", { exact: false })).toBeVisible();
   await page.getByPlaceholder('Choose a PIN (4 to 12 digits)').fill('12ab');
-  await page.getByPlaceholder('Confirm PIN').fill('12ab');
-  await page.getByRole('button', { name: 'Create PIN & Open Vault' }).click();
+  await page.getByPlaceholder('Confirm the PIN').fill('12ab');
+  await page.getByRole('button', { name: 'Create a PIN and open the vault' }).click();
   await expect(page.getByText('The PIN needs 4 to 12 digits.')).toBeVisible();
   await page.getByPlaceholder('Choose a PIN (4 to 12 digits)').fill('2468');
-  await page.getByPlaceholder('Confirm PIN').fill('2468');
-  await page.getByRole('button', { name: 'Create PIN & Open Vault' }).click();
+  await page.getByPlaceholder('Confirm the PIN').fill('2468');
+  await page.getByRole('button', { name: 'Create a PIN and open the vault' }).click();
   await expect(page.getByText('Severance').first()).toBeVisible();
   const stored = await page.evaluate(() => localStorage.getItem('cm_vault_pin_v2'));
   expect(stored).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
@@ -55,11 +55,11 @@ test('secret folder: a PIN (kept only as a salted hash), hiding a title, locking
 
   await page.getByRole('button', { name: 'Lock Now' }).click();
   await expect(page.getByText('Severance')).toHaveCount(0);
-  await page.getByPlaceholder('Enter Vault PIN').fill('1111');
+  await page.getByPlaceholder('Enter the vault PIN').fill('1111');
   await page.getByRole('button', { name: 'Unlock with PIN' }).click();
   await expect(page.getByText('Incorrect PIN.')).toBeVisible();
   await expect(page.getByText('Severance')).toHaveCount(0);
-  await page.getByPlaceholder('Enter Vault PIN').fill('2468');
+  await page.getByPlaceholder('Enter the vault PIN').fill('2468');
   await page.getByRole('button', { name: 'Unlock with PIN' }).click();
   await expect(page.getByText('Severance').first()).toBeVisible();
 
@@ -75,7 +75,7 @@ test('AI comments with your own key: the key stays in the browser, only numbers 
   const asked = [];
   await page.route('**/api/vetro/ai/chat', route => { asked.push(route.request().postDataJSON()); route.fulfill({ json: { text: 'A tidy little collection with strong ratings.' } }); });
   await navTo(page, 'Settings');
-  await page.getByText('AI Connect (BYOK)').click();
+  await page.getByText('AI comments (your own key)').click();
   await expect(page.getByText('kept in this browser', { exact: false })).toBeVisible();
   await page.locator('input[type=password]').first().fill('sk-ant-pretend-key');
   await expect.poll(() => page.$$eval('input', xs => xs.map(x => x.value))).toContain('claude-haiku-5-5');
@@ -86,9 +86,9 @@ test('AI comments with your own key: the key stays in the browser, only numbers 
   expect(asked[0]).toMatchObject({ provider: 'anthropic', apiKey: 'sk-ant-pretend-key', model: 'claude-haiku-5-5' });
 
   await navTo(page, 'Statistics');
-  await expect(page.getByRole('link', { name: 'AI Connect' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'AI comments' })).toBeVisible();
   const before = asked.length;
-  await page.getByText('Library Overview', { exact: true }).first().click();
+  await page.getByText('Library overview', { exact: true }).first().click();
   await expect(page.getByText('A tidy little collection with strong ratings.')).toBeVisible();
   const sent = asked[before];
   expect(sent.userPrompt).toMatch(/titles=4/);

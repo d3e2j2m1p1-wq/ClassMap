@@ -21,5 +21,5 @@ export default function ClassShelfPage() {
     go("/books", true);                                 // the code is used once
     import("../../library/main.js").then((m) => m.receiveCode(code));
   }, [query]);
-  return <div ref={box} className="lb-embed" aria-label="Class shelf" />;
+  return <div ref={box} className="lb-embed" aria-label="Books" />;
 }

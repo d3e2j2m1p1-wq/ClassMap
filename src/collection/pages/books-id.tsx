@@ -321,7 +321,7 @@ export default function BookDetailsPage() {
         {narration.chapters.length === 0 ? (
           <GlassSurface variant="tier2" radius="md" className="p-5 text-sm text-[var(--text-secondary)]">
             This book was added from catalog search without audio files attached yet.
-            Use <strong>Import / Connect</strong> on the Bookshelves page to import local
+            Use <strong>Import or connect</strong> on the Bookshelves page to import local
             MP3/M4B files or connect Audiobookshelf/Subsonic.
           </GlassSurface>
         ) : (
@@ -381,7 +381,7 @@ export default function BookDetailsPage() {
       <SpringBottomSheet
         open={peopleOpen}
         onClose={() => setPeopleOpen(false)}
-        title="Author & Narrator"
+        title="Author and narrator"
       >
         <div className="space-y-3.5">
           <p className="text-xs text-[var(--text-secondary)]">
@@ -438,7 +438,7 @@ export default function BookDetailsPage() {
                 narrators
               );
               setPeopleOpen(false);
-              notify({ title: "Author & narrator saved", tone: "success" });
+              notify({ title: "Author and narrator saved", tone: "success" });
             }}
             className="w-full rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white"
           >

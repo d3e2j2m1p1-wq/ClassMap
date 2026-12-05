@@ -190,7 +190,7 @@ test('Spanish: the page and the demos are translated', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Todas las herramientas, listas para probar.');
   await expect(page.locator('#seating [data-act="auto"]')).toHaveText('Asignar automáticamente');
   await wakeByTap(page, 'library');
-  await expect(page.locator('#library .dl-head b')).toHaveText('Biblioteca de clase');
+  await expect(page.locator('#library .dl-head b')).toHaveText('Libros');
 });
 
 test('phone: no sideways scrolling, and a tap wakes a window', async ({ browser }) => {

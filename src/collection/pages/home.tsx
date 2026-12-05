@@ -197,7 +197,7 @@ export default function HomePage() {
     onDelete: (i) => setDeleteTarget(i),
     onMoveToSecret: async (i) => {
       await setTitleSecret(i.id, true);
-      notify({ title: "Moved to Secret Folder", subtitle: `${i.title} is hidden from the collection and stats.`, tone: "info", expanded: true });
+      notify({ title: "Moved to the secret folder", subtitle: `${i.title} is hidden from the collection and stats.`, tone: "info", expanded: true });
     }
   };
   const wide = () => window.matchMedia("(min-width: 1024px)").matches;
@@ -233,7 +233,7 @@ export default function HomePage() {
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             <Link href="/search" className="cm-cream h-11 gap-1.5 px-5 text-sm font-extrabold"><Search className="h-4 w-4" />Search to add</Link>
             <motion.button type="button" whileTap={{ scale: 0.96 }} transition={MotionTokens.press} onClick={() => void handleSeed()} className="cm-round h-11 px-5 text-sm font-bold">
-              Load 4 Starter Titles
+              Load 4 starter titles
             </motion.button>
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function HomePage() {
                 )}
               </div>
               <button type="button" onClick={() => setFilterOpen(true)} className="cm-round relative h-10 gap-1.5 px-4 text-xs font-bold">
-                <SlidersHorizontal className="h-4 w-4" /><span className="hidden sm:inline">Sort &amp; Filter</span>
+                <SlidersHorizontal className="h-4 w-4" /><span className="hidden sm:inline">Sort and filter</span>
                 {activeFilterCount > 0 && <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-vetro-orange px-1 text-[10px] font-bold text-white">{activeFilterCount}</span>}
               </button>
               <div className="flex w-full items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -282,7 +282,7 @@ export default function HomePage() {
               <div className="space-y-3 p-7 text-center">
                 <p className="text-sm font-semibold">No titles match your current filters.</p>
                 <button type="button" onClick={() => { setSearchQuery(""); setTypeFilter("ALL"); setFilter(DEFAULT_LIBRARY_FILTER); }}
-                  className="rounded-full bg-vetro-orange/15 px-4 py-1.5 text-xs font-bold text-vetro-orange">Clear Filters</button>
+                  className="rounded-full bg-vetro-orange/15 px-4 py-1.5 text-xs font-bold text-vetro-orange">Clear filters</button>
               </div>
             ) : (
               <ul className="divide-y divide-[var(--divider-inset)]" data-testid="title-list">

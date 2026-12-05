@@ -296,7 +296,7 @@ test('a cover photo, and backing up and restoring the library with it', async ({
   const dl = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'Back up the library' }).click();
   const file = await (await dl).path();
-  expect((await dl).suggestedFilename()).toMatch(/^Class library \d{4}-\d\d-\d\d\.cmlibrary$/);
+  expect((await dl).suggestedFilename()).toMatch(/^Books \d{4}-\d\d-\d\d\.cmlibrary$/);
 
   // a fresh device
   await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('library:books'); q.onsuccess = q.onerror = q.onblocked = r; }));

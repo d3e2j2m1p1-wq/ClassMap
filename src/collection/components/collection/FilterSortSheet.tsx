@@ -12,11 +12,11 @@ import {
 } from "@/types/media";
 
 const SORT_OPTIONS: Array<{ value: LibrarySortBy; label: string }> = [
-  { value: "DATE_DESC", label: "Newest Added" },
-  { value: "RATING_DESC", label: "Highest Rated" },
+  { value: "DATE_DESC", label: "Newest added" },
+  { value: "RATING_DESC", label: "Highest rated" },
   { value: "TITLE_ASC", label: "Title (A–Z)" },
-  { value: "EPISODES_DESC", label: "Most Episodes / Ch." },
-  { value: "DATE_ASC", label: "Oldest Added" }
+  { value: "EPISODES_DESC", label: "Most episodes or chapters" },
+  { value: "DATE_ASC", label: "Oldest added" }
 ];
 
 interface FilterSortSheetProps {
@@ -51,12 +51,12 @@ export function FilterSortSheet({
   };
 
   return (
-    <SpringBottomSheet open={open} onClose={onClose} title="Sort & Filter">
+    <SpringBottomSheet open={open} onClose={onClose} title="Sort and filter">
       <div className="space-y-5">
         {/* Sort Order */}
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-            Sort Order
+            Sort order
           </div>
           <div className="flex flex-wrap gap-1.5">
             {SORT_OPTIONS.map((opt) => (
@@ -79,7 +79,7 @@ export function FilterSortSheet({
         {/* Watch Statuses */}
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-            Watch Status
+            Status
           </div>
           <div className="flex flex-wrap gap-1.5">
             {WATCH_STATUSES.map((st) => {
@@ -123,7 +123,7 @@ export function FilterSortSheet({
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-              From Year
+              From year
             </label>
             <input
               type="number"
@@ -146,7 +146,7 @@ export function FilterSortSheet({
         {availableTags.length > 0 && (
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-              Genres / Tags
+              Genres and tags
             </div>
             <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
               {availableTags.map((tag) => {
@@ -177,7 +177,7 @@ export function FilterSortSheet({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-vetro-orange"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset All
+            Reset all
           </button>
           <button
             type="button"

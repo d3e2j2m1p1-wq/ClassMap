@@ -38,8 +38,8 @@ import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 // subtitles & skip-intro pill can be tested immediately with zero setup.
 const DEMO_HLS_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
 const DEMO_SKIP_SEGMENTS: SkipSegment[] = [
-  { kind: "OPENING", label: "Skip Intro", startSec: 5, endSec: 25, source: "Demo" },
-  { kind: "ENDING", label: "Skip Ending", startSec: 580, endSec: 630, source: "Demo" }
+  { kind: "OPENING", label: "Skip intro", startSec: 5, endSec: 25, source: "Demo" },
+  { kind: "ENDING", label: "Skip ending", startSec: 580, endSec: 630, source: "Demo" }
 ];
 
 const SPEED_STOPS = [0.5, 0.75, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0, 2.5];
@@ -699,13 +699,13 @@ export function VideoPlayerModal({
                   className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
                 >
                   <Sliders className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Quality &amp; Audio</span>
+                  <span className="hidden sm:inline">Quality and audio</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setFillScreen((f) => !f)}
-                  title="Toggle Fill-to-Screen"
+                  title="Fill the screen"
                   className={`flex h-8 w-8 items-center justify-center rounded-full ${
                     fillScreen ? "bg-vetro-orange text-white" : "bg-white/15 hover:bg-white/25"
                   }`}
@@ -716,7 +716,7 @@ export function VideoPlayerModal({
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  aria-label="Toggle fullscreen"
+                  aria-label="Full screen"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
                 >
                   {isFullscreen ? (
@@ -909,7 +909,7 @@ export function VideoPlayerModal({
               {activeSheet === "speed" && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs text-white/70">
-                    <span>Speed Ruler</span>
+                    <span>Speed</span>
                     <span className="font-mono font-bold text-vetro-orange">{speed}×</span>
                   </div>
                   <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">

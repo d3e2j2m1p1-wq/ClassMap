@@ -31,6 +31,8 @@ import SettingsPage from "./pages/settings";
 import { MangaReader } from "./manga/MangaReader";
 import SecretPage from "./pages/secret";
 import ClassShelfPage from "./pages/class";
+import { getLang } from "../library/i18n.js";
+import { startSpanish } from "./translate.js";
 
 const routes: Route[] = [
   { path: "/", component: HomePage },
@@ -68,8 +70,8 @@ function App() {
 document.body.classList.toggle("light", !document.documentElement.classList.contains("dark"));
 document.documentElement.classList.remove("pre-light");
 
-// Library opens where you were last: your collection or the Class shelf
-// (library/index.html sends a bare /library/ to the Class shelf when that's where you were)
+// Library opens on the Books shelf, or on your Collection if that's where you were last
+// (library/index.html sends a bare /library/ to the shelf unless you were last in the Collection)
 window.addEventListener("hashchange", () => {
   const p = location.hash.replace(/^#/, "").split("?")[0];
   try { if (p === "/" || p === "" || p === "/books") localStorage.setItem("cm-lib-last", p === "/books" ? "/books" : "/"); } catch { /* */ }
@@ -79,5 +81,8 @@ window.addEventListener("hashchange", () => {
   const m = location.hash.match(/^#receive=([\w-]+)/);
   if (m) go(`/books?receive=${m[1]}`, true);
 });
+
+// Spanish: the Collection pages are translated on screen (the Books shelf has its own Spanish)
+if (getLang() === "es") { document.documentElement.lang = "es"; startSpanish(); }
 
 createRoot(document.getElementById("vetro-root")!).render(<App />);

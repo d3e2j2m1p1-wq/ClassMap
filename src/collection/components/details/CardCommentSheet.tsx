@@ -48,7 +48,7 @@ export function CardCommentSheet({
   };
 
   return (
-    <SpringBottomSheet open={open} onClose={onClose} title="Card Comment">
+    <SpringBottomSheet open={open} onClose={onClose} title="Card comment">
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
           Up to 52 characters (spaces &amp; punctuation included). Appears on this title

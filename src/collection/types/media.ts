@@ -90,7 +90,7 @@ export const WATCH_STATUS_META: Record<
     colorClass: "bg-purple-500/15 text-purple-400"
   },
   ON_HOLD: {
-    label: "On Hold",
+    label: "On hold",
     hint: "Temporarily paused",
     colorClass: "bg-amber-500/15 text-amber-400"
   },
@@ -100,7 +100,7 @@ export const WATCH_STATUS_META: Record<
     colorClass: "bg-vetro-deepRed/15 text-red-400"
   },
   NOT_STARTED: {
-    label: "Not Started",
+    label: "Not started",
     hint: "In the collection, no plans yet",
     colorClass: "bg-neutral-500/15 text-neutral-400"
   }

@@ -455,7 +455,7 @@ export function AudiobookPlayerProvider({ children }: { children: React.ReactNod
         setIsPlaying(false);
         void persistProgress(activeBook, chapters, chapterIdx, durationMs, speed, true, null);
         notify({
-          title: "Audiobook Finished!",
+          title: "Audiobook finished!",
           subtitle: activeBook.title,
           tone: "success",
           expanded: true

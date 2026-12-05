@@ -130,7 +130,7 @@ export default function BooksHomePage() {
             className="inline-flex items-center gap-1.5 rounded-full bg-vetro-orange px-4 py-2 text-xs font-semibold text-white shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>Import / Connect</span>
+            <span>Import or connect</span>
           </motion.button>
         </div>
       </header>

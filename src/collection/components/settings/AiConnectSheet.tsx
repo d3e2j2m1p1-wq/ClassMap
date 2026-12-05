@@ -93,7 +93,7 @@ export function AiConnectSheet({
   const meta = AI_PROVIDER_META[provider];
 
   return (
-    <SpringBottomSheet open={open} onClose={onClose} title="AI Connect (BYOK)">
+    <SpringBottomSheet open={open} onClose={onClose} title="AI comments (your own key)">
       <form onSubmit={handleSave} className="space-y-4">
         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
           Connect your own API key to get short AI comments on flipped Statistics tiles. The key is
@@ -127,7 +127,7 @@ export function AiConnectSheet({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              API Key
+              API key
             </label>
             <a
               href={meta.getKeyUrl}
@@ -204,7 +204,7 @@ export function AiConnectSheet({
             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-vetro-orange py-2.5 text-sm font-semibold text-white shadow-sm"
           >
             <Sparkles className="h-4 w-4" />
-            {apiKey.trim() ? "Save AI Key" : "Disconnect Key"}
+            {apiKey.trim() ? "Save AI Key" : "Disconnect key"}
           </button>
         </div>
       </form>

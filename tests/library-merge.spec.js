@@ -12,12 +12,12 @@ async function open(page, { meta = {} } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: { description: null, bannerUrl: null, status: null, isFinishedAiring: false, totalEpisodes: null, averageScore: null, seasons: [], nextAiring: null, externalLinks: [], ...meta } }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   return errors;
 }
 async function starters(page) {
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await expect(page.getByText(/4 titles/)).toBeVisible();
 }
 
@@ -70,10 +70,10 @@ test('Google Drive sync: the collection and the Class shelf go up; other devices
   await starters(page);
   // a title in the secret folder stays on this device
   await page.locator('[data-testid=title-list] a', { hasText: 'Severance' }).click();
-  await page.getByRole('button', { name: 'Move to Secret Folder' }).click();
+  await page.getByRole('button', { name: 'Move to the secret folder' }).click();
   await navTo(page, 'Collection');
   // a book on the Class shelf
-  await navTo(page, 'Class shelf');
+  await navTo(page, 'Books');
   await page.locator('.lb-add').first().click();
   await page.getByRole('button', { name: 'Type it in yourself' }).click();
   await page.locator('.lb-edit input[name="title"]').fill('Wonder');
@@ -206,7 +206,7 @@ test('files from Google Drive: in the add pop-up, on a manga\'s page, and for a 
 
   // a new book on the Class shelf, with its audiobook from Drive
   await page.evaluate(() => { window.__picks = [{ id: 'pick3', name: 'Chapter 1.mp3', mimeType: 'audio/mpeg' }]; });
-  await navTo(page, 'Class shelf');
+  await navTo(page, 'Books');
   await page.locator('.lb-add').first().click();
   await page.getByRole('button', { name: 'Type it in yourself' }).click();
   await page.locator('.lb-edit input[name="title"]').fill('Hatchet');
@@ -220,7 +220,7 @@ test('files from Google Drive: in the add pop-up, on a manga\'s page, and for a 
 
 test('a new Class shelf book can bring its audiobook from this computer', async ({ page }) => {
   const errors = await open(page);
-  await navTo(page, 'Class shelf');
+  await navTo(page, 'Books');
   await page.locator('.lb-add').first().click();
   await page.getByRole('button', { name: 'Type it in yourself' }).click();
   await page.locator('.lb-edit input[name="title"]').fill('Frindle');

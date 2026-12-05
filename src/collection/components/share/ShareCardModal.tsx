@@ -182,7 +182,7 @@ export function ShareCardModal({
   };
 
   return (
-    <SpringBottomSheet open={open} onClose={onClose} title="Now Watching Card">
+    <SpringBottomSheet open={open} onClose={onClose} title="Now watching card">
       <div className="space-y-4">
         {/* Live Canvas Preview */}
         <div className="relative flex justify-center rounded-[22px] bg-black/10 dark:bg-white/5 p-2.5 overflow-hidden">

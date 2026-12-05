@@ -23,7 +23,7 @@ async function open(page) {
     route.fulfill({ json: { query: u.searchParams.get('q'), direction: u.searchParams.get('direction'), results: [RESULT(), RESULT({ key: 'tmdb-1', source: 'TMDB', title: 'Frieren (live)', mediaType: 'SERIES', anilistId: null, malId: null, tmdbId: 1 })], sourcesQueried: ['AniList', 'TMDB'], sourcesSucceeded: ['AniList', 'TMDB'], sourcesFailed: [], tookMs: 42, cached: false } });
   });
   await page.route('**/api/vetro/title-meta**', route => route.fulfill({ json: META }));
-  await page.goto(PAGE);
+  await page.goto(PAGE + '#/');
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   return { errors, asked };
 }
@@ -36,15 +36,15 @@ test('one Library: the collection and the Class shelf in one menu, with the ligh
   await expect(page.locator('.cm-brand em')).toHaveText('Library');
   await expect(page).toHaveTitle('ClassMap Library');
   const nav = page.locator('nav[aria-label="Sections"] a');
-  await expect(nav).toHaveText(['Collection', 'Class shelf', 'Search', 'Calendar', 'Statistics']);
-  expect(await page.locator('nav[aria-label="Shortcuts"] a').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')))).toEqual(['Home', 'Search', 'Secret Vault', 'Settings']);
+  await expect(nav).toHaveText(['Books', 'Collection', 'Search', 'Calendar', 'Statistics']);
+  expect(await page.locator('nav[aria-label="Shortcuts"] a').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')))).toEqual(['Home', 'Search', 'Secret vault', 'Settings']);
   await expect(page.getByText('For You')).toHaveCount(0);
   await expect(page.getByText(/VETRO/)).toHaveCount(0);
   await expect(page.getByText('Your collection is empty')).toBeVisible();
-  // the Class shelf (the class library) opens in the same frame
-  await nav.nth(1).click();
+  // the Books shelf opens in the same frame
+  await nav.nth(0).click();
   await expect(page).toHaveURL(/#\/books$/);
-  await expect(page.getByRole('heading', { name: 'Class library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Books', exact: true })).toBeVisible();
   await expect(page.locator('.lb-add').first()).toBeVisible();
   // light by default (ClassMap's setting); the lens switches both halves to dark, and it's remembered
   expect(await page.evaluate(() => document.body.classList.contains('light'))).toBe(true);
@@ -73,7 +73,7 @@ test('search, add a title, and open its page (with seasons from the lookup)', as
   expect(asked).toContain('frieren');
   await page.getByText('Frieren: Beyond Journey’s End').first().click();
   await page.getByRole('button', { name: /Add to Collection/ }).click();
-  await page.getByRole('button', { name: /Open Title Page/ }).click();
+  await page.getByRole('button', { name: /Open title page/ }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#\/title\//);
   await expect(page.getByRole('heading', { name: /Frieren/ }).first()).toBeVisible();
   await expect(page.getByText('The adventure is over, but life goes on for an elf mage.').first()).toBeVisible({ timeout: 10000 });
@@ -92,7 +92,7 @@ test('search, add a title, and open its page (with seasons from the lookup)', as
 
 test('the starter titles, and filtering the collection', async ({ page }) => {
   const { errors } = await open(page);
-  await page.getByRole('button', { name: 'Load 4 Starter Titles' }).click();
+  await page.getByRole('button', { name: 'Load 4 starter titles' }).click();
   await expect(page.getByText(/4 titles/)).toBeVisible();
   await page.getByRole('button', { name: 'Movie', exact: true }).click();
   await expect(page.getByText(/titles?/).first()).toBeVisible();

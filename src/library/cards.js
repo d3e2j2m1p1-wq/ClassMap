@@ -106,7 +106,7 @@ export async function bookCard(b, { note = '' } = {}) {
   }
   // the corner
   g.textAlign = 'center'; g.fillStyle = '#8A746A'; g.font = '800 28px Nunito, sans-serif';
-  g.fillText(t('From our class library · ClassMap Library'), CARD_W / 2 - 6, CARD_H - 96);
+  g.fillText(t('From our library · ClassMap Library'), CARD_W / 2 - 6, CARD_H - 96);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 

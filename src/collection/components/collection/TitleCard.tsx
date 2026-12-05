@@ -181,7 +181,7 @@ export function TitleCard({
                 className="ios-row-press flex w-full items-center gap-2.5 px-3 py-2.5 text-xs font-medium"
               >
                 <Pencil className="h-3.5 w-3.5" />
-                <span>Edit Title</span>
+                <span>Edit title</span>
               </button>
               <button
                 type="button"
@@ -192,7 +192,7 @@ export function TitleCard({
                 className="ios-row-press flex w-full items-center gap-2.5 px-3 py-2.5 text-xs font-medium"
               >
                 <Copy className="h-3.5 w-3.5" />
-                <span>Copy Title</span>
+                <span>Copy title</span>
               </button>
               {onMoveToSecret && (
                 <button
@@ -204,7 +204,7 @@ export function TitleCard({
                   className="ios-row-press flex w-full items-center gap-2.5 px-3 py-2.5 text-xs font-medium"
                 >
                   <Lock className="h-3.5 w-3.5 text-vetro-orange" />
-                  <span>Secret Folder</span>
+                  <span>Secret folder</span>
                 </button>
               )}
               <button
