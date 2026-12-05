@@ -68,6 +68,12 @@ function setLook(l) {
   applyLook();
 }
 function setTheme(k) { root.dataset.theme = k; put('cm-site-theme', k); applyLook(); }
+// Seasonal looks (the home page dresses up in October and December): on, or off on this device
+function setSeason(v) {
+  put('cm-season', v);
+  const m = new Date().getMonth(), z = v === 'off' ? '' : m === 9 ? 'october' : m === 11 ? 'december' : '';
+  if (z) root.dataset.season = z; else delete root.dataset.season;
+}
 function setMotion(m) { if (m === 'calm') root.dataset.calm = '1'; else delete root.dataset.calm; put('cm-motion', m); listeners.forEach(fn => fn(lang())); kick(); }
 
 // ── Make it yours ──
@@ -89,6 +95,7 @@ function renderCard() {
     </div><p class="mi-note">${t('themeNote')}</p></div>
     ${seg('lookLabel', [['light', t('light')], ['dark', t('dark')], ['system', t('system')]], lk, 'look')}
     ${seg('motionLabel', [['full', t('full')], ['calm', t('calm')]], mo, 'motion')}
+    ${seg('seasonLabel', [['on', t('seasonOn')], ['off', t('seasonOff')]], get('cm-season') === 'off' ? 'off' : 'on', 'season')}
     <div class="mi-foot"><button type="button" class="mi-skip" data-close>${t('skip')}</button><button type="button" class="mi-done" data-close>${t('done')}</button></div>`;
 }
 export function openCard(focus = true) {
@@ -105,6 +112,7 @@ export function openCard(focus = true) {
       else if (b.dataset.themePick) setTheme(b.dataset.themePick);
       else if (b.dataset.look) setLook(b.dataset.look);
       else if (b.dataset.motion) setMotion(b.dataset.motion);
+      else if (b.dataset.season) setSeason(b.dataset.season);
       else if (b.dataset.close !== undefined) { closeCard(); return; }
       renderCard();
       if (a) card.querySelector(`[${a.name}="${a.value}"]`)?.focus();

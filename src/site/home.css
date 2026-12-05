@@ -121,3 +121,38 @@
   .tile svg { width: 32px; height: 32px; }
 }
 [data-calm="1"] .hl, [data-calm="1"] .glass, [data-calm="1"] .fl img, [data-calm="1"] .pn-shot { transform: none !important; translate: none !important; }
+
+/* ═══ Seasons: October and December (index.html's head script sets html[data-season] from this
+   device's date; ?season=october|december|none previews one; Make it yours can turn them off).
+   Seasonal pictures are lazy, so they only download in their month. ═══ */
+.s-in { display: none; }
+html[data-season="october"] .s-oct, html[data-season="december"] .s-dec { display: block; }
+html[data-season="october"] .sh-brand .s-oct, html[data-season="december"] .sh-brand .s-dec,
+html[data-season="october"] .pn-tag .s-oct, html[data-season="december"] .pn-tag .s-dec { display: inline-block; }
+html[data-season] .s-out, html[data-season="october"] .s-out-oct { display: none; }
+/* the wren keeps its size with a hat on */
+.sh-brand img.s-in, .pn-tag img.s-in { transform: translateY(-2px) scale(1.12); }
+/* standing on the ground beside her: behind her, in front of everything else at her depth */
+.hl.s-ground { z-index: 2; }
+/* the Christmas tree: a little taller than her, behind her and behind the cards that fly past it */
+.hl.s-tree { z-index: 1; }
+/* bats flutter (their wrapper is moved by the scroll, so the flutter goes on the picture) */
+.s-bat img { animation: s-flutter 1.6s ease-in-out infinite alternate; transform-origin: 50% 60%; }
+.s-bat:nth-of-type(2n) img { animation-duration: 1.9s; animation-delay: -0.7s; }
+@keyframes s-flutter { from { transform: translateY(-4%) scaleX(1) rotate(-3deg); } 50% { transform: translateY(3%) scaleX(0.9) rotate(2deg); } to { transform: translateY(-2%) scaleX(1) rotate(4deg); } }
+/* snow: a few soft flakes drifting down over the hero (home.js makes them; not with Calm motion) */
+.snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.snow i { position: absolute; top: -6%; width: var(--s, 8px); height: var(--s, 8px); border-radius: 50%; background: #fff; opacity: var(--o, .8); filter: blur(var(--b, 0px));
+  animation: s-fall var(--t, 12s) linear var(--w, 0s) infinite; }
+@keyframes s-fall { from { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(var(--x, 20px), 55vh, 0); } to { transform: translate3d(0, 112vh, 0); } }
+[data-calm="1"] .snow, [data-calm="1"] .s-bat img { animation: none !important; }
+[data-calm="1"] .snow { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .snow { display: none !important; } .s-bat img { animation: none; } }
+@media (max-width: 820px) {
+  html[data-season] .hl.sm-hide { display: none; }
+  .hl.teacher.s-in:not(.s-ground) { left: 30% !important; width: 41% !important; }
+  .hl.s-ground.s-oct { left: 70% !important; width: 20% !important; }
+  .hl.s-ground.s-dec { left: 68% !important; width: 28% !important; }
+  .hl.s-ground.s-dec.s-tree { left: 46% !important; width: 66% !important; bottom: 3% !important; }
+  .hl.s-oct[style*="width:12%"] { width: 22% !important; left: 6% !important; }
+}

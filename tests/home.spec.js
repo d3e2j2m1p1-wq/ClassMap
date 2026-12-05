@@ -37,8 +37,8 @@ test('hero: the things around the teacher drift as you scroll and the glass box 
   const errors = watch(page);
   await seen(page);
   await page.goto('/');
-  await expect(page.locator('.hero .hl')).toHaveCount(17);
-  const cal = page.locator('.hero .hl').nth(6);              // the calendar, on the right
+  await expect(page.locator('.hero .hl:not(.s-in)')).toHaveCount(17);   // the seasons' pieces are extra
+  const cal = page.locator('.hero .hl:not(.s-in)').nth(6);              // the calendar, on the right
   await page.evaluate(() => scrollTo(0, 300));
   await expect.poll(() => cal.evaluate(el => el.style.transform), { timeout: 10000 }).toMatch(/translate3d/);
   // it sits on the right, so it drifts right and up
@@ -61,7 +61,7 @@ test('what\'s inside: pictures drift in their panels, decorations float and the 
   await shot.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollBy(0, 200));
   await expect.poll(() => shot.evaluate(el => el.style.translate), { timeout: 10000 }).toMatch(/px/);
-  await expect.poll(() => page.locator('.fl img').nth(4).evaluate(el => el.style.transform), { timeout: 10000 }).toMatch(/translate3d/);
+  await expect.poll(() => page.locator('.fl:not(.s-in) img').nth(4).evaluate(el => el.style.transform), { timeout: 10000 }).toMatch(/translate3d/);
   await expect.poll(() => page.locator('.plane').evaluate(el => el.style.opacity), { timeout: 10000 }).toBe('1');
   expect(errors).toEqual([]);
 });
@@ -142,4 +142,49 @@ test('phone: no sideways scrolling, and the glass box comes first', async ({ bro
   await expect(page.locator('.sh-apps')).toBeVisible();
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test('seasons: October and December dress the hero up by the date on this device; the rest of the year, and with Seasonal looks off, she is as always', async ({ page }) => {
+  const errors = watch(page);
+  await seen(page);
+  const shown = sel => page.locator(sel).evaluate(el => getComputedStyle(el).display !== 'none');
+  const src = () => page.locator('.hero .hl.teacher:not(.s-ground)').filter({ visible: true }).locator('img').first().getAttribute('src');
+  // January 5 (first, on a fresh page): as always, and nothing seasonal was even downloaded
+  await page.clock.setFixedTime(new Date(2027, 0, 5, 10, 0));
+  const asked = [];
+  page.on('request', r => { if (r.url().includes('/art/season/')) asked.push(r.url()); });
+  await page.goto('/');
+  await expect(page.locator('html')).not.toHaveAttribute('data-season', /./);
+  expect(await src()).toContain('teacher-hd');
+  await page.waitForTimeout(800);
+  expect(asked).toEqual([]);
+  page.removeAllListeners('request');
+  // October 15: the witch costume, a pumpkin at her feet, bats for the paper planes; the calendar and name cards stay
+  await page.clock.setFixedTime(new Date(2026, 9, 15, 10, 0));
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'october');
+  expect(await src()).toContain('teacher-october');
+  expect(await shown('.hero .hl:has(img[src*="pumpkin"])')).toBe(true);
+  expect(await shown('.hero .hl:has(img[src="/art/apple.webp"])')).toBe(false);
+  expect(await shown('.hero .hl:has(img[src*="calendar"])')).toBe(true);
+  await expect(page.locator('.hero .s-bat').filter({ visible: true })).not.toHaveCount(0);
+  await expect(page.locator('.sh-brand img').filter({ visible: true })).toHaveAttribute('src', /wren-october/);
+  // December 20: the sweater, the tree, and snow
+  await page.clock.setFixedTime(new Date(2026, 11, 20, 10, 0));
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'december');
+  expect(await src()).toContain('teacher-december');
+  await expect(page.locator('.hero .snow i')).toHaveCount(34);
+  // ?season= previews a month; Make it yours turns the seasons off on this device
+  await page.goto('/?season=october');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'october');
+  await page.clock.setFixedTime(new Date(2026, 9, 15, 10, 0));
+  await page.goto('/');
+  await page.locator('[data-prefs]').first().click();
+  await page.locator('.mi-card [data-season="off"]').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-season', /./);
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveAttribute('data-season', /./);
+  expect(await src()).toContain('teacher-hd');
+  expect(errors).toEqual([]);
 });

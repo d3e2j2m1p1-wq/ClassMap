@@ -25,6 +25,16 @@ startShell();
 const MOUNT = { seating: mountSeating, notes: mountNotes, slides: mountSlides, library: mountLibrary, pixel: mountPixel };
 for (const host of $$('.shot-host')) MOUNT[host.dataset.demo]?.(host);
 
+// ── the season's snow (December): soft flakes, made here so the page itself stays small ──
+const snow = $('.hero .snow');
+if (snow && document.documentElement.dataset.season === 'december') {
+  const r = n => Math.random() * n;
+  snow.innerHTML = Array.from({ length: 34 }, () => {
+    const s = 4 + r(9), far = s < 7;
+    return `<i style="left:${r(100).toFixed(1)}%;--s:${s.toFixed(1)}px;--o:${(far ? 0.5 : 0.85).toFixed(2)};--b:${far ? 1 : 0}px;--t:${(9 + r(9)).toFixed(1)}s;--w:-${r(18).toFixed(1)}s;--x:${(r(60) - 30).toFixed(0)}px"></i>`;
+  }).join('');
+}
+
 // ── hero ──
 const hero = $('.hero'), glass = $('.glass');
 const pieces = $$('.hero .hl').map(el => ({ el, d: parseFloat(el.dataset.d) || 0, side: parseFloat(el.dataset.side) || 0 }));
