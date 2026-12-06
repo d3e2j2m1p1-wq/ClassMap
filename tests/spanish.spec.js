@@ -30,7 +30,7 @@ test('Spanish: home and chart in Spanish; names as typed; English comes back', a
   await expect(page.locator('.landing-subtitle')).toHaveText('Asientos');
   await expect(page.locator('#newClassInput')).toHaveAttribute('placeholder', 'Nombre de la clase nueva...');
   await classOnHome(page, 'Present');                       // "Present" is also a button label
-  await expect(page.locator('.ld-tab[data-tab=roster]')).toHaveText('Lista');
+  await expect(page.locator('.ld-tab[data-tab=roster]')).toHaveText('Nombres');
   await expect(page.locator('#landingDetailClassName')).toHaveText('Present');
   await page.locator('.ld-tab[data-tab=rules]').click();
   await page.evaluate(() => window.__cm.createNewChart());

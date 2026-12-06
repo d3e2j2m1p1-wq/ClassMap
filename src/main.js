@@ -32,6 +32,8 @@ import './styles/refresh.css';
 import './styles/themes.css';
 import './site/appbar.css';
 import { mountAppBar } from './site/appbar.js';
+import './site/termspicker.css';
+import { openTermsDialog } from './site/termspicker.js';
 
 import { store } from './core/store.js';
 import { autoAssign, clearAssignments, toggleAssignPanel } from './assign/autoAssign.js';
@@ -158,6 +160,7 @@ Object.assign(window, {
   toggleTheme,
   openAssistant,
   toggleLanguage,
+  openWords: () => openTermsDialog(getLang()),
   classPanelTab,
   openTools,
   openClassroomImport,

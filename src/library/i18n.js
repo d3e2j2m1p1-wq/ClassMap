@@ -5,6 +5,7 @@
 //  What people type (book titles, authors, levels) is never translated.
 // ═══════════════════════════════════════════════
 import ES from './es.js';
+import { termsEn, termsEs } from '../site/terms.js';
 
 const KEY = 'cm-lang';
 let lang = 'en';
@@ -27,6 +28,7 @@ export function t(en, ...args) {
     if (Object.prototype.hasOwnProperty.call(ES, en)) s = ES[en];
     else missing.add(en);
   }
+  s = lang === 'es' ? termsEs(s) : termsEn(s);   // the words for lists and people from Make it yours
   let i = 0;
   return s.replace(/\{\}/g, () => String(args[i++] ?? ''));
 }

@@ -443,7 +443,7 @@ const LEVELS = [
   { n: 0, icon: '🤫', name: 'Silent', hint: 'No talking' },
   { n: 1, icon: '💬', name: 'Whisper', hint: 'Only your partner can hear you' },
   { n: 2, icon: '👥', name: 'Table talk', hint: 'Only your group can hear you' },
-  { n: 3, icon: '📣', name: 'Presenting', hint: 'The whole class can hear you' },
+  { n: 3, icon: '📣', name: 'Presenting', hint: 'Everyone can hear you' },
 ];
 function voiceHTML(m) {
   const cur = LEVELS[m.voice ?? 0];

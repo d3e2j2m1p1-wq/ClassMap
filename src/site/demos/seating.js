@@ -5,6 +5,7 @@
 //  the same way the old "Try it" did). Nothing is saved or sent anywhere.
 // ═══════════════════════════════════════════════
 import { lang, onLang } from '../shell.js';
+import { terms } from '../terms.js';
 
 const PEOPLE = [
   ['Lucas', 'LD', 'b'], ['Chloe', 'CN', 'g'], ['Ava', 'AV', 'g'], ['Liam', 'LB', 'b'],
@@ -26,14 +27,15 @@ const IC = {
 const ic = (n, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const T = {
   en: { cls: 'Sample class', roster: 'Roster', rules: 'Rules', layout: 'Layout', assign: 'Assign', auto: 'Auto-Assign', clear: 'Clear Assignments', pic: 'Save as picture', seated: 'Seated', empty: 'Empty', unplaced: 'Unplaced students', all: 'All students placed!', hint: 'Tap a name, then tap a seat — or drag it.', board: 'Board', emptySeat: 'Empty seat' },
-  es: { cls: 'Clase de ejemplo', roster: 'Lista', rules: 'Reglas', layout: 'Diseño', assign: 'Asignar', auto: 'Asignar automáticamente', clear: 'Quitar asignaciones', pic: 'Guardar como imagen', seated: 'Sentados', empty: 'Libres', unplaced: 'Alumnos sin asiento', all: '¡Todos tienen asiento!', hint: 'Toca un nombre y luego un asiento, o arrástralo.', board: 'Pizarra', emptySeat: 'Asiento libre' },
+  es: { cls: 'Clase de ejemplo', roster: 'Nombres', rules: 'Reglas', layout: 'Diseño', assign: 'Asignar', auto: 'Asignar automáticamente', clear: 'Quitar asignaciones', pic: 'Guardar como imagen', seated: 'Sentados', empty: 'Libres', unplaced: 'Alumnos sin asiento', all: '¡Todos tienen asiento!', hint: 'Toca un nombre y luego un asiento, o arrástralo.', board: 'Pizarra', emptySeat: 'Asiento libre' },
 };
 
 export function mountSeating(root, { tutorial = false } = {}) {
   let seats = PEOPLE.slice(0, 14).map((_, i) => i).concat([null, null]);
   let sel = null, drag = null, tutorTimers = [], touched = false;
   root.classList.add('dm', 'dm-seat');
-  const tx = () => T[lang()];
+  // in the visitor's words for lists and people (Make it yours)
+  const tx = () => Object.fromEntries(Object.entries(T[lang()]).map(([k, v]) => [k, typeof v === 'string' ? terms(v, lang()) : v]));
 
   function chip(i, cls) {
     const [name, ini, kind] = PEOPLE[i];
@@ -166,10 +168,12 @@ export function mountSeating(root, { tutorial = false } = {}) {
   }
 
   const off = onLang(render);
+  const onTerms = () => render();
+  addEventListener('cm-terms', onTerms);   // new words picked in Make it yours
   render();
   return {
     // the class as it is now, for "Keep going in Seating charts"
     names: () => PEOPLE.map(p => p[0]),
-    destroy() { off(); io?.disconnect(); tutorTimers.forEach(clearTimeout); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); },
+    destroy() { off(); removeEventListener('cm-terms', onTerms); io?.disconnect(); tutorTimers.forEach(clearTimeout); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); },
   };
 }

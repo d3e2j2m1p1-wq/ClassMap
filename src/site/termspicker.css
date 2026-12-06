@@ -1,0 +1,38 @@
+/* ═══════════════════════════════════════════════
+   "What do you call them?" (src/site/termspicker.js): in Make it yours, and as a window in the apps.
+   The window brings its own look, so it works in any app.
+   ═══════════════════════════════════════════════ */
+.cm-terms { display: flex; flex-direction: column; gap: 14px; }
+.cm-terms .mi-seg { flex-wrap: wrap; border-radius: 18px; }
+.cm-terms .mi-seg button { flex: 1 1 auto; padding: 0 12px; }
+.cm-terms-own { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.cm-terms-own label { display: flex; flex-direction: column; gap: 4px; font-size: 0.76rem; font-weight: 800; color: var(--text2, #6b5a48); flex: 1 1 120px; }
+.cm-terms-own input { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--glass-line, rgba(60, 45, 30, 0.2)); background: var(--well, #fff); color: var(--text, #2b2118); font: inherit; font-size: 0.95rem; }
+.cm-terms-own input:focus-visible { outline: 3px solid #7fd6e0; outline-offset: 1px; }
+.cm-terms-g { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 800; color: var(--text2, #6b5a48); }
+.cm-terms-g button { min-width: 40px; min-height: 40px; border-radius: 10px; border: 2px solid var(--glass-line, rgba(60, 45, 30, 0.2)); background: transparent; color: var(--text, #2b2118); font-weight: 800; cursor: pointer; }
+.cm-terms-g button[aria-pressed="true"] { background: var(--btn, #0e8a9e); border-color: var(--btn, #0e8a9e); color: #fff; }
+.cm-terms-example b { color: var(--text, #2b2118); }
+
+/* the window, in the apps */
+.cm-terms-dialog { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px; background: rgba(20, 16, 12, 0.45);
+  --text: #2b2118; --text2: #6b5a48; --well: #f1e8d8; --btn: #0e8a9e; --glass-line: rgba(60, 45, 30, 0.2); }
+.cm-terms-card { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px; border-radius: 24px; background: #fffaf0; color: var(--text);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 16px; font-family: inherit; }
+.cm-terms-card .mi-head { display: flex; align-items: flex-start; gap: 10px; }
+.cm-terms-card .mi-head > div { flex: 1; }
+.cm-terms-card .mi-head h2 { font-size: 1.3rem; font-weight: 900; margin: 0; }
+.cm-terms-card .mi-head p { margin: 4px 0 0; font-size: 0.86rem; color: var(--text2); }
+.cm-terms-card .mi-x { width: 38px; height: 38px; border-radius: 50%; border: none; background: transparent; color: var(--text2); font-size: 1.5rem; cursor: pointer; }
+.cm-terms-card .mi-row { display: flex; flex-direction: column; gap: 7px; }
+.cm-terms-card .mi-label { font-size: 0.82rem; font-weight: 800; color: var(--text2); }
+.cm-terms-card .mi-seg { display: flex; gap: 4px; padding: 4px; background: var(--well); }
+.cm-terms-card .mi-seg button { min-height: 40px; border: none; border-radius: 14px; background: transparent; color: var(--text); font-weight: 800; font-size: 0.9rem; cursor: pointer; font-family: inherit; }
+.cm-terms-card .mi-seg button[aria-pressed="true"] { background: var(--btn); color: #fff; }
+.cm-terms-card .mi-note { font-size: 0.8rem; color: var(--text2); margin: 0; }
+.cm-terms-card .mi-foot { display: flex; justify-content: flex-end; }
+.cm-terms-card .mi-done { min-height: 46px; padding: 0 24px; border-radius: 999px; border: none; background: var(--btn); color: #fff; font-weight: 900; font-size: 0.95rem; cursor: pointer; font-family: inherit; }
+.cm-terms-card button:focus-visible { outline: 3px solid #7fd6e0; outline-offset: 2px; }
+html.dark .cm-terms-dialog, body.dark .cm-terms-dialog, [data-theme-mode="dark"] .cm-terms-dialog { --text: #f3ebdd; --text2: #cbbda8; --well: #3a322a; --glass-line: rgba(255, 255, 255, 0.2); }
+html.dark .cm-terms-card, body.dark .cm-terms-card { background: #241f1a; }
+html.dark .cm-terms-own input, body.dark .cm-terms-own input { background: #1c1814; }

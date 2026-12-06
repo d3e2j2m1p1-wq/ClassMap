@@ -142,7 +142,7 @@ export function openShare() {
   const box = dialog(`
     <img class="sh-art" src="/art/wren-card.webp" width="600" height="495" alt="">
     <h2 id="shTitle">Send or receive classes</h2>
-    <p class="sh-lead">Move classes and charts to another device or another teacher — no files, no accounts. Both need ClassMap open.</p>
+    <p class="sh-lead">Move classes and charts to another device or another person — no files, no accounts. Both need ClassMap open.</p>
     <div class="sh-choices">
       <button class="sh-choice" id="shPickSend"><b>⇡ Send</b><span>from this device</span></button>
       <button class="sh-choice" id="shPickRecv"><b>⇣ Receive</b><span>with a code from the other device</span></button>

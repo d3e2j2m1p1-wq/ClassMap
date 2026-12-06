@@ -7,6 +7,8 @@ import '@fontsource/nunito/latin-900.css';
 import '@fontsource/caveat/latin-700.css';
 import { ES, EN_ONLY } from './strings.js';
 import { mountAccount } from './account.js';
+import './termspicker.css';
+import { termsFields, bindTerms } from './termspicker.js';
 // ═══════════════════════════════════════════════
 //  What the home page and the Apps page share:
 //  · settings: language (cm-lang, the same one the apps use), light / dark (classmap_theme for
@@ -96,6 +98,7 @@ function renderCard() {
     ${seg('lookLabel', [['light', t('light')], ['dark', t('dark')], ['system', t('system')]], lk, 'look')}
     ${seg('motionLabel', [['full', t('full')], ['calm', t('calm')]], mo, 'motion')}
     ${seg('seasonLabel', [['on', t('seasonOn')], ['off', t('seasonOff')]], get('cm-season') === 'off' ? 'off' : 'on', 'season')}
+    ${termsFields(lang())}
     <div class="mi-foot"><button type="button" class="mi-skip" data-close>${t('skip')}</button><button type="button" class="mi-done" data-close>${t('done')}</button></div>`;
 }
 export function openCard(focus = true) {
@@ -105,8 +108,9 @@ export function openCard(focus = true) {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-labelledby', 'miTitle');
     document.body.appendChild(card);
+    bindTerms(card, lang);   // "What do you call them?": its buttons and boxes look after themselves
     card.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
+      const b = e.target.closest('button'); if (!b || b.closest('.cm-terms')) return;
       const a = [...b.attributes].find(x => x.name.startsWith('data-'));
       if (b.dataset.lang) setLang(b.dataset.lang);
       else if (b.dataset.themePick) setTheme(b.dataset.themePick);
