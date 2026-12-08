@@ -30,10 +30,14 @@ import './styles/theme-switch.css';
 import './styles/mobile.css';
 import './styles/refresh.css';
 import './styles/themes.css';
+import './styles/sync.css';
 import './site/appbar.css';
 import { mountAppBar } from './site/appbar.js';
 import './site/termspicker.css';
 import { openTermsDialog } from './site/termspicker.js';
+import { openBeforeSync } from './storage/syncui.js';
+import { bringBack, takeSnapshot } from './storage/snapshots.js';
+import { deviceName } from './storage/device.js';
 
 import { store } from './core/store.js';
 import { autoAssign, clearAssignments, toggleAssignPanel } from './assign/autoAssign.js';
@@ -69,7 +73,7 @@ import { clearLayout } from './layout/tables.js';
 import { flushSave, manualSave, markDirty } from './storage/autosave.js';
 import { exportEverything, restoreEverything } from './storage/backup.js';
 import { initDrive, signIn as driveSignIn, signOut as driveSignOut, syncNow as driveSyncNow, toggleSyncMenu } from './storage/drive.js';
-import { CLASS_COLORS, initStorage, saveLandingData } from './storage/landingData.js';
+import { CLASS_COLORS, initStorage, saveLandingData, normalizeLandingData } from './storage/landingData.js';
 import { guessGroupForClass } from './roster/nameList.js';
 import { exportData, importDataFromFile } from './storage/chartFile.js';
 import { initThemeSwitch, toggleTheme } from './ui/themeSwitch.js';
@@ -120,7 +124,7 @@ Object.assign(window, {
   deleteClass,
   driveSignIn,
   driveSignOut,
-  driveSyncNow,
+  driveSyncNow: () => driveSyncNow({ force: true }),   // the Drive button: also asks again after "Not now"
   toggleSyncMenu,
   duplicateChart,
   esc,
@@ -161,6 +165,7 @@ Object.assign(window, {
   openAssistant,
   toggleLanguage,
   openWords: () => openTermsDialog(getLang()),
+  openBeforeSync: () => openBeforeSyncHere(),
   classPanelTab,
   openTools,
   openClassroomImport,
@@ -190,6 +195,21 @@ initIcons();        // line icons in the header and panels
 initThemes();       // the colour theme from Make it yours (also in ⚙ on the home page)
 initLanguage();     // English or Spanish (🌐 on the home page)
 langButtons();
+// ⚙ → Before sync: the copies saved before each sync; Bring back puts their lists back next to today's
+function openBeforeSyncHere() {
+  openBeforeSync(async snap => {
+    const label = new Date(snap.at).toLocaleDateString(getLang() === 'es' ? 'es' : 'en-US', { month: 'short', day: 'numeric' });
+    const { data, lists } = bringBack(store.landingData, snap.data, { label });
+    if (!lists) { showToast('Nothing to bring back: everything in that copy is here.', 3500); return; }
+    await takeSnapshot('bringback', store.landingData, deviceName());
+    store.landingData = data;
+    normalizeLandingData();
+    saveLandingData();
+    if (window.__cm_refreshLanding) window.__cm_refreshLanding();
+    showToast(lists === 1 ? 'Brought back 1 class.' : `Brought back ${lists} classes.`, 3500)   // the toast is translated on screen;
+  });
+}
+
 // the shared app bar on the home screen: the apps, the language switch and the account
 mountAppBar(document.getElementById('cmBar'), { app: 'seating', onLang: l => { if (l !== getLang()) toggleLanguage(); } });
 

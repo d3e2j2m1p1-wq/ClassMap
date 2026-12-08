@@ -2,6 +2,8 @@ import { store } from '../core/store.js';
 import { DEFAULT_GROUPS, GROUP_BOYS_ID, GROUP_GIRLS_ID, defaultGroups, migrateGroupKinds } from '../core/state.js';
 import { showToast } from '../core/ui.js';
 import { askPersistentStorage, idbAvailable, idbGet, idbSet } from './db.js';
+import { listSignature } from './syncplan.js';
+import { deviceName } from './device.js';
 
 // ═══════════════════════════════════════════════
 //  INIT
@@ -130,6 +132,7 @@ export function normalizeLandingData() {
     }
     migrateGroupKinds(cls.genderGroups);
   });
+  rememberListSignatures();   // what each list looks like now (the next save stamps what changed)
 }
 
 // Save everything. Writes are queued (one at a time, newest data wins) and the in-memory copy
@@ -138,8 +141,26 @@ export function normalizeLandingData() {
 let _writing = null, _again = false, _lastFailed = false;
 export const saveListeners = [];
 
+// Each list remembers when, and on which device, it last changed (sync uses it to know which copy
+// is newer, and to say where a copy came from). Worked out here, on every save, from what the
+// list looked like at the last save, so no other code has to remember to do it.
+const _sigs = new Map();
+export function rememberListSignatures() {
+  _sigs.clear();
+  (store.landingData.classes || []).forEach(c => _sigs.set(c.id, listSignature(c)));
+}
+function stampChangedLists() {
+  const now = Date.now();
+  let device = null;
+  for (const c of store.landingData.classes || []) {
+    const sig = listSignature(c);
+    if (_sigs.get(c.id) !== sig) { c.changedAt = now; c.changedOn = device ??= deviceName(); }
+    _sigs.set(c.id, sig);
+  }
+}
+
 export function saveLandingData({ fromSync = false } = {}) {
-  if (!fromSync) store.landingData.updatedAt = Date.now();
+  if (!fromSync) { store.landingData.updatedAt = Date.now(); stampChangedLists(); } else rememberListSignatures();
   if (_useIdb) queueWrite();
   else {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store.landingData)); _lastFailed = false; }

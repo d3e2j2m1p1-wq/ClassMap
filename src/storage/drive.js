@@ -13,7 +13,10 @@ import { store } from '../core/store.js';
 import { esc } from '../core/state.js';
 import { confirmDialog, showToast } from '../core/ui.js';
 import { DRIVE_FILE_NAME, GOOGLE_CLIENT_ID } from '../config.js';
-import { mergeData } from './merge.js';
+import { planSync, resolveSync } from './syncplan.js';
+import { askAboutMatches } from './syncui.js';
+import { takeSnapshot } from './snapshots.js';
+import { deviceName } from './device.js';
 import { normalizeLandingData, saveLandingData, saveListeners } from './landingData.js';
 import { editorOpen } from './autosave.js';
 import { accountHint, rememberAccount, onAccount, mountAccount } from '../site/account.js';
@@ -26,7 +29,7 @@ const SYNC_KEY = 'classmap_sync';
 // What we remember between visits (no token is ever stored)
 let sync = readSync();          // { email, fileId, lastSyncedAt, lastRemoteModified }
 let token = null, tokenExpires = 0;
-let status = 'idle';            // idle | syncing | synced | error
+let status = 'idle';            // idle | syncing | synced | error | asking (the window is open) | waiting (Not now)
 let _timer = null, _running = null, _again = false, _tokenClient = null, _tokenWaiter = null;
 
 function readSync() { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } }
@@ -129,16 +132,20 @@ function applyIncoming(data) {
   if (!editorOpen() && window.__cm_refreshLanding) window.__cm_refreshLanding();
 }
 
-export function syncNow() {
+// force: someone asked (the Drive button, signing in), so a postponed question is asked again
+let _postponed = false, _force = false;
+export function syncNow({ force = false } = {}) {
+  if (force) _force = true;
   if (_running) { _again = true; return _running; }
-  _running = doSync().finally(() => {
+  const f = _force; _force = false;
+  _running = doSync(f).finally(() => {
     _running = null;
     if (_again) { _again = false; syncNow(); }
   });
   return _running;
 }
 
-async function doSync() {
+async function doSync(force = false) {
   if (!driveEnabled() || !wasSignedIn()) return;
   if (!hasToken()) { renderSyncArea(); return; }
   setStatus('syncing');
@@ -147,23 +154,36 @@ async function doSync() {
     if (!meta) { meta = await findFile(); sync.fileId = meta ? meta.id : null; }
     const local = store.landingData;
     const localChanged = (local.updatedAt || 0) > (sync.lastSyncedAt || 0) || !sync.lastSyncedAt;
-    const localReplaced = (local.replacedAt || 0) > (sync.lastSyncedAt || 0);
     let result;
 
     if (!meta) {
       result = await upload(local);                                   // first time: create the file
-    } else if (meta.modifiedTime !== sync.lastRemoteModified) {       // another device saved since
+    } else if (meta.modifiedTime !== sync.lastRemoteModified || !sync.lastSyncedAt) {
+      // another device saved since, or this device's first sync: put the two together.
+      // Nothing disappears from either side unless it was deleted on purpose or chosen below.
       const remote = await download(meta.id);
-      if (localReplaced) {
-        result = await upload(local);                                 // a restored backup wins
-      } else if (localChanged) {
-        const merged = mergeData(local, remote);
-        applyIncoming(merged);
-        result = await upload(store.landingData);
-      } else {
-        applyIncoming(remote);
-        result = meta;
+      const plan = planSync(local, remote, sync.lastSyncedAt || 0, sync.keptApart || []);
+      let choices = {};
+      if (plan.conflicts.length) {
+        // only on the home page, never in the middle of editing a chart
+        // (and after Not now, only when asked again from the Drive button)
+        if (editorOpen() || (_postponed && !force)) { setStatus('waiting'); return; }
+        status = 'asking'; renderSyncArea();
+        choices = await askAboutMatches(plan, local, remote);
+        if (!choices) { _postponed = true; setStatus('waiting'); return; }   // Not now: nothing changed
+        _postponed = false;
       }
+      const { data, keptApart } = resolveSync(plan, choices, { device: deviceName(), remoteLabel: 'Google Drive' });
+      if (keptApart.length) sync.keptApart = [...(sync.keptApart || []), ...keptApart].slice(-200);
+      const changesHere = JSON.stringify(data.classes) !== JSON.stringify(local.classes) || JSON.stringify(data.charts) !== JSON.stringify(local.charts);
+      if (changesHere) {
+        await takeSnapshot('sync', local, deviceName());              // ⚙ → Before sync can bring it back
+        applyIncoming(data);
+      }
+      const changesThere = JSON.stringify(data.classes) !== JSON.stringify(remote.classes) || JSON.stringify(data.charts) !== JSON.stringify(remote.charts)
+        || JSON.stringify(data.deleted || []) !== JSON.stringify(remote.deleted || []);
+      result = changesThere ? await upload(store.landingData) : meta;
+      if (plan.conflicts.length) showToast('Synced. The copy from before is in ⚙ → Before sync.', 4000);
     } else if (localChanged) {
       result = await upload(local);
     } else {
@@ -197,7 +217,7 @@ export async function signIn() {
     writeSync();
     rememberAccount(info.email);
     renderSyncArea();
-    await syncNow();
+    await syncNow({ force: true });
     if (status === 'synced') showToast('☁ Your classes are now saved to Google Drive too');
   } catch (e) {
     console.warn('Google sign-in:', e);
@@ -251,7 +271,8 @@ export function renderSyncArea() {
     el.innerHTML = `<button type="button" class="hdr-icon g-btn sync-btn warn" onclick="driveSignIn()" aria-label="Reconnect Google Drive" title="${esc(sync.email)} — Google sign-ins last about an hour. Tap to reconnect.">${G_LOGO}<i class="g-dot"></i></button>`;
     return;
   }
-  const text = status === 'syncing' ? 'Syncing…' : status === 'error' ? 'Sync problem — retry' : 'Saved to Drive';
+  const text = status === 'syncing' || status === 'asking' ? 'Syncing…' : status === 'error' ? 'Sync problem — retry'
+    : status === 'waiting' ? 'Sync is waiting for you — check' : 'Saved to Drive';
   el.innerHTML = `<div class="sync-pill ${status}">
       <button type="button" class="hdr-icon g-btn" onclick="toggleSyncMenu()" aria-haspopup="true" aria-expanded="${menuOpen}" aria-label="Google Drive: ${text}" title="Google Drive: ${text}">${G_LOGO}<i class="g-dot"></i></button>
       <div class="sync-menu" ${menuOpen ? '' : 'hidden'}>

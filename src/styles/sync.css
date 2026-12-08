@@ -1,0 +1,50 @@
+/* ═══════════════════════════════════════════════
+   SYNC windows (src/storage/syncui.js): classes to check, and Before sync
+   ═══════════════════════════════════════════════ */
+.cm-sync-overlay { position: fixed; inset: 0; z-index: 2500; display: grid; place-items: center; padding: 14px; background: rgba(20, 14, 10, 0.5); }
+.cm-sync-card { width: min(720px, 100%); max-height: calc(100vh - 28px); overflow-y: auto; padding: 22px; border-radius: 18px;
+  background: var(--surface); color: var(--text); border: 2.5px solid var(--ink); box-shadow: 6px 6px 0 var(--pop); display: flex; flex-direction: column; gap: 14px; font-family: var(--font); }
+.cm-sync-card h2 { margin: 0; font-size: 1.35rem; font-weight: 900; }
+.cm-sync-lead, .cm-sync-note, .cm-sync-empty { margin: 0; color: var(--text2); font-size: 0.92rem; }
+.cm-sync-items { display: flex; flex-direction: column; gap: 14px; }
+.cm-sync-item { border: 2px solid var(--border2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface2); }
+.cm-sync-item h3 { margin: 0; font-size: 1.05rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.cm-sync-item h3 small { font-size: 0.8rem; font-weight: 700; color: var(--text2); }
+.cm-sync-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cm-sync-side { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; background: var(--surface); border: 1.5px solid var(--border); font-size: 0.86rem; }
+.cm-sync-where { font-weight: 900; font-size: 0.92rem; }
+.cm-sync-from { color: var(--text2); font-weight: 700; }
+.cm-sync-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.cm-sync-opts button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 10px; text-align: left; cursor: pointer;
+  border-radius: 10px; border: 2px solid var(--border2); background: var(--surface); color: var(--text); font-family: inherit; }
+.cm-sync-opts button b { font-size: 0.9rem; }
+.cm-sync-opts button small { font-size: 0.76rem; color: var(--text2); }
+.cm-sync-opts button[aria-checked="true"] { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 14%, var(--surface)); box-shadow: 2px 2px 0 var(--ink); }
+.cm-sync-rec { font-size: 0.7rem; font-weight: 900; color: var(--teal); text-transform: uppercase; letter-spacing: 0.06em; }
+.cm-sync-compare summary { cursor: pointer; font-weight: 800; color: var(--teal); min-height: 32px; display: flex; align-items: center; }
+.cm-sync-diffs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding-top: 6px; font-size: 0.86rem; }
+.cm-sync-diff { display: flex; flex-direction: column; gap: 2px; }
+.cm-sync-diff > span { font-weight: 800; }
+.cm-sync-diff ul { margin: 2px 0 0; padding-left: 18px; }
+.cm-sync-diff em { color: var(--text2); }
+.cm-sync-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.cm-sync-foot button { min-height: 44px; padding: 0 20px; border-radius: 10px; font-family: inherit; font-weight: 900; font-size: 0.95rem; cursor: pointer; border: 2px solid var(--ink); }
+.cm-sync-apply { background: var(--teal); color: #fff; box-shadow: 3px 3px 0 var(--ink); }
+.cm-sync-later { background: var(--surface); color: var(--text); }
+.cm-sync-card button:focus-visible, .cm-sync-card summary:focus-visible, .cm-sync-card input:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.cm-sync-device { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 0.86rem; color: var(--text2); }
+.cm-sync-device input { min-height: 42px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--border2); background: var(--surface2); color: var(--text); font: inherit; font-size: 0.95rem; max-width: 320px; }
+.cm-sync-snaps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cm-sync-snap { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface2); }
+.cm-sync-snap > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cm-sync-snap small { color: var(--text2); font-size: 0.8rem; }
+.cm-sync-snap-names { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-sync-bring { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--ink); background: var(--surface); color: var(--text); font-family: inherit; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.cm-sync-name { font-weight: 900; }
+@media (max-width: 560px) {
+  .cm-sync-card { padding: 16px; }
+  .cm-sync-sides, .cm-sync-diffs { grid-template-columns: 1fr; }
+}
+
+/* the Drive dot while a question is waiting ("Not now", or it came up while a chart was open) */
+.sync-pill.waiting .g-dot, .sync-pill.asking .g-dot { background: var(--amber); }

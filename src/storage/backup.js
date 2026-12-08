@@ -8,6 +8,8 @@ import { mergeNameList, nameList } from '../roster/nameList.js';
 import { _saveTimer, editorOpen, flushSave } from './autosave.js';
 import { CLASS_COLORS, localDateStr, markDeleted, normalizeLandingData, saveLandingData } from './landingData.js';
 import { noteBackupMade } from '../landing/welcome.js';
+import { takeSnapshot } from './snapshots.js';
+import { deviceName } from './device.js';
 
 // ── Back up / restore everything (all classes, charts and the name list in one file) ──
 export function downloadJSON(obj, filename) {
@@ -42,7 +44,8 @@ export function restoreEverything(input) {
   reader.onload = async () => {
     let data;
     try { data = JSON.parse(reader.result); } catch (e) { data = null; }
-    const ld = data && data.landingData;
+    // a full backup, or "ClassMap data.json" itself (an older version saved from Google Drive)
+    const ld = data && (data.landingData || (Array.isArray(data.classes) && Array.isArray(data.charts) ? data : null));
     const isChart = data && !ld && (Array.isArray(data.students) || Array.isArray(data.layoutItems));
     if (isChart) { addClassFromChartFile(data); return; }
     if (!ld || !Array.isArray(ld.classes) || !Array.isArray(ld.charts)) {
@@ -65,8 +68,13 @@ export function restoreEverything(input) {
     store._dirty = false;
     window._currentChartClassId = null;
     window._currentChartId = null;
+    await takeSnapshot('restore', before, deviceName());   // ⚙ → Before sync can bring today's back
+    // the restored lists and charts count as changed now, so sync keeps them (even ones deleted since)
+    // and merges them with Google Drive's copy, instead of replacing it
+    const now = Date.now();
+    ld.classes.forEach(c => { c.restoredAt = now; c.changedAt = now; c.changedOn = deviceName(); });
+    ld.charts.forEach(ch => { ch.savedAt = now; });
     store.landingData = ld;
-    store.landingData.replacedAt = Date.now();   // a restore replaces what's in Google Drive too
     normalizeLandingData();
     if (data.nameList) mergeNameList(data.nameList);
     const saved = saveLandingData();
@@ -74,7 +82,6 @@ export function restoreEverything(input) {
     showLandingAfterChange();
     if (saved) undoToast('Backup restored', () => {
       store.landingData = before;
-      store.landingData.replacedAt = Date.now();
       normalizeLandingData();
       saveLandingData();
       store.activeClassId = null;

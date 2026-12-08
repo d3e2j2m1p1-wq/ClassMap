@@ -37,7 +37,7 @@ test('More menu holds backup, import and name list; Escape and outside clicks cl
   await expect(menu).toBeHidden();
   await page.locator('#homeMore [aria-haspopup]').click();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveCount(7);   // backup, import, name list, what you call them + website, guides, contact
+  await expect(menu.getByRole('menuitem')).toHaveCount(8);   // backup, import, name list, before sync, what you call them + website, guides, contact
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await page.locator('#homeMore [aria-haspopup]').click();
