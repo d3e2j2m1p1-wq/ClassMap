@@ -12,6 +12,7 @@
 // ═══════════════════════════════════════════════
 import { GOOGLE_CLIENT_ID, GOOGLE_API_KEY, GOOGLE_APP_ID } from '../config.js';
 import { accountHint, rememberAccount } from '../site/account.js';
+import { serverOn, serverToken, connectWithGoogle } from '../site/gtoken.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -30,9 +31,20 @@ const loadScript = src => new Promise((res, rej) => {
   document.head.append(s);
 });
 
-// A token (Google shows its own sign-in the first time; it must start from a tap)
+// A key without asking: from classmap.dev's lasting connection (worker/google.js), if there is one
+export async function silentToken() {
+  if (hasToken()) return true;
+  const s = await serverToken();
+  if (!s) return false;
+  token = s.token; until = s.until;
+  return true;
+}
+
+// A token (Google shows its own sign-in the first time; it must start from a tap).
+// With the lasting connection: no pop-up; the first time, Google's own page, then back here.
 export async function signIn(hint = '') {
-  if (hasToken()) return token;
+  if (await silentToken()) return token;
+  if (await serverOn()) return connectWithGoogle('library', hint || accountHint());
   hint ||= accountHint();   // ClassMap's one sign-in: Google doesn't ask which account
   if (!window.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   client ||= window.google.accounts.oauth2.initTokenClient({

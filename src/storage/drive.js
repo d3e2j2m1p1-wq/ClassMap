@@ -17,6 +17,7 @@ import { planSync, resolveSync } from './syncplan.js';
 import { askAboutMatches } from './syncui.js';
 import { takeSnapshot } from './snapshots.js';
 import { deviceName } from './device.js';
+import { serverOn, serverToken, connectWithGoogle, connectReturn } from '../site/gtoken.js';
 import { normalizeLandingData, saveLandingData, saveListeners } from './landingData.js';
 import { editorOpen } from './autosave.js';
 import { accountHint, rememberAccount, onAccount, mountAccount } from '../site/account.js';
@@ -52,8 +53,20 @@ function loadGis() {
   });
 }
 
-// Must run from a click (the browser blocks the Google pop-up otherwise)
+// A key without asking: from classmap.dev's lasting connection (worker/google.js), if there is one
+async function silentToken() {
+  if (hasToken()) return true;
+  const s = await serverToken();
+  if (!s) return false;
+  token = s.token; tokenExpires = s.until;
+  return true;
+}
+
+// Must run from a click (the browser blocks the Google pop-up otherwise).
+// With classmap.dev's lasting connection: no pop-up; the first time, Google's own page, then back here.
 async function requestToken() {
+  if (await silentToken()) return;
+  if (await serverOn()) return connectWithGoogle('seating', sync.email || accountHint());
   await loadGis();
   if (!_tokenClient) {
     _tokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -147,7 +160,7 @@ export function syncNow({ force = false } = {}) {
 
 async function doSync(force = false) {
   if (!driveEnabled() || !wasSignedIn()) return;
-  if (!hasToken()) { renderSyncArea(); return; }
+  if (!hasToken() && !(await silentToken())) { renderSyncArea(); return; }
   setStatus('syncing');
   try {
     let meta = sync.fileId ? await fileMeta(sync.fileId) : null;
@@ -202,7 +215,7 @@ async function doSync(force = false) {
 
 // After every save: upload a few seconds later (several quick saves → one upload)
 function scheduleSync() {
-  if (!wasSignedIn() || !hasToken()) return;
+  if (!wasSignedIn()) return;   // (no key yet? the sync gets one quietly, if it can)
   clearTimeout(_timer);
   _timer = setTimeout(syncNow, 4000);
 }
@@ -294,12 +307,18 @@ export function initDrive() {
     setStatus('idle');
   });
   // Back to the tab / window: look for changes made on other devices
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && hasToken()) syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wasSignedIn()) syncNow(); });
   renderSyncArea();
+  // back from Google's sign-in page (started here): finish turning Drive saving on
+  const back = connectReturn();
+  if (back.app === 'seating' && back.result === 'connected') { signIn(); return; }
+  if (back.app === 'seating' && back.result === 'failed') showToast('Google sign-in didn\'t work. Please try again.');
+  // the lasting connection: no button to press after a refresh, going back or another app
+  if (wasSignedIn() && !hasToken()) silentToken().then(ok => { renderSyncArea(); if (ok) syncNow(); });
 }
 
 // Going back to the home page is a good moment to check Drive
-export function syncOnHome() { if (hasToken()) syncNow(); }
+export function syncOnHome() { if (wasSignedIn()) syncNow(); }
 
 // For tests
 export const _driveTest = { get status() { return status; }, get sync() { return sync; } };

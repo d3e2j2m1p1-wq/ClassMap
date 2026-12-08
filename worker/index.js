@@ -23,11 +23,15 @@
 //    sent or kept, and only the few fields Library uses are passed on.
 //  • /api/vetro/… ClassMap Library's "My collection" (Vetro): title search and details from
 //    TMDB, AniList and others, and covers for share cards (worker/vetro).
+//  • /api/google/… keeps a device connected to Google Drive (google.js): Google's long-lasting key
+//    lives locked in a cookie on that device; this worker only uses it to get one-hour keys. Nothing
+//    is stored here.
 //  • /models/… passes on the files of ClassMap Slides' optional AI helper model (models.js): a
 //    fixed list from one pinned revision. It's the only address the helper ever downloads from.
 // ═══════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 import { models } from './models.js';
+import { google } from './google.js';
 import { vetro } from './vetro/index.ts';
 import { validIsbn, isbn13, isbnUrl, searchUrl, coverUrl, fromIsbnAnswer, fromSearchAnswer } from '../src/library/books.js';
 import * as SP from '../src/slides/stockphotos.js';
@@ -56,6 +60,7 @@ export default {
     if (url.pathname.startsWith('/api/books/')) return books(url);
     if (url.pathname.startsWith('/api/photos/')) return photos(url);
     if (url.pathname.startsWith('/api/vetro/')) return vetro(request, url, env);
+    if (url.pathname.startsWith('/api/google/')) return google(request, url, env);
     if (url.pathname.startsWith('/models/')) return models(request, url);
     return env.ASSETS.fetch(request);
   },

@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════════════
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as G from "../../../library/gdrive.js";
+import { connectReturn } from "../../../site/gtoken.js";
 import { onAccount } from "../../../site/account.js";
 import { syncOnce, onLocalChange } from "@/lib/google/librarySync";
 import { uploadPending, emptyTrash } from "@/lib/files/cloud";
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const run = useCallback(async (silent = true): Promise<void> => {
     const s = savedRef.current;
     if (!s.email) return;
-    if (!G.hasToken()) { setSyncState("paused"); return; }
+    if (!G.hasToken() && !(await G.silentToken())) { setSyncState("paused"); return; }
     if (running.current) { again.current = true; return running.current; }
     setSyncState("syncing");
     running.current = (async () => {
@@ -91,7 +92,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => onLocalChange(() => {
     if (!savedRef.current.email) return;
     setPending((n) => n + 1);
-    if (!G.hasToken()) { setSyncState("paused"); return; }
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void run(true), 4000);
   }), [run]);
@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }), []);
   // coming back to the tab: pick up other devices' changes
   useEffect(() => {
-    const vis = () => { if (document.visibilityState === "visible" && savedRef.current.email && G.hasToken()) void run(true); };
+    const vis = () => { if (document.visibilityState === "visible" && savedRef.current.email) void run(true); };
     document.addEventListener("visibilitychange", vis);
     return () => document.removeEventListener("visibilitychange", vis);
   }, [run]);
@@ -136,9 +136,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   const syncNow = useCallback(async (silent = false) => {
-    if (!G.hasToken()) return signIn();
+    if (!G.hasToken() && !(await G.silentToken())) return signIn();
     return run(silent);
   }, [run, signIn]);
+
+  // Opening Library: back from Google's sign-in page (started here)? finish turning sync on.
+  // Otherwise, with the lasting connection, sync starts by itself (no button after a refresh).
+  useEffect(() => {
+    if (!configured) return;
+    const back = connectReturn();
+    if (back.app === "library" && back.result === "connected") { void signIn(); return; }
+    if (back.app === "library" && back.result === "failed") notify({ title: "Google sign-in didn't work", subtitle: "Please try again.", tone: "error", expanded: true });
+    if (savedRef.current.email && !G.hasToken()) void G.silentToken().then((ok) => { if (ok) void run(true); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <AuthContext.Provider value={{

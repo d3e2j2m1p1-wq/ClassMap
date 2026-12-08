@@ -14,6 +14,7 @@ import { t } from './i18n.js';
 import { el, esc, openDialog, toast } from './ui.js';
 import { encodeDecks } from './store.js';
 import { accountHint } from '../site/account.js';
+import { serverOn, serverToken, connectWithGoogle } from '../site/gtoken.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -33,9 +34,14 @@ const loadScript = src => new Promise((res, rej) => {
   s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => rej(new Error('script'));
   document.head.append(s);
 });
-// a token for drive.file (Google shows its own sign-in the first time; it must start from a tap)
+// a token for drive.file (Google shows its own sign-in the first time; it must start from a tap).
+// With classmap.dev's lasting connection (worker/google.js): no pop-up; the first time, Google's
+// own page, then back here (the deck is already saved on this device).
 async function signIn() {
   if (token && Date.now() < tokenUntil - 60000) return token;
+  const held = await serverToken();
+  if (held) { token = held.token; tokenUntil = held.until; return token; }
+  if (await serverOn()) return connectWithGoogle('slides', accountHint());
   if (!window.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   client ||= window.google.accounts.oauth2.initTokenClient({
     client_id: GOOGLE_CLIENT_ID, scope: SCOPE,

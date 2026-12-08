@@ -14,9 +14,10 @@ export default defineConfig({
       env: { VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com', VITE_CLASSROOM_IMPORT: 'on', VITE_SHARE_URL: 'ws://127.0.0.1:8799/api/share/', VITE_TERMS_DEFAULT: 'class' },
     },
     {
-      command: 'npm run build && npx wrangler dev --port 8799 --ip 127.0.0.1',
+      // GOOGLE_OAUTH_FAKE: the worker's Google sign-in stands in for Google (tests/google-stay.spec.js)
+      command: 'npm run build && npx wrangler dev --port 8799 --ip 127.0.0.1 --var GOOGLE_OAUTH_FAKE:1',
       url: 'http://127.0.0.1:8799/',
-      env: { VITE_TERMS_DEFAULT: 'class' },
+      env: { VITE_TERMS_DEFAULT: 'class', VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com' },
       reuseExistingServer: true,
       timeout: 120000,
     },

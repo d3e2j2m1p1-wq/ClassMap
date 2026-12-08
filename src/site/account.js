@@ -13,6 +13,7 @@
 //  There is no ClassMap server: the browser talks to Google directly.
 // ═══════════════════════════════════════════════
 import { GOOGLE_CLIENT_ID } from '../config.js';
+import { disconnectGoogle } from './gtoken.js';
 
 const KEY = 'cm-account';
 const LOOK = 'cm-account-look';   // { email, pic (a small data: URL), color }
@@ -47,6 +48,7 @@ export function rememberAccount(email, name = '') {
 }
 
 export function forgetAccount() {
+  void disconnectGoogle();   // the lasting Google Drive connection on this device ends too
   try { localStorage.removeItem(KEY); localStorage.removeItem(LOOK); for (const k of APP_SYNC_KEYS) localStorage.removeItem(k); } catch { /* private mode */ }
   changed();
 }

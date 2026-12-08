@@ -53,7 +53,8 @@
   <ul>
     <li>ClassMap asks Google for your <b>email address</b> (to show which account is connected) and for permission to <b>create and use files that ClassMap itself creates</b> in your Google Drive (the <code>drive.file</code> permission). ClassMap cannot see, open or change any other file in your Drive.</li>
     <li>ClassMap saves one file, <b>“ClassMap data.json”</b>, in your Google Drive. It contains the same information that is stored on your device.</li>
-    <li>Your browser talks to Google directly. The sign-in is kept only in your browser's memory for about an hour and is never stored or sent to us.</li>
+    <li>Your browser talks to Google Drive directly; your files never pass through ClassMap.</li>
+    <li><b>Staying connected:</b> so you don't have to sign in again after a refresh or in another ClassMap app, Google gives ClassMap a long-lasting key when you connect. It is locked (encrypted) and kept in a cookie on <b>your device</b> that web pages can't read. When an app needs Google Drive, ClassMap's worker uses that key to get a key that lasts one hour, and passes it back to your browser. ClassMap's server stores nothing: no copy of the key, no log of it. <b>Sign out on this device</b> deletes the cookie and cancels the key with Google; you can also remove ClassMap's access any time in your Google Account (Security → Third-party connections).</li>
     <li>If you choose a picture or a colour for your account button, it is made small and kept in your browser on this device. It is never uploaded, and signing out removes it.</li>
   </ul>
   <p><b>ClassMap Slides</b> uses the same <code>drive.file</code> permission, only when you choose a Google Drive button:</p>
