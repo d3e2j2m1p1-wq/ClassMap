@@ -74,6 +74,7 @@ import { phoneClicker } from './clicker.js';
 import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
+import { setDrive } from '../site/drivestatus.js';
 import { mountAppBar } from '../site/appbar.js';
 import '../site/appbar.css';
 const drive = () => import('./drive.js');
@@ -99,7 +100,7 @@ const words = () => {
   $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
 };
 words();
-mountAppBar($('.sl-appbar'), { app: 'slides' });   // the shared app bar: the apps, the language (reloads), the account
+mountAppBar($('.sl-appbar'), { app: 'slides', drive: driveReady() });   // the shared app bar: the apps, the language (reloads), the Google Drive pill
 $('.sl-back').innerHTML = ICONS.back;
 $('.sl-undo').innerHTML = ICONS.undo;
 $('.sl-redo').innerHTML = ICONS.redo;
@@ -168,6 +169,10 @@ shareHooks.send = d => sendDeck(d);
 if (driveReady()) {
   shareHooks.drive = () => ({ save: d => drive().then(m => m.saveDeckToDrive(d)), saveAsSlides: (d, b) => drive().then(m => m.saveAsGoogleSlides(d, b)) });
   galleryHooks.drive = opts => drive().then(m => m.openFromDrive(opts));
+  // the Drive pill's Connect: the Drive code is fetched ahead, so Google's window opens from the tap
+  let driveMod = null;
+  setTimeout(() => drive().then(m => { driveMod = m; }), 1500);
+  setDrive({ what: 'decks', connect: () => void (driveMod ? driveMod.connectDrive() : drive().then(m => m.connectDrive())) });
   $('.sl-gdrive')?.removeAttribute('hidden');
   if (pickerReady()) shareHooks.brandFile = async () => {
     const v = await openDialog({ title: t('From a PowerPoint or Google Slides'), body: `<p>${t('Where is the file?')}</p>`,

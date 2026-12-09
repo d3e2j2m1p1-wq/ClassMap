@@ -10,6 +10,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import * as G from "../../../library/gdrive.js";
 import { connectReturn } from "../../../site/gtoken.js";
 import { onAccount } from "../../../site/account.js";
+import { setDrive } from "../../../site/drivestatus.js";
 import { syncOnce, onLocalChange } from "@/lib/google/librarySync";
 import { uploadPending, emptyTrash } from "@/lib/files/cloud";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
@@ -147,9 +148,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const back = connectReturn();
     if (back.app === "library" && back.result === "connected") { void signIn(); return; }
     if (back.app === "library" && back.result === "failed") notify({ title: "Google sign-in didn't work", subtitle: "Please try again.", tone: "error", expanded: true });
-    if (savedRef.current.email && !G.hasToken()) void G.silentToken().then((ok) => { if (ok) void run(true); });
+    if (savedRef.current.email && !G.hasToken()) {
+      setConnecting(true);
+      void G.silentToken().then((ok) => { setConnecting(false); if (ok) void run(true); });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // the Google Drive pill in the header (src/site/gpill.js)
+  const [connecting, setConnecting] = useState(false);
+  useEffect(() => {
+    if (!configured) return;
+    const state = !saved.email ? "" : syncState === "paused" ? (connecting ? "connecting" : "reconnect") : syncState === "syncing" ? "syncing" : syncState === "error" ? "error" : "synced";
+    setDrive({ on: !!saved.email, email: saved.email || "", state, last: saved.lastSyncedAt ? Date.parse(saved.lastSyncedAt) : 0, what: "library",
+      connect: () => void signIn(), syncNow: () => void syncNow(false) });
+  }, [configured, saved, syncState, connecting, signIn, syncNow]);
 
   return (
     <AuthContext.Provider value={{

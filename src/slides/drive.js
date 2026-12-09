@@ -15,6 +15,7 @@ import { el, esc, openDialog, toast } from './ui.js';
 import { encodeDecks } from './store.js';
 import { accountHint } from '../site/account.js';
 import { serverOn, serverToken, connectWithGoogle } from '../site/gtoken.js';
+import { setDrive, driveFetch } from '../site/drivestatus.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -40,7 +41,7 @@ const loadScript = src => new Promise((res, rej) => {
 async function signIn() {
   if (token && Date.now() < tokenUntil - 60000) return token;
   const held = await serverToken();
-  if (held) { token = held.token; tokenUntil = held.until; return token; }
+  if (held) { token = held.token; tokenUntil = held.until; setDrive({ linked: true, email: held.email || accountHint() }); return token; }
   if (await serverOn()) return connectWithGoogle('slides', accountHint());
   if (!window.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   client ||= window.google.accounts.oauth2.initTokenClient({
@@ -51,10 +52,15 @@ async function signIn() {
   const r = await new Promise((resolve, reject) => { waiter = { resolve, reject }; client.requestAccessToken({ prompt: '', hint: accountHint() || undefined }); });
   token = r.access_token;
   tokenUntil = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+  setDrive({ linked: true, email: accountHint() });
   return token;
 }
+// The Drive pill's "Connect Drive" (must come from a tap: Google may show its own window)
+export async function connectDrive() {
+  try { await signIn(); } catch (e) { if (!/popup_closed|access_denied/.test(e.message)) toast(t('Google sign-in didn\'t work. Please try again.')); }
+}
 async function api(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + await signIn(), ...(opts.headers || {}) } });
+  const res = await driveFetch(url, { ...opts, headers: { Authorization: 'Bearer ' + await signIn(), ...(opts.headers || {}) } });
   if (res.status === 401) { token = null; throw new Error('expired'); }
   if (!res.ok) throw new Error('drive ' + res.status);
   return res;

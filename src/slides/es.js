@@ -2058,4 +2058,5 @@ export default {
   "Make the words readable": "Hacer legibles las palabras",
   "Slides that may be read in the wrong order": "Diapositivas que pueden leerse en otro orden",
   "Read top to bottom": "Leer de arriba abajo",
+  "Google sign-in didn't work. Please try again.": "No se pudo iniciar sesión con Google. Inténtalo de nuevo.",
 };

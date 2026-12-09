@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   The shared app bar (src/site/appbar.js): the apps, the language switch and the account,
+   The shared app bar (src/site/appbar.js): the apps, the square language switch and the Google Drive pill,
    the same in Seating charts, Slides, Library and Pixel. It sits in each app's own header.
    On a teal header the text is white; .cm-bar-light is for a light header (Library).
    ═══════════════════════════════════════════════ */
@@ -30,8 +30,8 @@
 .cm-bar-pop-lang:hover { background: rgba(14, 138, 158, 0.1); }
 .cm-bar-pop .cm-bar-home { border-top: 1px solid rgba(43, 33, 24, 0.15); margin-top: 4px; padding-top: 12px; text-transform: none; letter-spacing: 0; font-size: 0.86rem; }
 
-.cm-bar-acct:empty { display: none; }
-.cm-bar-acct .cm-acct-in { min-height: 38px; }
+.cm-bar-lang { width: 38px; padding: 0; font-size: 0.82rem; letter-spacing: 0.04em; }
+.cm-bar-drive:empty { display: none; }
 
 @media (max-width: 980px) {
   .cm-bar-apps { display: none; }

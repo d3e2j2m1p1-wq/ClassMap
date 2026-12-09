@@ -1905,7 +1905,7 @@ test('slides: Send & receive — a deck goes to another device with its comments
   await A.page.click('.sl-back');
   await A.page.click('.sl-gal-tools .sl-receive');
   await A.page.fill('.sl-recv-code', back.toLowerCase().replace('-', ''));
-  await A.page.getByRole('button', { name: 'Connect' }).click();
+  await A.page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(B.page.locator('.sl-send-go')).toBeVisible();
   await B.page.click('.sl-send-go');
   await expect(A.page.locator('.sl-dialog[aria-label="You already have this deck"]')).toBeVisible();
@@ -1935,7 +1935,7 @@ test('slides: a Slides sender and a Pixel receiver are told to use the right app
   await P.click('.px-share-btn');
   await P.getByRole('button', { name: /Receive/ }).click();
   await P.locator('.px-share-input').fill(code.replace('-', ''));
-  await P.getByRole('button', { name: 'Connect' }).click();
+  await P.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(P.locator('.px-share-err')).toContainText('sent from ClassMap Slides');
   await expect(A.page.locator('.sl-send')).toContainText('ClassMap Pixel');
   expect([...A.errors, ...pErr]).toEqual([]);

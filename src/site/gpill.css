@@ -1,0 +1,60 @@
+/* ═══════════════════════════════════════════════
+   The Google Drive pill (src/site/gpill.js), the same in every app's header.
+   A cream pill so the coloured G reads on the teal headers and in dark mode.
+   ═══════════════════════════════════════════════ */
+.cm-gpill-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.cm-gpill { height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px 0 11px; cursor: pointer;
+  background: #fffaf0; color: #2b2118; border: 2px solid rgba(43, 33, 24, 0.16); border-radius: 999px;
+  font-family: inherit; font-weight: 800; font-size: 0.8rem; line-height: 1; white-space: nowrap; }
+.cm-gpill:hover { border-color: rgba(43, 33, 24, 0.45); }
+.cm-gpill:focus-visible { outline: 3px solid #7fd6e0; outline-offset: 2px; }
+.cm-gpill > svg { flex-shrink: 0; }
+
+/* the dot: green synced, grey connected, amber offline / waiting / error, red sign in again */
+.cm-gpill-dot { width: 9px; height: 9px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 0 0 2px rgba(47, 158, 91, 0.18); flex-shrink: 0; }
+.cm-gpill[data-kind="connected"] .cm-gpill-dot { background: #9a8f80; box-shadow: none; }
+.cm-gpill[data-kind="offline"] .cm-gpill-dot,
+.cm-gpill[data-kind="waiting"] .cm-gpill-dot,
+.cm-gpill[data-kind="error"] .cm-gpill-dot { background: #e0a100; box-shadow: 0 0 0 2px rgba(224, 161, 0, 0.2); }
+.cm-gpill[data-kind="reconnect"] .cm-gpill-dot { background: #d9485a; box-shadow: 0 0 0 2px rgba(217, 72, 90, 0.2); }
+.cm-gpill[data-kind="reconnect"] { border-color: rgba(217, 72, 90, 0.55); }
+
+/* moving: up, down, or round while checking */
+.cm-gpill-arrow, .cm-gpill-spin { display: inline-flex; color: #0e8a9e; flex-shrink: 0; }
+.cm-gpill[data-kind="up"] .cm-gpill-arrow svg { animation: cm-gp-up 0.9s ease-in-out infinite; }
+.cm-gpill[data-kind="down"] .cm-gpill-arrow svg { transform: rotate(180deg); animation: cm-gp-down 0.9s ease-in-out infinite; }
+.cm-gpill-spin svg { animation: cm-gp-spin 0.9s linear infinite; }
+@keyframes cm-gp-up { 0% { transform: translateY(3px); opacity: 0.3; } 50% { opacity: 1; } 100% { transform: translateY(-3px); opacity: 0.3; } }
+@keyframes cm-gp-down { 0% { transform: rotate(180deg) translateY(3px); opacity: 0.3; } 50% { opacity: 1; } 100% { transform: rotate(180deg) translateY(-3px); opacity: 0.3; } }
+@keyframes cm-gp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cm-gpill-arrow svg, .cm-gpill-spin svg { animation: none !important; } }
+
+/* the menu */
+.cm-gpill-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1001; width: 270px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  background: #fffaf0; color: #2b2118; border: 2px solid #2b2118; border-radius: 12px; box-shadow: 4px 4px 0 rgba(43, 33, 24, 0.9);
+  font-size: 0.86rem; line-height: 1.35; text-align: left; text-transform: none; letter-spacing: 0; }
+.cm-gpill-menu p { margin: 0; }
+.cm-gpill-head { display: flex; align-items: center; gap: 8px; }
+.cm-gpill-email { font-weight: 700; overflow-wrap: anywhere; }
+.cm-gpill-when { color: #6b5d4f; font-size: 0.8rem; }
+.cm-gpill-note { color: #4a3d30; font-size: 0.82rem; }
+.cm-gpill-menu button { font-family: inherit; font-weight: 800; font-size: 0.84rem; cursor: pointer; border-radius: 9px; padding: 9px 12px; }
+.cm-gpill-main { background: #0e8a9e; color: #fff; border: 2px solid #0b6f80; }
+.cm-gpill-main:hover { background: #0b7a8c; }
+.cm-gpill-out { background: transparent; color: #2b2118; border: 2px solid rgba(43, 33, 24, 0.2); }
+.cm-gpill-out:hover { background: rgba(43, 33, 24, 0.06); }
+.cm-gpill-sure { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(43, 33, 24, 0.15); }
+.cm-gpill-sure > div { display: flex; gap: 8px; justify-content: flex-end; }
+.cm-gpill-sure button { background: transparent; color: #2b2118; border: 2px solid rgba(43, 33, 24, 0.2); }
+.cm-gpill-sure .cm-gpill-danger { background: #d9485a; color: #fff; border-color: #b83a4a; }
+.cm-gpill-menu button:focus-visible { outline: 3px solid #7fd6e0; outline-offset: 2px; }
+
+/* phones: just the G with its dot or arrow */
+@media (max-width: 700px) {
+  .cm-gpill { width: 38px; padding: 0; justify-content: center; gap: 0; position: relative; }
+  .cm-gpill-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cm-gpill-dot, .cm-gpill-arrow, .cm-gpill-spin { position: absolute; top: -3px; right: -3px; }
+  .cm-gpill-dot { width: 11px; height: 11px; box-shadow: 0 0 0 2px #fffaf0; }
+  .cm-gpill-arrow, .cm-gpill-spin { background: #fffaf0; border-radius: 50%; padding: 1px; }
+  .cm-gpill-menu { position: fixed; top: 64px; right: 10px; left: 10px; width: auto; }
+}

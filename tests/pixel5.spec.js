@@ -128,8 +128,7 @@ test('magic layer: draw once, bob makes the other frames; bake turns them into p
   expect(await page.evaluate(() => __px.state.sprite.frames.length)).toBe(4);
   await ok(page);
   await page.evaluate(() => __px.anim.goToFrame(__px.state.sprite.frames[1].id));
-  await page.waitForTimeout(100);
-  expect((await shown(page, 8, 6))[3]).toBe(255);                     // lifted by 2 px on frame 2
+  await expect.poll(async () => (await shown(page, 8, 6))[3]).toBe(255);   // lifted by 2 px on frame 2 (once that frame is drawn)
   // drawing on a generated frame is blocked with a hint
   await click(page, 3, 3);
   await expect(page.locator('.px-toast')).toContainText('magic layer');

@@ -87,10 +87,10 @@ test('Spanish follows the browser’s language the first time; the 🌐 button s
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.locator('#cmBar .cm-bar-lang')).toHaveText('English');
+  await expect(page.locator('#cmBar .cm-bar-lang')).toHaveText('ES');
   await page.locator('#cmBar .cm-bar-lang').click();
   await expect(page.locator('.landing-subtitle')).toHaveText('Seating');
-  await expect(page.locator('#cmBar .cm-bar-lang')).toHaveText('Español');
+  await expect(page.locator('#cmBar .cm-bar-lang')).toHaveText('EN');
   await ctx.close();
 });
 

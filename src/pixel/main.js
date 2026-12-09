@@ -422,7 +422,7 @@ initGallery(gallery, openArt);
 initShare({ onReceived: id => { if (id) openArt(id); else if (!state.sprite) renderGallery(); } });
 initThemeSwitch();
 // the shared app bar: the apps and the account (Pixel's language switch comes with its Spanish)
-mountAppBar(document.querySelector('.px-appbar'), { app: 'pixel', lang: false });
+mountAppBar(document.querySelector('.px-appbar'), { app: 'pixel' });   // the language switch is shared: Pixel's own tools are English for now
 // A link like /pixel/?new=1&w=32&h=32&mode=indexed&palette=sweetie-16&name=Robot makes a ready canvas
 const link = new URLSearchParams(location.search);
 if (link.has('new')) newFromLink(link).finally(() => history.replaceState(null, '', location.pathname + location.hash));

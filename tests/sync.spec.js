@@ -52,8 +52,8 @@ test('two devices with different lists: signing in keeps both, even after a rest
   await page.evaluate(() => { document.getElementById('newClassInput').value = 'Soccer'; window.__cm.addLandingClass(); });
   // what used to wipe the other device: a backup restored on this one
   await page.evaluate(() => { window.__cm.store.landingData.replacedAt = Date.now(); });
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   await expect(page.locator('.cm-sync-overlay')).toHaveCount(0);           // nothing to ask: different names
   expect(await names(page)).toEqual(['Choir', 'Soccer']);
   expect(drive.file.classes.map(c => c.name).sort()).toEqual(['Choir', 'Soccer']);
@@ -66,7 +66,7 @@ test('the same name on both: Compare shows who differs, Merge makes one list and
     classes: [{ id: 'ip3', name: 'Period 3', students: [st('t1', 'Ana'), st('t2', 'Cy')], hardRules: [{ type: 'apart', studentA: 'Ana', studentB: 'Cy' }], changedAt: 5, changedOn: 'iPad' }],
     charts: [{ id: 'chi', classId: 'ip3', name: 'Monday', savedAt: 5, date: '2026-12-07', data: { layoutItems: [], assignments: { seatA: 't1', seatB: 't2' } } }] }));
   await open(page, [{ id: 'lp3', name: 'Period 3', students: [st('s1', 'Ana'), st('s2', 'Ben')], hardRules: [] }]);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
+  await page.locator('#cmBar .cm-gpill').click();
   const dlg = page.locator('.cm-sync-card');
   await expect(dlg.getByRole('heading', { name: 'Sync found classes to check' })).toBeVisible();
   await expect(dlg.locator('.cm-sync-item small').first()).toHaveText('Two classes with the same name');
@@ -83,7 +83,7 @@ test('the same name on both: Compare shows who differs, Merge makes one list and
   expect(drive.uploads).toBe(uploadsBefore);
   await dlg.getByRole('button', { name: 'Apply' }).click();
   await expect(page.locator('.cm-sync-overlay')).toHaveCount(0);
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   const ld = await page.evaluate(() => window.__cm.store.landingData);
   expect(ld.classes.map(c => c.name)).toEqual(['Period 3']);
   const merged = ld.classes[0];
@@ -107,9 +107,9 @@ test('the same name on both: Compare shows who differs, Merge makes one list and
 test('Not now changes nothing; the Drive button asks again; Keep both renames Drive\'s, and isn\'t asked again', async ({ page }) => {
   const drive = await fakeDrive(page, ipadFile({ classes: [{ id: 'ip3', name: 'Period 3', students: [st('t1', 'Cy')], hardRules: [], changedAt: 5 }], charts: [] }));
   await open(page, [{ id: 'lp3', name: 'Period 3', students: [st('s1', 'Ben')], hardRules: [] }]);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
+  await page.locator('#cmBar .cm-gpill').click();
   await page.locator('.cm-sync-card').getByRole('button', { name: 'Not now' }).click();
-  await expect(page.locator('.sync-pill')).toHaveClass(/waiting/);
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'waiting');
   expect(await names(page)).toEqual(['Period 3']);
   expect(drive.file.classes.map(c => c.students[0].name)).toEqual(['Cy']);
   // going home again doesn't nag
@@ -117,12 +117,12 @@ test('Not now changes nothing; the Drive button asks again; Keep both renames Dr
   await page.waitForTimeout(400);
   await expect(page.locator('.cm-sync-overlay')).toHaveCount(0);
   // the Drive button asks again
-  await page.locator('.sync-pill .g-btn').click();
-  await page.locator('.sync-menu .sync-main').click();
+  await page.locator('#cmBar .cm-gpill').click();
+  await page.locator('#cmBar [data-gp="sync"]').click();
   const dlg = page.locator('.cm-sync-card');
   await dlg.locator('[role=radio][data-v="both"]').click();
   await dlg.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   expect(await names(page)).toEqual(['Period 3', 'Period 3 (Google Drive)']);
   // another sync: the two are known to be different lists now
   drive.modified++;
@@ -135,8 +135,8 @@ test('Not now changes nothing; the Drive button asks again; Keep both renames Dr
 test('a list changed on both devices since the last sync is asked about; changed on one side only is not', async ({ page }) => {
   const drive = await fakeDrive(page);
   await open(page, [{ id: 'x', name: 'Band', students: [st('b1', 'Zoe')], hardRules: [] }]);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   // only the iPad changes it: taken without asking
   const later = Date.now() + 60000;
   drive.file = { ...drive.file, updatedAt: later, classes: [{ ...drive.file.classes[0], students: [st('b1', 'Zoe'), st('b2', 'Max')], changedAt: later, changedOn: 'iPad' }] };

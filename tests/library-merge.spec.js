@@ -81,8 +81,9 @@ test('Google Drive sync: the collection and the Class shelf go up; other devices
   await expect(page.locator('.lb-book', { hasText: 'Wonder' })).toBeVisible();
 
   // turn sync on
-  await page.getByRole('button', { name: 'Sync with Google Drive' }).click();
-  await expect(page.locator('.cm-sync')).toHaveAttribute('aria-label', /Saved to Google Drive \(teacher@example\.com\)/);
+  await page.locator('.cm-gpill').click();
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('data-kind', 'synced');
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('aria-label', /Synced · teacher@example\.com/);
   expect(drive.uploads).toBe(1);
   expect(drive.file.app).toBe('classmap-library');
   const names = drive.file.collection.titles.map(t => t.title);
@@ -110,7 +111,8 @@ test('Google Drive sync: the collection and the Class shelf go up; other devices
     classroomGone: { books: { [wonder.id]: later } },
   };
   drive.modified++;
-  await page.locator('.cm-sync').click();
+  await page.locator('.cm-gpill').click();
+  await page.locator('[data-gp="sync"]').click();
   await expect(page.locator('.lb-book', { hasText: 'Frindle' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.lb-book', { hasText: 'Wonder' })).toHaveCount(0);
   await navTo(page, 'Collection');
@@ -125,9 +127,10 @@ test('Google Drive sync: the collection and the Class shelf go up; other devices
 
   // after a reload Google needs one tap again
   await page.reload();
-  await expect(page.locator('.cm-sync')).toHaveAttribute('aria-label', /Reconnect Google Drive/);
-  await page.locator('.cm-sync').click();
-  await expect(page.locator('.cm-sync')).toHaveAttribute('aria-label', /Saved to Google Drive/);
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('data-kind', 'reconnect');
+  await page.locator('.cm-gpill').click();
+  await page.locator('[data-gp="connect"]').click();
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('data-kind', 'synced');
   // Settings: stop syncing
   await page.goto(PAGE + '#/settings');
   await expect(page.getByText('teacher@example.com')).toBeVisible();

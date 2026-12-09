@@ -211,7 +211,7 @@ function openBeforeSyncHere() {
 }
 
 // the shared app bar on the home screen: the apps, the language switch and the account
-mountAppBar(document.getElementById('cmBar'), { app: 'seating', onLang: l => { if (l !== getLang()) toggleLanguage(); } });
+mountAppBar(document.getElementById('cmBar'), { app: 'seating', drive: true, onLang: l => { if (l !== getLang()) toggleLanguage(); } });
 
 initLayoutCanvas();
 initLayoutKeys();

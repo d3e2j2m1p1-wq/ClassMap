@@ -1027,7 +1027,7 @@ test('send & receive: a class goes to another device, locked, with matching chec
   await B.page.getByRole('button', { name: /Send or receive classes/ }).click();
   await B.page.locator('#shPickRecv').click();
   await B.page.locator('#shCode').fill(code.toLowerCase().replace('-', ''));   // typing is forgiving
-  await B.page.getByRole('button', { name: 'Connect' }).click();
+  await B.page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(A.page.locator('.sh-words')).toBeVisible();
   await expect(B.page.locator('.sh-words')).toBeVisible();
   expect(await A.page.locator('.sh-words').textContent()).toBe(await B.page.locator('.sh-words').textContent());
@@ -1416,14 +1416,14 @@ test('Google Drive: sign in uploads; a change from another device comes back mer
   await open(page);
   await page.evaluate(() => { document.getElementById('newClassInput').value = 'Laptop class'; window.__cm.addLandingClass(); });
 
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
-  // the G opens a small menu with the account and Sign out
-  await page.locator('.sync-pill .g-btn').click();
-  await expect(page.locator('.sync-menu')).toBeVisible();
-  await expect(page.locator('.sync-menu')).toContainText('teacher@example.com');
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
+  // the pill opens a small menu with the account and Sign out
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('.cm-gpill-menu')).toBeVisible();
+  await expect(page.locator('.cm-gpill-menu')).toContainText('teacher@example.com');
   await page.mouse.click(700, 500);
-  await expect(page.locator('.sync-menu')).toBeHidden();
+  await expect(page.locator('.cm-gpill-menu')).toBeHidden();
   expect(drive.uploads).toBe(1);
   expect(drive.file.classes.map(c => c.name)).toEqual(['Laptop class']);
 

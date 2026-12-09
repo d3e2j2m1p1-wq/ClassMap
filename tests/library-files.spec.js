@@ -91,12 +91,13 @@ async function device(browser, drive, picks) {
   return { page, errors };
 }
 const syncOn = async page => {
-  await page.getByRole('button', { name: 'Sync with Google Drive' }).click();
-  await expect(page.locator('.cm-sync')).toHaveAttribute('aria-label', /Saved to Google Drive/, { timeout: 15000 });
+  await page.locator('.cm-gpill').click();
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('data-kind', 'synced', { timeout: 15000 });
 };
 const syncNow = async page => {
-  await page.locator('.cm-sync').click();
-  await expect(page.locator('.cm-sync')).toHaveAttribute('aria-label', /Saved to Google Drive/, { timeout: 15000 });
+  await page.locator('.cm-gpill').click();
+  await page.locator('[data-gp="sync"]').click();
+  await expect(page.locator('.cm-gpill')).toHaveAttribute('data-kind', 'synced', { timeout: 15000 });
 };
 const openTitle = (page, name) => page.locator('[data-testid=title-list] a', { hasText: name }).click();
 

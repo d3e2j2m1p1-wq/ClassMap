@@ -9,7 +9,8 @@
 //  the key with Google.
 //
 //  Routes
-//   GET  /api/google/status    { on }: whether this is set up (both secrets present)
+//   GET  /api/google/status    { on, client, looksRight }: whether this is set up (both secrets present), and
+//                              enough of the (public) client ID to check it's the right one
 //   GET  /api/google/start     → Google's sign-in page (?return=/app/ &hint=email)
 //   GET  /api/google/callback  ← Google comes back here; the cookie is set; back to ?return
 //   POST /api/google/token     { access_token, expires_in, email } or 401
@@ -25,7 +26,12 @@ const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
 
 const fake = env => env.GOOGLE_OAUTH_FAKE === '1';
-const ready = env => fake(env) || !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+// a pasted value may carry spaces, a line break or quotes: Google wants it bare
+const bare = v => String(v || '').trim().replace(/^["']+|["']+$/g, '').trim();
+const cid = env => bare(env.GOOGLE_CLIENT_ID), csec = env => bare(env.GOOGLE_CLIENT_SECRET);
+const ready = env => fake(env) || !!(cid(env) && csec(env));
+// what /status shows of the client ID (it is public: it is in every page's code), so a wrong one can be spotted
+const idShown = env => { const id = cid(env); return !id ? '' : id.length > 40 ? id.slice(0, 12) + '…' + id.slice(-28) : id; };
 
 function cookies(request) {
   const out = {};
@@ -42,7 +48,7 @@ function setCookie(url, name, value, maxAge, path = '/api/google') {
 
 // the lock: a key made from the client secret (so only this worker can open the cookie)
 async function lockKey(env) {
-  const base = await crypto.subtle.importKey('raw', enc.encode(env.GOOGLE_CLIENT_SECRET || 'fake-secret-for-tests'), 'HKDF', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', enc.encode(csec(env) || 'fake-secret-for-tests'), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('classmap-google-cookie'), info: enc.encode('v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 async function lock(env, obj) {
@@ -71,7 +77,7 @@ async function googleToken(env, params) {
   }
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params }),
+    body: new URLSearchParams({ client_id: cid(env), client_secret: csec(env), ...params }),
   });
   return res.json();
 }
@@ -86,7 +92,7 @@ async function emailOf(env, tok) {
 
 export async function google(request, url, env) {
   const route = url.pathname.slice('/api/google/'.length);
-  if (route === 'status') return json({ on: ready(env) });
+  if (route === 'status') return json({ on: ready(env), client: fake(env) ? 'test' : idShown(env), looksRight: fake(env) || /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(cid(env)) });
   if (!ready(env)) return json({ error: 'not set up' }, 404);
 
   if (route === 'start' && request.method === 'GET') {
@@ -97,7 +103,7 @@ export async function google(request, url, env) {
     const to = fake(env)
       ? `${redirect}?code=fake-code&state=${state}`
       : 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-        client_id: env.GOOGLE_CLIENT_ID, redirect_uri: redirect, response_type: 'code', scope: SCOPES,
+        client_id: cid(env), redirect_uri: redirect, response_type: 'code', scope: SCOPES,
         access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}),
       });
     return new Response(null, { status: 302, headers: { Location: to, 'Set-Cookie': setCookie(url, STATE, state + '.' + b64u(enc.encode(back)), 600), 'Cache-Control': 'no-store' } });

@@ -13,6 +13,7 @@
 import { GOOGLE_CLIENT_ID, GOOGLE_API_KEY, GOOGLE_APP_ID } from '../config.js';
 import { accountHint, rememberAccount } from '../site/account.js';
 import { serverOn, serverToken, connectWithGoogle } from '../site/gtoken.js';
+import { driveFetch } from '../site/drivestatus.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -63,7 +64,7 @@ export function signOut() {
 }
 async function api(url, opts = {}) {
   if (!hasToken()) throw new Error('expired');
-  const res = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
+  const res = await driveFetch(url, { ...opts, headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
   if (res.status === 401) { token = null; throw new Error('expired'); }
   if (!res.ok) throw new Error('Google Drive error ' + res.status);
   return res;
@@ -152,7 +153,7 @@ export async function uploadFile(blob, name, type = '') {
   });
   const where = start.headers.get('Location');
   if (!where) throw new Error('Google Drive error (no upload address)');
-  const res = await fetch(where, { method: 'PUT', headers: { 'Content-Type': type || blob.type || 'application/octet-stream' }, body: blob });
+  const res = await driveFetch(where, { method: 'PUT', headers: { 'Content-Type': type || blob.type || 'application/octet-stream' }, body: blob });
   if (res.status === 401) { token = null; throw new Error('expired'); }
   if (!res.ok) throw new Error('Google Drive error ' + res.status);
   return (await res.json()).id;

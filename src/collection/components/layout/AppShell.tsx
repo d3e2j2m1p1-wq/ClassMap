@@ -1,15 +1,14 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Library's frame: one big glass frame, a pill menu sitting on its top edge, a column of
-//  round icon buttons on its left edge, and ClassMap's wordmark, Google Drive sync and the light /
+//  round icon buttons on its left edge, and ClassMap's wordmark, the app bar (with the Google Drive pill) and the light /
 //  dark lens inside. On phones: no frame; the wordmark on top and a floating dock at the bottom.
 // ═══════════════════════════════════════════════
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Library, Search, School, Calendar, Settings, BarChart3, Lock, Home, RefreshCw } from "lucide-react";
+import { Library, Search, School, Calendar, Settings, BarChart3, Lock, Home } from "lucide-react";
 import { GestureThresholds, MotionTokens } from "@/theme/motion";
-import { useVetroAuth } from "@/components/providers/AuthProvider";
 import { addThemeSwitch, removeThemeSwitch } from "../../../ui/themeSwitch.js";
 import { mountAppBar } from "../../../site/appbar.js";
 import "../../../site/appbar.css";
@@ -54,31 +53,11 @@ function ThemeLens() {
   return <button ref={ref} type="button" className="theme-switch cm-lens" title="Light / dark — tap, or drag the lens" aria-label="Dark mode" />;
 }
 
-// ClassMap's shared app bar: the apps, the language switch and the account (src/site/appbar.js)
+// ClassMap's shared app bar: the apps, the language switch and the Google Drive pill (src/site/appbar.js)
 function AppBar() {
   const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { mountAppBar(ref.current, { app: "library" }); }, []);
+  useEffect(() => { mountAppBar(ref.current, { app: "library", drive: true }); }, []);
   return <div ref={ref} className="cm-bar-light" />;
-}
-
-const G_LOGO = (
-  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.7l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
-);
-// Google Drive sync: off → "Sync with Google"; on → its state; paused → "Reconnect"
-export function SyncButton({ compact = false }: { compact?: boolean }) {
-  const { isConfigured, authMode, user, syncState, syncNow, signIn } = useVetroAuth();
-  if (!isConfigured) return null;
-  const on = authMode === "authenticated" && user;
-  const label = !on ? "Sync with Google Drive" : syncState === "syncing" ? "Syncing…" : syncState === "paused" ? "Reconnect Google Drive" : syncState === "error" ? "Sync didn't work · try again" : "Saved to Google Drive";
-  const dot = !on ? null : syncState === "paused" || syncState === "error" ? "bg-amber-400" : syncState === "synced" ? "bg-vetro-green" : null;
-  return (
-    <button type="button" onClick={() => void (on ? syncNow(false) : signIn())} aria-label={label + (on ? ` (${user!.email})` : "")} title={on ? `${label} · ${user!.email}` : label}
-      className={cn("cm-sync cm-round relative gap-2 font-bold", compact ? "h-9 w-9 !px-0" : "h-9 px-3 text-xs")}>
-      {syncState === "syncing" ? <RefreshCw className="h-4 w-4 animate-spin" /> : G_LOGO}
-      {!compact && <span className="hidden sm:inline">{!on ? "Sync" : syncState === "paused" ? "Reconnect" : syncState === "syncing" ? "Syncing…" : syncState === "error" ? "Try again" : "Synced"}</span>}
-      {dot && <i className={cn("absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--bg-surface)]", dot)} />}
-    </button>
-  );
 }
 
 const isActive = (pathname: string, href: string) =>
@@ -159,7 +138,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </a>
               <div className="ml-auto flex items-center gap-2">
                 <AppBar />
-                <SyncButton />
                 <ThemeLens />
               </div>
             </header>

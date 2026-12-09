@@ -27,7 +27,7 @@ async function receive(page, code) {
   await page.click('.px-share-btn');
   await page.getByRole('button', { name: /Receive/ }).click();
   await page.locator('.px-share-input').fill(code.toLowerCase().replace('-', ''));
-  await page.getByRole('button', { name: 'Connect' }).click();
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
 }
 
 test('pixel: artwork goes to another device, locked, with matching check words, and opens there', async ({ browser }) => {

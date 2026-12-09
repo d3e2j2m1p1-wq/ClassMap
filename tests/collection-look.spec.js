@@ -71,7 +71,7 @@ test('no email sign-in: Google Drive sync instead, in the header and Settings', 
   await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByText(/VETRO/)).toHaveCount(0);
   await expect(page.getByText(/password/i)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Sync with Google Drive' })).toBeVisible();
+  await expect(page.locator('.cm-bar .cm-gpill')).toHaveAttribute('data-kind', 'off');   // the Google Drive pill: Connect Drive
   await page.goto(PAGE + '#/settings');
   await expect(page.getByText('Google Drive sync', { exact: true })).toBeVisible();
   await expect(page.getByText(/Supabase/)).toHaveCount(0);

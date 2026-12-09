@@ -26,7 +26,7 @@ async function fakeDrive(page) {
 }
 
 test('the worker: set up, locked cookie, only ClassMap pages may ask, and only back to this site', async ({ page, request }) => {
-  expect(await (await request.get('/api/google/status')).json()).toEqual({ on: true });
+  expect(await (await request.get('/api/google/status')).json()).toEqual({ on: true, client: 'test', looksRight: true });
   // without the cookie: signed out
   const none = await request.post('/api/google/token', { headers: { 'X-ClassMap': '1' } });
   expect(none.status()).toBe(401);
@@ -42,30 +42,54 @@ test('the worker: set up, locked cookie, only ClassMap pages may ask, and only b
   expect(ok.email).toBe('me@example.com');
 });
 
-test('Seating: sign in once, then a refresh and another app need no button; signing out ends it', async ({ page }) => {
+test('Seating: sign in once, then a refresh and another app need no button; the pill shows it everywhere; signing out ends it', async ({ page }) => {
   const seen = await fakeDrive(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('cm-welcome-seen', '1'); localStorage.setItem('cm-lang', 'en'); } });
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
+  const pill = page.locator('#cmBar .cm-gpill');
+  await expect(pill).toHaveAttribute('data-kind', 'off');
+  await expect(pill).toContainText('Connect Drive');
+  await pill.click();
   // off to (pretend) Google and back, then Drive saving turns on by itself
   await page.waitForURL(/\/app\/$/);
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive', { timeout: 15000 });
+  await expect(pill).toHaveAttribute('data-kind', 'synced', { timeout: 15000 });
+  await expect(pill).toContainText('Synced');
   expect(seen.auth.some(a => /^Bearer fake-access-/.test(a))).toBe(true);
   // a refresh: still connected, no button
   await page.reload();
   await page.waitForFunction(() => window.__classmapStarted);
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive', { timeout: 15000 });
-  await expect(page.getByRole('button', { name: /Sign in with Google|Reconnect/ })).toHaveCount(0);
-  // another app on the site gets a key without asking
+  await expect(pill).toHaveAttribute('data-kind', 'synced', { timeout: 15000 });
+  await expect(page.locator('[data-kind="off"], [data-kind="reconnect"]')).toHaveCount(0);
+  // the menu: the account, when it last synced, Sync now
+  await pill.click();
+  const menu = page.locator('#cmBar .cm-gpill-menu');
+  await expect(menu).toContainText('me@example.com');
+  await expect(menu.locator('[data-gp="when"]')).toContainText(/Last synced (just now|1 min ago)/);
+  await expect(menu.locator('[data-gp="sync"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // another app on the site: connected without a button, and its pill says so
   await page.goto('/slides/');
+  await expect(page.locator('.sl-appbar .cm-gpill')).toHaveAttribute('data-kind', 'connected', { timeout: 15000 });
   const tok = await page.evaluate(async () => (await fetch('/api/google/token', { method: 'POST', headers: { 'X-ClassMap': '1' } })).status);
   expect(tok).toBe(200);
-  // Sign out in the header: the connection ends on this device
+  // Library: connected, and asks before syncing its own things
+  await page.goto('/library/');
+  const lp = page.locator('.cm-gpill');
+  await expect(lp).toHaveAttribute('data-kind', 'connected', { timeout: 15000 });
+  await lp.click();
+  await expect(page.locator('.cm-gpill-menu')).toContainText('Library isn\'t syncing with Drive yet.');
+  await expect(page.locator('[data-gp="turnon"]')).toHaveText('Sync Library with Drive');
+  // Sign out in the pill's menu (asks first): the connection ends on this device
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  await page.locator('#cmBar [data-acct="me"]').click();
-  await page.locator('#cmBar [data-acct="out"]').click();
-  await page.locator('#cmBar [data-acct="yes"]').click();
+  await expect(pill).toHaveAttribute('data-kind', 'synced', { timeout: 15000 });
+  await pill.click();
+  await page.locator('#cmBar [data-gp="out"]').click();
+  await expect(menu).toContainText('Your work stays here');
+  await page.locator('#cmBar [data-gp="yes"]').click();
   await expect.poll(() => page.evaluate(async () => (await fetch('/api/google/token', { method: 'POST', headers: { 'X-ClassMap': '1' } })).status)).toBe(401);
+  await expect(pill).toHaveAttribute('data-kind', 'off');
+  expect(await page.evaluate(() => localStorage.getItem('classmap_sync'))).toBeNull();
 });

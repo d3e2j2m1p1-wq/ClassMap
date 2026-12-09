@@ -46,17 +46,17 @@ test('sign in from the header: the same account on every page and app, then sign
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 
-  // the Apps page and the apps show it too
+  // the Apps page shows it too; the apps show their Google Drive pill instead of the picture
   await page.goto('/apps/');
   await expect(page.locator('.sh-acct [data-acct="me"]')).toBeVisible();
-  await page.goto('/slides/');
-  await expect(page.locator('.sl-appbar [data-acct="me"]')).toBeVisible();
+  for (const [url, bar] of [['/slides/', '.sl-appbar'], ['/app/', '#cmBar'], ['/library/', '.cm-bar']]) {
+    await page.goto(url);
+    await expect(page.locator(`${bar} .cm-gpill`)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(`${bar} [data-acct]`)).toHaveCount(0);
+  }
   await page.goto('/pixel/');
-  await expect(page.locator('.px-appbar [data-acct="me"]')).toBeVisible();
-  await page.goto('/app/');
-  await expect(page.locator('#cmBar [data-acct="me"]')).toBeVisible();
-  await page.goto('/library/');
-  await expect(page.locator('[data-acct="me"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.px-appbar .cm-bar-lang')).toBeVisible();
+  await expect(page.locator('.px-appbar [data-acct], .px-appbar .cm-gpill')).toHaveCount(0);
 
   // sign out (asks first), back on the website
   await page.goto('/');
@@ -69,9 +69,9 @@ test('sign in from the header: the same account on every page and app, then sign
   await page.locator('.sh-acct [data-acct="yes"]').click();
   await expect(page.locator('.sh-acct [data-acct="in"]')).toBeVisible();
   expect(await store(page, 'cm-account')).toBeNull();
-  // the apps show nothing when signed out
+  // the apps offer Connect Drive when signed out
   await page.goto('/slides/');
-  await expect(page.locator('.sl-appbar .cm-bar-acct')).toBeEmpty();
+  await expect(page.locator('.sl-appbar .cm-gpill')).toHaveAttribute('data-kind', 'off');
   expect(errors).toEqual([]);
 });
 
@@ -80,20 +80,20 @@ test('Seating: Drive saving uses the header account without asking which one, an
   await page.addInitScript(() => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('cm-account', JSON.stringify({ email: 'miguel@example.com', name: 'Miguel Davila' })); } });
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   const req = await page.evaluate(() => window.__reqs.at(-1));
   expect(req.hint).toBe('miguel@example.com');
   expect(req.prompt).toBe('');
   expect(drive.uploads).toBe(1);
 
-  // Sign out from the account button here turns off Drive saving too
-  await page.locator('#cmBar [data-acct="me"]').click();
-  await page.locator('#cmBar [data-acct="out"]').click();
-  await page.locator('#cmBar [data-acct="yes"]').click();
-  await expect(page.locator('#cmBar .cm-bar-acct')).toBeEmpty();
-  await expect(page.getByRole('button', { name: /Sign in with Google/ })).toBeVisible();
+  // Sign out in the pill's menu forgets the account and turns off Drive saving
+  await page.locator('#cmBar .cm-gpill').click();
+  await page.locator('#cmBar [data-gp="out"]').click();
+  await page.locator('#cmBar [data-gp="yes"]').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'off');
   expect(await store(page, 'classmap_sync')).toBeNull();
+  expect(await store(page, 'cm-account')).toBeNull();
 });
 
 test('someone already saving to Drive in an app is signed in on the website; a new app sign-in is remembered', async ({ page }) => {
@@ -104,8 +104,8 @@ test('someone already saving to Drive in an app is signed in on the website; a n
   // Seating signs in with whichever account Google gives: that's the account everywhere now
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  await page.getByRole('button', { name: /Sign in with Google/ }).click();
-  await expect(page.locator('.sync-pill')).toContainText('Saved to Drive');
+  await page.locator('#cmBar .cm-gpill').click();
+  await expect(page.locator('#cmBar .cm-gpill')).toHaveAttribute('data-kind', 'synced');
   await page.goto('/');
   await expect(page.locator('.sh-acct [data-acct="me"]')).toHaveText('T');
 });
@@ -148,9 +148,9 @@ test('the account picture: choose a colour or a picture (kept on this device), e
   const look = JSON.parse(await store(page, 'cm-account-look'));
   expect(look.email).toBe('miguel@example.com');
   expect(look.pic.length).toBeLessThan(20000);      // made small: 128 px
-  // the apps show the same picture
-  await page.goto('/slides/');
-  await expect(page.locator('.sl-appbar [data-acct="me"]')).toHaveCSS('background-image', /data:image\//);
+  // the Apps page shows the same picture
+  await page.goto('/apps/');
+  await expect(page.locator('.sh-acct [data-acct="me"]')).toHaveCSS('background-image', /data:image\//);
   // Remove picture goes back to the letter
   await page.goto('/');
   await me.click();

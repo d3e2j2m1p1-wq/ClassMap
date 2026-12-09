@@ -3,8 +3,11 @@
 //
 //  • Signing in asks for one narrow permission (drive.file): ClassMap can only see files it
 //    created. It keeps one file, "ClassMap data.json", in the teacher's own Drive.
-//  • There is no ClassMap server. The browser talks to Google directly with a short-lived
-//    access token (about 1 hour). When it runs out, the home page shows "Reconnect".
+//  • The browser talks to Google directly with a short-lived access token (about 1 hour). With
+//    classmap.dev's lasting connection (src/site/gtoken.js) a new one comes without asking;
+//    otherwise the Drive pill in the header says "Sign in again".
+//  • The Drive pill (src/site/gpill.js) shows how it's going: synced, uploading, downloading,
+//    offline; its menu has Sync now and Sign out on this device.
 //  • The device copy (IndexedDB) stays the main copy, so ClassMap still works offline.
 //    Changes are uploaded a few seconds after saving; Drive is checked for changes from other
 //    devices when you sign in, return to the tab, or go back to the home page.
@@ -20,7 +23,8 @@ import { deviceName } from './device.js';
 import { serverOn, serverToken, connectWithGoogle, connectReturn } from '../site/gtoken.js';
 import { normalizeLandingData, saveLandingData, saveListeners } from './landingData.js';
 import { editorOpen } from './autosave.js';
-import { accountHint, rememberAccount, onAccount, mountAccount } from '../site/account.js';
+import { accountHint, rememberAccount, onAccount } from '../site/account.js';
+import { setDrive, driveFetch } from '../site/drivestatus.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -31,7 +35,7 @@ const SYNC_KEY = 'classmap_sync';
 let sync = readSync();          // { email, fileId, lastSyncedAt, lastRemoteModified }
 let token = null, tokenExpires = 0;
 let status = 'idle';            // idle | syncing | synced | error | asking (the window is open) | waiting (Not now)
-let _timer = null, _running = null, _again = false, _tokenClient = null, _tokenWaiter = null;
+let _timer = null, _running = null, _again = false, _tokenClient = null, _tokenWaiter = null, _connecting = false;
 
 function readSync() { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } }
 function writeSync() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} }
@@ -92,7 +96,7 @@ async function requestToken() {
 }
 
 async function api(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
+  const res = await driveFetch(url, { ...opts, headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
   if (res.status === 401) { token = null; throw new Error('expired'); }
   if (!res.ok) throw new Error('Google Drive error ' + res.status);
   return res;
@@ -245,7 +249,6 @@ export async function signOut() {
     message: 'Your classes stay on this device, and the copy in your Google Drive stays there too. You can sign in again any time.',
     confirmLabel: 'Sign out',
   });
-  menuOpen = false;
   if (!ok) { renderSyncArea(); return; }
   try { if (token && window.google) window.google.accounts.oauth2.revoke(token, () => {}); } catch (e) {}
   token = null; tokenExpires = 0;
@@ -256,51 +259,20 @@ export async function signOut() {
 
 function setStatus(s) { status = s; renderSyncArea(); }
 
-// ── Home page sign-in / status: a square Google "G" ──
-//    Signed out: tap to sign in. Signed in: a coloured dot shows the state; tap for a small menu.
-const G_LOGO = `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.7l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>`;
-let menuOpen = false;
-function closeSyncMenu(e) {
-  if (e && document.getElementById('syncArea')?.contains(e.target)) return;
-  menuOpen = false;
-  document.removeEventListener('pointerdown', closeSyncMenu, true);
-  renderSyncArea();
-}
-export function toggleSyncMenu() {
-  menuOpen = !menuOpen;
-  if (menuOpen) document.addEventListener('pointerdown', closeSyncMenu, true);
-  else document.removeEventListener('pointerdown', closeSyncMenu, true);
-  renderSyncArea();
-}
+// ── The Google Drive pill in the header (src/site/gpill.js) shows how this is going ──
 export function renderSyncArea() {
-  const el = document.getElementById('syncArea');
-  if (!el) return;
-  if (!driveEnabled()) { el.innerHTML = ''; return; }
-  if (!wasSignedIn()) {
-    el.innerHTML = `<button type="button" class="hdr-icon g-btn sync-btn" onclick="driveSignIn()" aria-label="Sign in with Google" title="Sign in with Google — keep your classes in your own Google Drive and use them on any device">${G_LOGO}</button>`;
-    return;
-  }
-  if (!hasToken()) {
-    el.innerHTML = `<button type="button" class="hdr-icon g-btn sync-btn warn" onclick="driveSignIn()" aria-label="Reconnect Google Drive" title="${esc(sync.email)} — Google sign-ins last about an hour. Tap to reconnect.">${G_LOGO}<i class="g-dot"></i></button>`;
-    return;
-  }
-  const text = status === 'syncing' || status === 'asking' ? 'Syncing…' : status === 'error' ? 'Sync problem — retry'
-    : status === 'waiting' ? 'Sync is waiting for you — check' : 'Saved to Drive';
-  el.innerHTML = `<div class="sync-pill ${status}">
-      <button type="button" class="hdr-icon g-btn" onclick="toggleSyncMenu()" aria-haspopup="true" aria-expanded="${menuOpen}" aria-label="Google Drive: ${text}" title="Google Drive: ${text}">${G_LOGO}<i class="g-dot"></i></button>
-      <div class="sync-menu" ${menuOpen ? '' : 'hidden'}>
-        <span class="sync-email">${esc(sync.email)}</span>
-        <button type="button" class="sync-main" onclick="driveSyncNow()">☁ ${text}</button>
-        <button type="button" class="sync-out" onclick="driveSignOut()">Sign out of Google</button>
-      </div>
-    </div>`;
+  if (!driveEnabled()) return;
+  const state = !wasSignedIn() ? '' : !hasToken() ? (_connecting ? 'connecting' : 'reconnect')
+    : status === 'syncing' ? 'syncing' : status === 'asking' || status === 'waiting' ? 'waiting' : status === 'error' ? 'error' : 'synced';
+  setDrive({ on: wasSignedIn(), email: sync.email || '', state, last: sync.lastSyncedAt || 0, what: 'classes',
+    connect: signIn, syncNow: () => syncNow({ force: true }) });
 }
+export function toggleSyncMenu() { /* the menu is the pill's now (kept so old buttons do nothing harmful) */ }
 
 export function initDrive() {
   if (!driveEnabled()) return;
   saveListeners.push(scheduleSync);
-  // the account in the header (Sign out there turns off Drive saving here too)
-  mountAccount(document.getElementById('acctArea'));
+  // Sign out (the Drive pill, or the website's account) turns off Drive saving here too
   onAccount(a => {
     if (!wasSignedIn() || (a && a.email === sync.email)) return;
     token = null; tokenExpires = 0; sync = {}; clearTimeout(_timer);
@@ -314,7 +286,10 @@ export function initDrive() {
   if (back.app === 'seating' && back.result === 'connected') { signIn(); return; }
   if (back.app === 'seating' && back.result === 'failed') showToast('Google sign-in didn\'t work. Please try again.');
   // the lasting connection: no button to press after a refresh, going back or another app
-  if (wasSignedIn() && !hasToken()) silentToken().then(ok => { renderSyncArea(); if (ok) syncNow(); });
+  if (wasSignedIn() && !hasToken()) {
+    _connecting = true; renderSyncArea();
+    silentToken().then(ok => { _connecting = false; renderSyncArea(); if (ok) syncNow(); });
+  }
 }
 
 // Going back to the home page is a good moment to check Drive
