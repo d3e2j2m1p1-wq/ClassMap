@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- Made by tools/es-pages.mjs from /privacy/index.html: change the English page and tools/es-pages.json, then run node tools/es-pages.mjs -->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Política de privacidad — ClassMap</title>
+<meta name="description" content="Cómo maneja ClassMap tus datos: las listas de clase se quedan en tu dispositivo, con una copia opcional en tu propio Google Drive.">
+<meta name="theme-color" content="#0E8A9E">
+<link rel="canonical" href="https://classmap.dev/es/privacidad/">
+<link rel="alternate" hreflang="en" href="https://classmap.dev/privacy/">
+<link rel="alternate" hreflang="es" href="https://classmap.dev/es/privacidad/">
+<link rel="alternate" hreflang="x-default" href="https://classmap.dev/privacy/">
+<script>try{var l=localStorage.getItem('cm-lang'),a=l&&l!==document.documentElement.lang&&document.querySelector('link[rel=alternate][hreflang='+l+']');if(a)location.replace(a.href.replace(/^https:\/\/classmap\.dev/,'')+location.hash)}catch(e){}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ClassMap">
+<meta property="og:url" content="https://classmap.dev/es/privacidad/">
+<meta property="og:locale" content="es_419">
+<meta property="og:title" content="Política de privacidad — ClassMap">
+<meta property="og:description" content="Las listas de clase se quedan en tu dispositivo, con una copia opcional en tu propio Google Drive. Sin servidores, sin rastreo.">
+<meta property="og:image" content="https://classmap.dev/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/favicon-48.png" sizes="48x48">
+<link rel="icon" href="/icons/favicon-96.png" sizes="96x96">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="/src/site/site.css">
+</head>
+<body>
+
+<div class="site-top" id="top">
+  <header class="nav">
+    <a class="brand" href="/" aria-label="Inicio de ClassMap"><img src="/art/wren.webp" width="804" height="728" alt="">ClassMap</a>
+    <nav aria-label="Principal">
+      <a href="/es/guias/">Guías</a>
+      <a href="/es/privacidad/" aria-current="page">Privacidad</a>
+      <a href="/es/contacto/">Contacto</a>
+      <a class="lang-link keep" href="/privacy/" hreflang="en" lang="en" data-lang="en" data-short="EN">English</a>
+      <a class="btn btn-small" href="/app/">Abrir ClassMap</a>
+    </nav>
+  </header>
+  <div class="page-head">
+    <h1>Política de privacidad</h1>
+    <p class="doc-date">Vigente desde el 10 de diciembre de 2026. Esta es una traducción; si difiere de la <a href="/es/privacidad/" hreflang="en">versión en inglés</a>, rige la versión en inglés.</p>
+  </div>
+  <img class="head-sprig" src="/art/sprig.webp" width="560" height="584" alt="" aria-hidden="true">
+</div>
+
+<main class="doc"><div class="sheet">
+<p class="summary"><b>En resumen:</b> ClassMap no tiene cuentas ni base de datos. Las listas de clase y los mapas de asientos que creas se quedan en tu dispositivo. Si eliges iniciar sesión con Google, se guarda una copia en tu propio Google Drive. Si usas <em>Enviar y recibir</em>, lo que envías se cifra en tu dispositivo, pasa por el servidor de ClassMap al otro dispositivo y nunca se guarda. No recopilamos, vemos, vendemos ni compartimos tus datos.</p>
+
+  <h2>Qué guarda ClassMap y dónde</h2>
+  <p>Cuando usas ClassMap, todo lo que escribes (nombres de clases, nombres de estudiantes, los grupos y etiquetas que asignas, reglas de asientos, notas, distribuciones del salón y fotos del aula) se guarda <b>en tu navegador, en tu dispositivo</b> (en el almacenamiento IndexedDB del navegador). No se nos envía. Borrar los datos del sitio de ClassMap en tu navegador lo elimina, así que te recomendamos usar <em>Copia de todo</em> para guardar una copia.</p>
+  <p>ClassMap también guarda algunas configuraciones en tu navegador, como el tema claro u oscuro, los nombres que aprendió para clasificar automáticamente y cuándo hiciste tu última copia de seguridad.</p>
+  <p><b>Pasar trabajo entre las apps.</b> <em>Desde ClassMap</em> (en Slides y Notes), <em>Enviar a Slides</em>, <em>Enviar a Notes</em> y <em>Recientes</em> (en la barra de arriba de cada app) pasan dentro de tu navegador: las apps de ClassMap comparten el mismo almacenamiento en tu dispositivo, así que una app lee lo que otra guardó ahí. Nada se nos envía. Para que las otras apps puedan usar tus páginas de Notes, Notes guarda una copia sencilla de las palabras de cada página (sin imágenes) en el mismo almacenamiento del navegador, que se actualiza mientras editas y se borra cuando se borra la página. Recientes guarda los nombres de las últimas 12 cosas que abriste, solo en este dispositivo; <em>Borrar la lista</em> los quita.</p>
+
+  <h2>Inicio de sesión con Google y Google Drive (opcional)</h2>
+  <p><b>Iniciar sesión en la parte de arriba del sitio</b> le pide a Google solo tu <b>dirección de correo</b>. ClassMap la guarda en tu navegador, en este dispositivo, para que todas las apps de ClassMap muestren la misma cuenta y Google no vuelva a preguntar qué cuenta usar. Nunca se nos envía, y no se guarda ningún inicio de sesión de Google. <em>Cerrar sesión en este dispositivo</em> la borra y apaga el guardado en Google Drive en las apps de este dispositivo. Iniciar sesión no guarda nada en tu Drive por sí solo; eso lo activas en cada app.</p>
+  <p>Puedes elegir iniciar sesión con Google para que tus clases estén disponibles en otros dispositivos. Si lo haces:</p>
+  <ul>
+    <li>ClassMap le pide a Google tu <b>dirección de correo</b> (para mostrar qué cuenta está conectada) y permiso para <b>crear y usar los archivos que el mismo ClassMap crea</b> en tu Google Drive (el permiso <code>drive.file</code>). ClassMap no puede ver, abrir ni cambiar ningún otro archivo de tu Drive.</li>
+    <li>ClassMap guarda un archivo, <b>“ClassMap data.json”</b>, en tu Google Drive. Contiene la misma información que se guarda en tu dispositivo.</li>
+    <li>Tu navegador habla directamente con Google Drive; tus archivos nunca pasan por ClassMap.</li>
+    <li><b>Mantener la conexión:</b> para que no tengas que iniciar sesión otra vez después de recargar o en otra app de ClassMap, Google le da a ClassMap una clave de larga duración cuando te conectas. Está cifrada y se guarda en una cookie en <b>tu dispositivo</b> que las páginas web no pueden leer. Cuando una app necesita Google Drive, el worker de ClassMap usa esa clave para obtener otra que dura una hora, y se la regresa a tu navegador. El servidor de ClassMap no guarda nada: ni una copia de la clave ni un registro de ella. <b>Cerrar sesión en este dispositivo</b> borra la cookie y cancela la clave con Google; también puedes quitar el acceso de ClassMap cuando quieras en tu cuenta de Google (Seguridad → Conexiones de terceros).</li>
+    <li>Si eliges una imagen o un color para el botón de tu cuenta, se hace pequeño y se guarda en tu navegador, en este dispositivo. Nunca se sube, y al cerrar sesión se borra.</li>
+  </ul>
+  <p><b>ClassMap Slides</b> usa el mismo permiso <code>drive.file</code>, solo cuando eliges un botón de Google Drive:</p>
+  <ul>
+    <li><em>Guardar en Google Drive</em> pone una copia de la presentación (un archivo <b>.cmslides</b>) en una carpeta <b>“ClassMap Slides”</b> de tu Drive. <em>Guardar como presentación de Google</em> convierte la presentación en un archivo de PowerPoint en tu dispositivo y le pide a Google que la convierta en una presentación de Google en la misma carpeta.</li>
+    <li><em>Abrir desde Google Drive</em> muestra el propio selector de archivos de Google. Slides solo puede abrir el archivo que eliges ahí (un PowerPoint, Word, PDF, documento de Google o presentación de Google); tu navegador lo descarga de Google y lo abre en tu dispositivo.</li>
+    <li>Los archivos son tuyos, en tu Drive: se aplican los términos de Google y la configuración para compartir de tu Drive. Borrarlos de Drive los elimina; ClassMap no guarda ninguna otra copia.</li>
+  </ul>
+  <h2>Importar desde Google Classroom (opcional)</h2>
+  <p>Los maestros pueden importar sus listas de clase desde Google Classroom en vez de escribirlas. Si lo haces:</p>
+  <ul>
+    <li>ClassMap le pide a Google acceso de <b>solo lectura</b> a tus clases de Classroom y sus listas (<code>classroom.courses.readonly</code> y <code>classroom.rosters.readonly</code>). Lee solo los nombres de las clases y de los estudiantes. No lee direcciones de correo, fotos, tareas ni calificaciones, y nunca cambia nada en Classroom.</li>
+    <li>Tu navegador trae las listas directamente de Google y guarda los nombres en tu dispositivo, como una lista que escribiste. Nada pasa por el servidor de ClassMap y nada se nos envía.</li>
+    <li>El inicio de sesión se guarda solo en la memoria de tu navegador durante cerca de una hora y nunca se almacena.</li>
+  </ul>
+
+  <p>El uso y la transferencia que hace ClassMap de la información recibida de las API de Google cumple con la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los Servicios de API de Google</a>, incluidos los requisitos de Uso Limitado. Los datos de Google se usan solo para darte las funciones de sincronización e importación de listas de ClassMap. No se usan para publicidad, no se venden, no se comparten con nadie y no se usan para entrenar modelos de IA ni de aprendizaje automático.</p>
+
+  <h2>Enviar y recibir (opcional)</h2>
+<p><em>Enviar y recibir</em> pasa una clase, un mapa o todo a otro dispositivo (tuyo o de otro maestro) sin un archivo. ClassMap Pixel (dibujos), ClassMap Notes (una página o un cuaderno entero) y ClassMap Slides (una presentación, con sus imágenes, notas del orador, comentarios y reacciones) usan exactamente la misma transferencia. Esto es lo que pasa exactamente:</p>
+<ul>
+<li>El dispositivo que envía muestra un código corto (y un código QR). El otro dispositivo lo escribe. Ambos se conectan, hasta por 10 minutos, a un punto de encuentro temporal en el servidor de ClassMap (un Cloudflare Worker).</li>
+<li>Los dos dispositivos acuerdan una clave secreta entre ellos. El servidor hace pasar su saludo inicial pero <b>nunca tiene la clave</b>. Ambas pantallas muestran las mismas dos palabras de verificación, para que confirmes que estás conectado al dispositivo correcto.</li>
+<li>No se envía nada hasta que quien envía toca <b>Enviar</b>. La clase o el mapa se <b>cifra en el dispositivo que envía</b> (AES-256) y solo el dispositivo que recibe puede descifrarlo. El servidor solo maneja datos cifrados, que pasa directamente de un dispositivo al otro.</li>
+<li><b>No se guarda nada:</b> ni la clase, ni el mapa, ni el dibujo, ni las notas, ni la presentación, ni el código. El punto de encuentro se cierra en cuanto termina la transferencia, alguno de los dos lados se sale o pasan 10 minutos. Como cualquier sitio web, Cloudflare maneja la información estándar de conexión (como las direcciones IP) para hacer la conexión.</li>
+</ul>
+
+<h2>ClassMap Slides: contenido insertado (opcional)</h2>
+<p>Una diapositiva de ClassMap Slides puede mostrar un video, formulario, tablero o página web de otra empresa (por ejemplo YouTube, Vimeo, Google Forms o Canva). Tus presentaciones se quedan en tu dispositivo, así que ClassMap nunca las ve. Cuando una presentación muestra contenido insertado:</p>
+<ul>
+<li>La diapositiva muestra una <b>portada</b> con el nombre de la empresa. <b>No se carga nada de esa empresa hasta que alguien toca la portada.</b></li>
+<li>Al tocarla, el contenido se carga directamente desde esa empresa, que entonces recibe la dirección de internet de quien lo ve y todo lo que su propia página recopile. Se aplica su propia política de privacidad.</li>
+<li>Los videos de YouTube usan el reproductor con privacidad mejorada de YouTube (youtube-nocookie.com).</li>
+<li>Las imágenes de ClassMap, los íconos y las fuentes de Slides los sirve el mismo ClassMap, no otra empresa.</li>
+</ul>
+
+<h2>ClassMap Slides: herramientas de fotos y fotos gratis</h2>
+<ul>
+<li><em>Quitar el fondo</em>, <em>Agrandar y dar nitidez</em>, los recortes, las formas y los filtros funcionan en tu navegador. Tus imágenes nunca se suben. La primera vez que quitas un fondo, tu navegador descarga desde classmap.dev el pequeño modelo que usa (U²-Net, unos 5 MB) y su motor (unos 12 MB).</li>
+<li><em>Fotos gratis</em> busca en <b>Openverse</b> (openverse.org, a cargo de WordPress) fotos marcadas como CC0 o de dominio público. Solo se envían las palabras que buscas, a través del servidor de ClassMap (classmap.dev/api/photos), que también trae las vistas previas pequeñas y la foto que eliges. No se envía nada sobre ti, y ClassMap no guarda nada. La foto que eliges se guarda en tu dispositivo como cualquier imagen que agregues.</li>
+<li><em>Tus imágenes</em> muestra las imágenes que ya están guardadas en este navegador. No lee nada de ningún otro lugar.</li>
+</ul>
+<h2>ClassMap Slides: grabación, video y GIF</h2>
+<ul>
+<li><em>Grábate presentando</em> le pide a tu navegador compartir esta pestaña y, si así lo eliges, usar tu micrófono y tu cámara. Se usan solo mientras grabas. La grabación se hace en tu navegador y se queda en tu dispositivo hasta que la descargas; nada se envía a ClassMap ni a nadie más.</li>
+<li>Las descargas de <em>video</em> y <em>GIF</em> se hacen en tu navegador a partir de tus diapositivas. No se sube nada.</li>
+</ul>
+<h2>ClassMap Slides: plantillas, kits de marca y hojas de cálculo</h2>
+<ul>
+<li>Las <em>plantillas</em> vienen incluidas en ClassMap; usar una no envía nada a ningún lado.</li>
+<li>Los <em>kits de marca</em> (tus colores, fuentes y logo) se guardan en tu navegador, en este dispositivo.</li>
+<li><em>Una diapositiva por fila</em> lee la hoja de cálculo que abres o pegas en tu navegador. Los nombres y palabras que contiene van solo a tus diapositivas en este dispositivo; el archivo nunca se sube.</li>
+</ul>
+<h2>ClassMap Slides: descargas, archivos protegidos, comentarios y versiones</h2>
+<ul>
+<li><b>Las descargas se hacen en tu dispositivo.</b> PowerPoint, PDF, imágenes, páginas web y archivos de ClassMap se crean en tu navegador; no se sube nada para hacerlos. Una página web descargada contiene sus imágenes y fuentes, así que no contacta a ClassMap cuando alguien la abre.</li>
+<li>Un <b>archivo de presentación protegido</b> se cifra en tu dispositivo con la contraseña que eliges (AES-256, con una clave derivada de la contraseña mediante PBKDF2). Nadie puede abrirlo sin la contraseña, ni siquiera ClassMap, y ClassMap no puede recuperar una contraseña olvidada.</li>
+<li>Los <b>comentarios y reacciones</b> son parte de la presentación. El nombre que llevan es el que escribes, guardado solo en tu dispositivo. Van a donde vaya una copia de la presentación (Enviar y recibir, un archivo descargado o protegido, Google Drive).</li>
+<li>El <b>historial de versiones</b> guarda versiones anteriores de cada presentación en tu navegador, solo en este dispositivo: todas las versiones del último día y luego una por día durante un mes. Borrar una presentación borra sus versiones.</li>
+</ul>
+
+<h2>ClassMap Slides: presentar y el teléfono como control (opcional)</h2>
+<ul>
+<li>La <b>vista del presentador</b> es una segunda ventana en la misma computadora. Las dos ventanas se comunican dentro del navegador; nada pasa por internet.</li>
+<li>Las <b>diapositivas para la clase</b> (selector de nombres, mapa de asientos) leen tu clase y la asistencia del día desde ClassMap en el mismo dispositivo. Nunca se envían a ningún lado.</li>
+<li>El <b>teléfono como control</b> usa el mismo punto de encuentro y el mismo cifrado que Enviar y recibir. La computadora debe tocar <b>Permitir</b>, después de que ambas pantallas muestren las mismas dos palabras de verificación. Mientras está conectado, la computadora le envía al teléfono el número de diapositiva, los títulos de las diapositivas y las notas del orador, y el teléfono envía toques como Siguiente o Pantalla negra. Todo va <b>cifrado en el dispositivo</b> y solo el otro dispositivo puede leerlo; el servidor lo hace pasar y <b>no guarda nada</b>.</li>
+<li>El teléfono como control se mantiene conectado hasta 2 horas (un periodo de clase o una charla larga), y después el código deja de funcionar. Termina antes cuando dejas de presentar.</li>
+<li><b>Editar juntos</b>: un maestro puede abrir una presentación a otros maestros con un enlace. El enlace termina con una clave secreta que los navegadores nunca envían a ningún servidor. Cada cambio, y cada imagen de la presentación, se cifra con esa clave antes de salir del dispositivo y pasa por el punto de encuentro de ClassMap, que no puede leerlo y no guarda nada. Las listas de nombres y los mapas de asientos de una presentación nunca se envían: se quedan en cada computadora. Cada maestro conserva una copia en su propio dispositivo. Un enlace funciona 2 horas como máximo, o hasta que el maestro que lo inició lo detiene.</li>
+<li><b>Preguntas y reacciones</b>: los estudiantes se unen desde su propio dispositivo con un código. Sus reacciones y preguntas (y un nombre, solo si lo escriben) llegan a la computadora que presenta a través del mismo punto de encuentro, cifradas entre cada dispositivo y la computadora, así que el servidor de ClassMap no puede leerlas y no guarda nada. Se pueden unir hasta 40 personas. Las preguntas se guardan solo en la memoria de esa computadora y desaparecen cuando se deja de presentar.</li>
+<li>El <b>teleprompter</b> y el <b>temporizador de ensayo</b> funcionan solo en tu computadora. Los tiempos de un ensayo se guardan en tu presentación solo si eliges conservarlos.</li>
+</ul>
+
+<h2>Pregúntale a ClassMap (el ayudante)</h2>
+<p>El botón redondo en la esquina de la app de mapas de asientos responde preguntas sobre la app y puede hacer los cambios que pidas, como agregar una regla de asientos. No es IA: es código común que funciona en tu navegador.</p>
+<ul>
+<li>Lo que le escribes se procesa <b>en tu dispositivo</b> y <b>nunca se envía a ClassMap ni a nadie más</b>.</li>
+<li>Nunca cambia una clase o un mapa por sí solo: muestra lo que va a hacer, y no pasa nada hasta que tocas <b>Aplicar</b>.</li>
+<li>Versiones anteriores de ClassMap ofrecían un modelo de IA opcional en la app de mapas de asientos. Se quitó, y si alguna vez se descargó a tu dispositivo, ClassMap borra esos archivos automáticamente.</li>
+</ul>
+
+<h2 id="ai-helper">ClassMap Slides: el asistente de IA (opcional, apagado a menos que lo actives)</h2>
+<p>ClassMap Slides tiene un asistente de IA opcional que puede escribir y reescribir el texto de las diapositivas, notas del orador, preguntas de repaso y temas cuando se lo pides. Está <b>apagado de forma predeterminada</b>; lo activas en <b>Asistente de IA</b>, en la página Tus presentaciones. La app de mapas de asientos no tiene IA.</p>
+<ul>
+<li>El asistente es un modelo de lenguaje pequeño que <b>funciona en tu dispositivo</b>. Lo que le pides y las diapositivas que lee <b>nunca se envían a ClassMap, a una empresa de IA ni a nadie más</b>, y no se usan para entrenar nada.</li>
+<li>En un navegador con IA integrada, como <b>Chrome</b> (Gemini Nano), usa esa. El navegador descarga y administra su modelo por sí mismo, bajo los términos de quien lo hace; ClassMap solo habla con él dentro de tu navegador.</li>
+<li>En otros navegadores que pueden ejecutarlo (con WebGPU), usa el modelo del asistente de ClassMap, <b>Qwen3 1.7B</b> (licencia Apache 2.0), ejecutado con WebLLM (Apache 2.0). El modelo, de cerca de 1 GB, se descarga una vez, solo cuando tocas <b>Descargar</b>, y solo desde <b>classmap.dev/models</b>. Nuestro servidor hace pasar una lista fija de archivos del modelo desde quien lo publica (Hugging Face y GitHub) sin enviar nada sobre ti. El modelo se guarda en el almacenamiento de tu navegador hasta que tocas <b>Borrar el modelo del asistente</b>.</li>
+<li>El asistente nunca cambia una presentación por sí solo: muestra cada cambio que propone, no pasa nada hasta que tocas <b>Aplicar</b>, y <b>Deshacer</b> lo revierte todo.</li>
+<li>La IA puede equivocarse. Las diapositivas con texto que escribió el asistente quedan marcadas con <b>Revisa los datos antes de enseñar</b> en el editor hasta que digas que ya los revisaste.</li>
+<li>Tus <b>instrucciones permanentes</b> para el asistente se guardan en tu navegador, como otras configuraciones.</li>
+</ul>
+
+<h2 id="library">ClassMap Library: la biblioteca de tu clase, los préstamos y la búsqueda de libros</h2>
+<p>ClassMap Library guarda la biblioteca de tu clase (libros, niveles, ejemplares, notas e imágenes de portada), quién tiene cada libro y los registros de lectura de los estudiantes en tu navegador, en tu dispositivo, igual que tus mapas de asientos. No se nos envía. <b>Hacer una copia de seguridad de la biblioteca</b> guarda una copia como un archivo que tú conservas.</p>
+<p>Los préstamos y los registros de lectura usan a los estudiantes de las clases de tu mapa de asientos en el mismo dispositivo; Library los lee ahí y guarda el nombre de cada estudiante con sus préstamos y registros, para que sigan teniendo sentido cuando un estudiante deja la clase. Los estudiantes no usan Library ni inician sesión en ella. Las sugerencias de "Para leer después" vienen de reglas sencillas en tu dispositivo (nivel, género, lo que terminaron los compañeros), no de IA.</p>
+<ul>
+<li>Cuando buscas un libro por su ISBN o por título, tu navegador le pregunta a <b>Open Library</b> (openlibrary.org, a cargo de Internet Archive), que es gratis y no necesita cuenta. Solo se envía el ISBN o las palabras que buscaste. Open Library recibe tu dirección de internet como cualquier sitio web; se aplica su propia política de privacidad.</li>
+<li>Si tu red bloquea Open Library, tu navegador le pregunta al servidor de ClassMap (classmap.dev/api/books). Este le pasa la misma pregunta a Open Library y te regresa la respuesta, sin enviar nada sobre ti, y no guarda nada.</li>
+<li>La portada de un libro se descarga una vez y se guarda en tu dispositivo con el libro, así que mostrar tus estantes nunca carga nada de otra empresa.</li>
+<li><b>Audiolibros</b>: los archivos de audio que agregas a un libro se guardan en tu navegador, en tu dispositivo, y se reproducen desde ahí, incluso sin internet. Nunca se suben y no están en el archivo de copia. <b>Eliminar el audio</b> los quita.</li>
+<li><b>Audiobookshelf</b> (opcional): si conectas tu propio servidor de Audiobookshelf, su dirección y tu token de API se guardan en tu navegador, en tu dispositivo. Tu navegador le pide a tu servidor su lista de libros; si tu servidor no lo permite, la lista pasa por el servidor de ClassMap (classmap.dev/api/vetro/abs), que la hace pasar y no guarda nada. El audio se transmite directo de tu servidor a tu navegador. Las copias de seguridad y <em>Enviar y recibir</em> nunca incluyen la dirección ni el token.</li>
+<li><b>Escanear</b> usa tu cámara para leer el código de barras de un libro. La imagen se lee dentro de tu navegador y nunca se envía a ningún lado. Las fotos de portadas que tomas se quedan en tu dispositivo.</li>
+</ul>
+
+<h2 id="collection">ClassMap Library: tu colección (opcional)</h2>
+<p>ClassMap Library (classmap.dev/library) también lleva una colección personal del anime, manga, películas y series que ves y lees, junto al estante Libros. Los estudiantes no la usan.</p>
+<ul>
+<li>Tu colección (títulos, progreso, calificaciones y notas) se guarda en tu navegador, en tu dispositivo. No se nos envía.</li>
+<li><b>Sincronización con Google Drive</b> (opcional): si la activas, inicias sesión con Google y Library guarda un archivo, "ClassMap Library.json", en <b>tu propio Google Drive</b>, para que tus dispositivos estén al día. Contiene tu colección y la biblioteca de tu clase (libros, préstamos y registros de lectura), y la lista de tus propios archivos (los nombres y tamaños de los capítulos de manga, videos, enlaces de video y audiolibros, y dónde está cada uno en tu Drive, si está ahí). ClassMap pide permiso solo para ver los archivos que crea o que tú eliges (drive.file), además de tu dirección de correo para mostrar qué cuenta se está sincronizando. Tu navegador habla directamente con Google; no hay ningún servidor de ClassMap en medio y nunca vemos el archivo. Los títulos de la carpeta secreta (con su progreso y archivos) y tu clave de IA nunca se suben. La política de privacidad de Google se aplica a tu Drive. Deja de sincronizar en Configuración cuando quieras; el archivo se queda en tu Drive hasta que lo borres.</li>
+<li><b>Archivos de Google Drive</b> (opcional): cuando agregas capítulos de manga, videos o un audiolibro "Desde Google Drive", los eliges en el propio selector de archivos de Google y tu navegador los descarga de Google directo a tu dispositivo, donde se quedan.</li>
+<li><b>Guardar en Google Drive</b> (opcional, por título o libro; apagado a menos que lo actives): Library pone una copia de los capítulos de manga, videos o audiolibros de ese título en una carpeta "ClassMap Library files" en <b>tu propio Google Drive</b>, para que tus otros dispositivos puedan obtenerlos. Los archivos que elegiste de Drive ya están ahí y no se copian. Cuando borras un archivo en Library, la copia de Library va a la papelera de tu Drive; los archivos que elegiste tú no se tocan. Obtener un archivo en otro dispositivo lo descarga de tu Drive directo a ese dispositivo.</li>
+<li><b>Carpeta secreta</b>: oculta títulos en este dispositivo detrás de un PIN (o Face ID, Touch ID o Windows Hello). Solo se guarda un hash con sal del PIN, en tu dispositivo. Es un candado en la pantalla, no cifrado.</li>
+<li><b>Comentarios de IA</b> (opcional): solo si agregas tu propia clave de API de OpenRouter, Google Gemini, OpenAI o Anthropic. La clave se guarda en tu navegador. Cuando volteas una tarjeta de Estadísticas, la clave y los números de esa tarjeta (conteos y promedios, sin títulos) pasan por el servidor de ClassMap a la empresa que elegiste, y se aplica su política de privacidad. ClassMap no guarda nada.</li>
+<li>Cuando buscas, las palabras que escribiste pasan por el servidor de ClassMap (classmap.dev/api/vetro) a AniList, MyAnimeList (a través de Jikan), TMDB, TVmaze, MangaDex, Open Library y la búsqueda de iTunes de Apple, que devuelven títulos, portadas y detalles. La página de un título pide a esos mismos servicios sus temporadas y episodios. El servidor de ClassMap los hace pasar y no guarda nada; no se envía nada sobre ti.</li>
+<li>Las portadas y las imágenes se muestran directamente desde los sitios de imágenes de esos servicios, así que tu navegador los contacta y ellos reciben tu dirección de internet, como cualquier sitio web. Se aplican sus propias políticas de privacidad.</li>
+<li><b>Calendario:</b> para mostrar los próximos episodios, los nombres y los números de AniList de los títulos de tu colección pasan por el servidor de ClassMap a AniList. No se envía nada más sobre ti.</li>
+<li><b>Reproductor de video:</b> reproduce enlaces que pegas tú (por ejemplo, de tu propio servidor de Jellyfin o Plex) o archivos de video que agregas, que se guardan en tu navegador, en tu dispositivo, y nunca se suben; con un enlace, tu navegador contacta directamente al sitio del enlace. El enlace se guarda en tu dispositivo. Para ofrecer "Saltar la intro", el número del título en MyAnimeList o IMDb y el episodio pasan por el servidor de ClassMap a AniSkip e IntroDB.</li>
+<li><b>Buscar por fotograma:</b> una captura de pantalla que eliges se envía a través del servidor de ClassMap a trace.moe, que encuentra el anime del que viene. El servidor de ClassMap no guarda nada; la política de privacidad de trace.moe se aplica a la imagen.</li>
+<li><b>Leer manga desde tus archivos:</b> los archivos CBZ, ZIP, PDF e imágenes que agregas se guardan en tu navegador, en tu dispositivo, y se abren ahí. Nunca se suben. "Borrar la base de datos local del navegador", en la configuración de Library, los elimina junto con el resto de tu colección.</li>
+<li>Las <b>copias de seguridad</b> que exportas se guardan como un archivo en tu dispositivo; no se envía nada.</li>
+</ul>
+
+<h2>Lo que no hacemos</h2>
+  <ul>
+    <li>Sin cuentas ni bases de datos de ClassMap para tus clases, estudiantes, mapas, diapositivas o biblioteca. La única excepción es opcional: iniciar sesión en <a href="/es/privacidad/#collection">Mi colección</a>, un registro personal que los estudiantes no usan. Fuera de eso, el código del servidor de ClassMap solo hace pasar las cosas (como las transferencias de <em>Enviar y recibir</em>, cifradas) y no guarda nada.</li>
+    <li>Sin IA en la nube para tus clases. Nada de lo que escribes en las apps para el salón se envía a una empresa de IA ni se usa para entrenar nada; el asistente opcional de Slides funciona en tu dispositivo. La única excepción son los comentarios de IA opcionales de Mi colección, que usan tu propia clave y solo los números de tus estadísticas (mira <a href="/es/privacidad/#collection">Mi colección</a>).</li>
+    <li>Sin analítica, sin cookies de rastreo y sin publicidad.</li>
+    <li>Nunca vendemos ni compartimos datos.</li>
+  </ul>
+  <p>Las fuentes y las imágenes de ClassMap se sirven desde el mismo classmap.dev, así que cargar una página no contacta a ningún otro sitio. Solo se contacta a Google si eliges iniciar sesión con Google o importar desde Google Classroom.</p>
+
+  <h2>Información de los estudiantes</h2>
+  <p>Los maestros escriben nombres de estudiantes y notas de asientos para hacer mapas. Como esta información se queda en el dispositivo del maestro (y, si así lo elige, en su propio Google Drive o en otro dispositivo al que la envíe), ClassMap no recibe ni guarda registros de estudiantes. Las transferencias con <em>Enviar y recibir</em> se cifran de punta a punta y nunca se guardan. La app de mapas de asientos no tiene IA, y el asistente de IA opcional de Slides funciona por completo en el dispositivo del maestro, así que nada de lo que lee se envía a ningún lado. Envía una clase a otro maestro solo cuando tu escuela permita compartirle esa información. Sigue las políticas de tu escuela sobre qué información de los estudiantes guardas en apps; por ejemplo, usar el nombre y la inicial del apellido.</p>
+
+  <h2>Borrar tus datos</h2>
+  <ul>
+    <li><b>En tu dispositivo:</b> borra clases, mapas y libros en ClassMap, o borra los datos del sitio de ClassMap en tu navegador.</li>
+    <li><b>En Google Drive:</b> borra el archivo “ClassMap data.json”.</li>
+    <li><b>Cuenta de Mi colección:</b> cierra sesión en la configuración de Mi colección. Para borrar tu cuenta y todo lo que se guarda con ella, escríbenos desde la dirección con la que iniciaste sesión.</li>
+    <li><b>Acceso de Google:</b> cierra sesión en ClassMap, o quita ClassMap en <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  </ul>
+
+  <h2>Cambios y contacto</h2>
+  <p>Si esta política cambia, la nueva versión se publicará en esta página con una nueva fecha de vigencia. ¿Preguntas? Escribe a <a href="mailto:ClassMapCreate@gmail.com">ClassMapCreate@gmail.com</a>.</p>
+</div></main>
+
+<a class="to-top" href="/es/privacidad/#top" aria-label="Volver arriba" title="Volver arriba"><img src="/art/wren-fly.webp" width="700" height="578" alt=""></a>
+
+<footer class="footer">
+  <span>© <span data-year>2026</span> ClassMap</span>
+  <a href="/">Inicio</a>
+  <a href="/es/guias/">Guías</a>
+  <a href="/es/privacidad/">Política de privacidad</a>
+  <a href="/es/contacto/">Contacto</a>
+  <a class="to-top-link" href="/es/privacidad/#top">↑ Volver arriba</a>
+</footer>
+<script type="module" src="/src/site/sub.js"></script>
+</body>
+</html>

@@ -1125,5 +1125,15 @@ export default {
 "Couldn't make the picture here. Try Print, then Save as PDF.": "No se pudo crear la imagen aquí. Prueba Imprimir y luego Guardar como PDF.",
 "On the other device, open ClassMap and choose": "En el otro dispositivo, abre ClassMap y elige",
 "at the top, then type this:": "arriba, y escribe esto:",
-"open ClassMap and choose Send → Receive at the top": "abre ClassMap y elige Enviar → Recibir arriba"
+"open ClassMap and choose Send → Receive at the top": "abre ClassMap y elige Enviar → Recibir arriba",
+"Send this chart to Slides": "Envía este mapa a Diapositivas",
+"Send chart to Slides": "Enviar mapa a Diapositivas",
+"That chart isn’t on this device anymore.": "Ese mapa ya no está en este dispositivo.",
+"Couldn't send it. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
+"Send this chart to Slides or Notes": "Envía este mapa a Diapositivas o Notas",
+"Send chart to Slides or Notes": "Enviar mapa a Diapositivas o Notas",
+"Send this chart to": "Enviar este mapa a",
+"From ClassMap…": "De ClassMap…",
+"Names from another list or a Notes page": "Nombres de otra lista o de una página de Notas",
+"No names there": "Ahí no hay nombres",
 };

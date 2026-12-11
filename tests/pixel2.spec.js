@@ -205,9 +205,9 @@ test('copy and paste between artworks, and onto the system clipboard as PNG', as
   const coral = await primary(page);
   await page.keyboard.press('m'); await drag(page, [2, 2], [5, 4]);
   await run(page, 'copy');
-  await page.waitForTimeout(300);
-  const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap(i => i.types));
-  expect(types).toContain('image/png');
+  // the picture reaches the system clipboard a moment later (slower on a busy computer): wait for it
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.read()).flatMap(i => i.types)),
+    { timeout: 10000 }).toContain('image/png');
   // second artwork
   await page.click('.px-back');
   await page.click('.px-new'); await page.fill('.px-na-name', 'Second'); await page.click('.px-dialog .px-btn-primary');

@@ -23,6 +23,7 @@ test('List and People: the words visitors start with, in English and Spanish', a
   await page.locator('#newClassInput').press('Enter');
   await expect(page.getByText('Class 5B').first()).toBeVisible();
   expect(await page.evaluate(() => window.__cm.store.landingData.classes.map(c => c.name))).toContain('Class 5B');
+  await page.evaluate(() => window.__cm.whenSaved());          // the new list is written before the page reloads
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await page.locator('#cmBar .cm-bar-lang').click();

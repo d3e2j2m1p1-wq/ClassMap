@@ -435,6 +435,7 @@
               <textarea id="ldRosterPaste" placeholder="Paste roster here — one name per line, or comma/tab separated. Formats like 'Last, First' are automatically parsed." rows="4"></textarea>
               <div class="ld-roster-actions">
                 <button class="btn btn-primary btn-sm" onclick="ldParseRoster()">⚡ Parse Roster</button>
+                <button class="btn btn-ghost btn-sm ld-grab-btn" onclick="ldGrabNames()" title="Names from another list or a Notes page">From ClassMap…</button>
                 <button class="btn btn-ghost btn-sm" onclick="ldClearRoster()">Clear All</button>
                 <label class="gender-toggle-wrap" style="margin-left:auto;">
                   Sort by group <input type="checkbox" id="ldGenderToggle" onchange="ldToggleGender()">

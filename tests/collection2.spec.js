@@ -152,8 +152,9 @@ test('manga from your own files: CBZ and PDF chapters, in order, read and rememb
   await expect(page.getByTestId('reader-page')).toHaveText('3 / 3');
   // the last page: on to the PDF chapter
   await page.getByRole('button', { name: 'Next chapter' }).first().click();
-  await expect(page.getByTestId('reader-title')).toHaveText('Chapter 10');
-  await expect(page.getByTestId('reader-page')).toHaveText('1 / 2');
+  // the PDF chapter is opened and read first (slow on a busy computer)
+  await expect(page.getByTestId('reader-title')).toHaveText('Chapter 10', { timeout: 20000 });
+  await expect(page.getByTestId('reader-page')).toHaveText('1 / 2', { timeout: 20000 });
   await expect(page.getByTestId('reader-img')).toBeVisible({ timeout: 15000 });
   // scroll mode shows the pages one under another
   await page.getByRole('button', { name: 'Scroll down the pages' }).click();

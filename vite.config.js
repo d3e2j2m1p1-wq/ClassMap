@@ -8,6 +8,12 @@ const guides = Object.fromEntries(
     .filter(d => d.isDirectory() && existsSync(resolve(__dirname, 'guides', d.name, 'index.html')))
     .map(d => ['guide-' + d.name, resolve(__dirname, 'guides', d.name, 'index.html')])
 );
+// Every Spanish page: es/<…>/index.html (made by tools/es-pages.mjs)
+const spanish = Object.fromEntries(
+  readdirSync(resolve(__dirname, 'es'), { recursive: true })
+    .filter(f => /(^|[\\/])index\.html$/.test(f))
+    .map(f => ['es-' + (f.replace(/[\\/]?index\.html$/, '').replace(/[\\/]/g, '-') || 'root'), resolve(__dirname, 'es', f)])
+);
 
 export default defineConfig({
   // ClassMap Library · My collection is Vetro's React code: JSX, "@/…" imports, and stand-ins for
@@ -47,8 +53,10 @@ export default defineConfig({
         pixel: resolve(__dirname, 'pixel/index.html'),        // ClassMap Pixel   →  /pixel/
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
         library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/
+        grab: resolve(__dirname, 'grab/index.html'),          // From ClassMap, for Notes → /grab/
         collection: resolve(__dirname, 'library/collection/index.html'), // the old My collection address: forwards to /library/
         ...guides,                                            // each guide       →  /guides/<name>/
+        ...spanish,                                           // Spanish pages    →  /es/guias/…, /es/privacidad/, /es/contacto/
       },
     },
   },

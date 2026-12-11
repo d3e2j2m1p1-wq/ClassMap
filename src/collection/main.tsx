@@ -80,6 +80,8 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("hashchange", () => {
   const m = location.hash.match(/^#receive=([\w-]+)/);
   if (m) go(`/books?receive=${m[1]}`, true);
+  const b = location.hash.match(/^#book=([\w-]+)/);           // a book from Recent in the app bar
+  if (b) go(`/books?book=${b[1]}`, true);
 });
 
 // Spanish: the Collection pages are translated on screen (the Books shelf has its own Spanish)

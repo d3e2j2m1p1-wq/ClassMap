@@ -40,7 +40,10 @@ const P = (() => {
   };
 })();
 let saveSetT = 0;
-const saveSettings = () => { clearTimeout(saveSetT); saveSetT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* */ } }, 250); };
+const saveSettings = () => { clearTimeout(saveSetT); saveSetT = setTimeout(() => { saveSetT = 0; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* */ } }, 250); };
+// Leaving the page: settings waiting for their quarter second are written now (else a brush chosen
+// just before a reload or closing the tab comes back as the one before)
+const flushSettings = () => { if (!saveSetT) return; clearTimeout(saveSetT); saveSetT = 0; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* */ } };
 
 const BLEND_NAMES = { normal: 'Normal', multiply: 'Multiply', screen: 'Screen', overlay: 'Overlay', darken: 'Darken', lighten: 'Lighten',
   'color-dodge': 'Colour dodge', 'color-burn': 'Colour burn', 'hard-light': 'Hard light', 'soft-light': 'Soft light', difference: 'Difference',
@@ -212,7 +215,7 @@ function mount() {
   addEventListener('keydown', onKey);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', () => { if (temp) { temp = null; renderTool(); } });
-  const flush = () => { if (doc && (dirty || saveT)) saveNow(); };
+  const flush = () => { flushSettings(); flushLib(); if (doc && (dirty || saveT)) saveNow(); };
   addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   addEventListener('pagehide', flush);
 }

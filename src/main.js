@@ -48,16 +48,17 @@ import { closeModal, showToast } from './core/ui.js';
 import { closeMoreMenu, switchPanel, toggleMoreMenu } from './editor/panels.js';
 import { initPrint, openPresent, printChart, saveChartPicture } from './editor/present.js';
 import { initIcons } from './ui/icons.js';
-import { renderTimeline } from './landing/charts.js';
+import { renderTimeline, chartToSlides } from './landing/charts.js';
+import { forgetRecent } from './site/catalog.js';
 import { initThemes } from './ui/themes.js';
 import { initUndo, redo, undo } from './editor/undo.js';
 import { createSampleClass, initErrorBanner, snoozeBackupReminder } from './landing/welcome.js';
 import { renderRoster } from './editor/roster.js';
 import { addTempRule, removeTempRule, updateTempFormFields } from './editor/rules.js';
-import { createNewChart, deleteChart, duplicateChart, goHome, goHomeToRoster } from './landing/chartOpen.js';
+import { createNewChart, deleteChart, duplicateChart, goHome, goHomeToRoster, openChart } from './landing/chartOpen.js';
 import { addLandingClass, deleteClass, renderClassList, selectClass, showLanding, switchLandingTab } from './landing/landing.js';
 import { exportNameList, importNameListFile, learnFromRosters, openNameList, renderNameList } from './landing/nameListViewer.js';
-import { ldAddStudent, ldClearRoster, ldDeleteGroup, ldParseRoster, ldToggleGender } from './landing/roster.js';
+import { ldAddStudent, ldClearRoster, ldDeleteGroup, ldGrabNames, ldParseRoster, ldToggleGender } from './landing/roster.js';
 import { ldAddRule, ldDeleteRule } from './landing/rules.js';
 import { initLayoutCanvas, setTool, toggleRotateSnap, updateRotateButton } from './layout/canvas.js';
 import { addWalls, openTemplateMenu } from './layout/templates.js';
@@ -95,6 +96,7 @@ Object.assign(window, {
   openReceive,
   sendClass,
   sendChart,
+  chartToSlides,
   sendCurrentChart,
   toggleHomeMore,
   closeHomeMore,
@@ -143,6 +145,7 @@ Object.assign(window, {
   ldDeleteGroup,
   ldDeleteRule,
   ldParseRoster,
+  ldGrabNames,
   ldToggleGender,
   learnFromRosters,
   manualSave,
@@ -256,6 +259,8 @@ try {
   initDrive();
   receiveFromLink();   // opened from a "Receive" link or QR code
   window.addEventListener('hashchange', receiveFromLink);   // …or a link opened while ClassMap was already open
+  chartFromLink();     // a chart from Recent in the app bar (#chart=…)
+  window.addEventListener('hashchange', chartFromLink);
   initZoom();            // − / Fit / + and pinch on the room
   initAttendanceMode();  // ✓ Attendance in the Assign view
   initParticipationMode(); // ★ Points in the Assign view
@@ -284,6 +289,17 @@ function toggleLanguage() {
   setLanguage(getLang() === 'es' ? 'en' : 'es');
   langButtons();
   if (store.activeClassId && !document.getElementById('landing-page')?.classList.contains('hidden')) renderTimeline(store.activeClassId);   // dates in the new language
+}
+
+// ── A chart from Recent in the app bar (/app/#chart=ID) opens straight away ──
+function chartFromLink() {
+  const m = location.hash.match(/^#chart=([^&]+)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const id = decodeURIComponent(m[1]);
+  const ch = store.landingData.charts.find(c => String(c.id) === id);
+  if (ch) { store.activeClassId = ch.classId; openChart(ch); }
+  else { forgetRecent('seating', id); showToast('That chart isn’t on this device anymore.'); }
 }
 
 // ── "Try it" on the home page → a class here (same browser; nothing is sent anywhere) ──

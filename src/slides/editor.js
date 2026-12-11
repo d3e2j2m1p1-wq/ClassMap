@@ -9,7 +9,9 @@ import { TextSelection, Selection } from 'prosemirror-state';
 import { t, tn } from './i18n.js';
 import { $, $$, el, esc, ICONS, menu, palette, openDialog, pickFile, toast, isTouch, confirmBox, promptBox } from './ui.js';
 import { FORMATS, fmtOf, fixDeck, contentSlide, textBlock, imageBlock, cloneSlide, slideTitle, textDoc, uid } from './model.js';
-import { getAsset } from './store.js';
+import { getAsset, loadDeck } from './store.js';
+import { sendTo, toParcel } from '../site/catalog.js';
+import { pickerBlock, namesText, pictureSlide, namesSlide, bookSlide } from './parcel.js';
 import { saveDeck, putAsset, deleteDeck, snapshot } from './store.js';
 import { paintComments, wireComments, openComments } from './comments.js';
 import { shareDialog } from './sharedlg.js';
@@ -35,7 +37,7 @@ import { docText } from './model.js';
 import { layoutPicker, themePicker, themeBuilder, pageSetup } from './design.js';
 import { createEditor, setStyle, currentStyle, toggleList, listState, markActive, toggle, setAlign, currentAlign, setColor, setLink, linkAt, replaceDoc, COLORS, focusEnd, focusStart } from './pm.js';
 import { present } from './present.js';
-import { pasteDialog } from './textimport.js';
+import { pasteDialog, itemsToSlides } from './textimport.js';
 import { remixDialog, remixDeck, asTemplate } from './remix.js';
 import { aiSettings } from './ai.js';
 import { aiMenu, aiSettingsDialog, helperUsable, previewChanges, run, SPARK, CHECK_FACTS } from './aipanel.js';
@@ -1929,6 +1931,7 @@ function deleteBlock(id) {
 
 // ── Inserting blocks ──
 const INSERT = [
+  ['From ClassMap', [['grab', 'From ClassMap…']]],
   ['Board', [['sticky', 'Sticky note']]],
   ['Pictures', [['picture', 'Picture'], ['mine', 'Your pictures'], ['free', 'Free photos'], ['camera', 'Camera'], ['video', 'Video'], ['illustration', 'ClassMap pictures'], ['pixel', 'Pixel art'], ['icon', 'Icon'], ['drawing', 'Drawing']]],
   ['Data', [['table', 'Table'], ['chart', 'Chart']]],
@@ -1947,6 +1950,41 @@ const insertItems = () => INSERT.flatMap(([g, items]) => items.map(([v, l]) => (
 async function insertMenu(anchor, opts = {}) {
   const v = await palette(anchor, insertItems(), { placeholder: t('Type to search') });
   if (v) runInsert(v, opts);
+}
+// What came from another ClassMap app (Grab from here, or Send to from there; see parcel.js).
+// In place: a picture or name picker where the cursor is; a book is a slide of its own; another
+// deck's slides go after this one. end: everything goes on new slides at the end (Send to).
+export async function applyParcel(p, { as = '', after, slot, end = false } = {}) {
+  if (!deck || !p) return false;
+  if (end) cur = deck.slides.length - 1;
+  if (p.type === 'slides' || p.type === 'outline') {
+    if (fmt().single) { toast(t('A graphic is one card. Change the size in Page setup to add slides.')); return false; }
+    let src;
+    if (p.type === 'outline') src = { title: p.title, slides: itemsToSlides(p.items || [], { title: p.title }) };
+    else try { src = await loadDeck(p.id); } catch { toast(t('That deck is no longer on this device.')); return false; }
+    const copies = src.slides.map(cloneSlide);
+    touch(false);
+    deck.slides.splice(cur + 1, 0, ...copies);
+    cur += 1;
+    renderStrip(); renderSlide(); changed();
+    toast(copies.length === 1 ? t('Added 1 slide from “{}”', src.title || t('Untitled deck')) : t('Added {} slides from “{}”', copies.length, src.title || t('Untitled deck')));
+    return true;
+  }
+  if (p.type === 'picture' && !end) {
+    await addImages([new File([p.blob], 'picture', { type: p.blob.type || 'image/png' })], after, slot, { pixel: !!p.pixel, alt: p.alt || '' });
+    return true;
+  }
+  const blob = p.type === 'picture' ? p.blob : p.type === 'book' ? p.cover : null;
+  let asset = null;
+  if (blob) { try { asset = await putAsset(blob); } catch { toast(t("Couldn't add that picture: this browser is blocking storage")); return false; } }
+  if (p.type === 'book') { addSlide(bookSlide(p, asset)); return true; }
+  if (end) {
+    if (p.type === 'picture') addSlide(pictureSlide(p, asset));
+    else if (p.type === 'names') addSlide(namesSlide(p, p.as || as));
+    return true;
+  }
+  if (p.type === 'names') { insertBlock(as === 'text' ? namesText(p) : pickerBlock(p), { after, slot }); return true; }
+  return false;
 }
 const TEXTY = new Set(['card', 'toggle', 'tabs']);
 // Put a new block on the slide (one Undo step): after the chosen block, in the same part of the layout
@@ -1987,7 +2025,14 @@ async function runInsert(v, { after, slot } = {}) {
     return;
   }
   if (v === 'illustration') { const r = await pickIllustration(); if (r) addImages([r.blob], after, slot, { alt: r.alt }); return; }
-  if (v === 'pixel') { const r = await pickPixel(); if (r) addImages([r.blob], after, slot, { pixel: true, alt: r.alt }); return; }
+  if (v === 'pixel') { const r = await pickPixel(); if (r) addImages([r.blob], after, slot, { pixel: r.pixel !== false, alt: r.alt }); return; }
+  if (v === 'grab') {
+    // Grab from: work from the other ClassMap apps on this device (src/site/grab.js)
+    const { grabFrom } = await import('../site/grab.js');
+    const r = await grabFrom({ exclude: { app: 'slides', id: deck.id }, drawDeck: (m, w, h) => thumb({ format: m.format, theme: m.theme || 'paper', customTheme: m.customTheme, setup: m.setup }, m.first, w, h) });
+    if (r) await applyParcel(r.parcel, { as: r.as, after, slot });
+    return;
+  }
   if (v === 'icon') { const r = await pickIcon(); if (r) insertBlock({ type: 'icon', name: r.name, svg: r.svg, color: 'accent', size: 's' }, at); return; }
   if (v === 'drawing') {
     const d = { w: 1200, h: 675, strokes: [] };
@@ -2226,10 +2271,16 @@ export async function deckMenu(btn) {
     { label: t('Make a copy as…'), value: 'remix' },
     { label: t('Save as a template'), value: 'template', hidden: !!deck.template },
     { label: t('Copy all slides'), value: 'copy-all' },
+    { label: t('Send to Notes (as an outline)'), value: 'to-notes' },
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
   ]);
   if (v === 'share') shareDeck();
+  // Send to Notes (src/site/catalog.js): the deck's titles and lines go on a new Notes page
+  if (v === 'to-notes') {
+    flush();
+    sendTo('notes', async () => { await flush(); return toParcel({ kind: 'deck', id: deck.id, title: deck.title }, 'outline'); }).catch(() => toast(t("Couldn't send it. Try again.")));
+  }
   if (v === 'together') startTogether();
   if (v === 'order') readingOrderDialog();
   if (v === 'history') {

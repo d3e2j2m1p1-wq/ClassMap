@@ -7,6 +7,7 @@
 //  Phase 3: frames, linked cels, tags, onion skin, playback, GIF / APNG / WebP / sheets, .aseprite.
 //  Phase 4: indexed colour, palette tools (gradient, sort, reduce, files, Lospec, layout, lock),
 //           shading, and colour tools (replace, adjust, levels, outline, anti-alias, remap).
+//  Batch D: Spanish (i18n.js, es.js), following ClassMap's language.
 // ═══════════════════════════════════════════════
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-600.css';
@@ -59,11 +60,15 @@ import { lospecSlug } from './core/colorops.js';
 import { fetchLospec } from './ui/paltools.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import { mountAppBar } from '../site/appbar.js';
+import { noteRecent, forgetRecent } from '../site/catalog.js';
 import '../site/appbar.css';
+import { startLanguage, t } from './i18n.js';
 
 // Light (cream paper) unless ClassMap was set to dark
 document.body.classList.toggle('light', document.documentElement.classList.contains('pre-light'));
 document.documentElement.classList.remove('pre-light');
+// English or Spanish (ClassMap's language): what shows on screen is translated as it appears
+startLanguage();
 
 const $ = s => document.querySelector(s);
 const editor = $('#editor'), gallery = $('#gallery');
@@ -361,6 +366,7 @@ async function openPaintArt(sp) {
   gallery.hidden = true; editor.hidden = true;
   if (location.hash !== '#/art/' + sp.id) history.pushState(null, '', '#/art/' + sp.id);
   await paintMod.openPaint(sp, { onBack: () => showGallery() });
+  noteRecent({ app: 'pixel', kind: 'art', id: sp.id, title: sp.name });   // Recent, in the app bar
 }
 async function openArt(id) {
   try {
@@ -388,7 +394,9 @@ async function openArt(id) {
     emit('sprite'); emit('history'); emit('tool'); emit('selection'); emit('transform'); emit('frames');
     renderPalette(); renderLayers(); renderTimeline();
     maybeVersion(sp);
+    noteRecent({ app: 'pixel', kind: 'art', id, title: sp.name });   // Recent, in the app bar
   } catch (err) {
+    if (/no longer/i.test(err?.message || '')) forgetRecent('pixel', id);
     toast(err.message || "Couldn't open that artwork");
     showGallery(true);
   }
@@ -397,7 +405,7 @@ async function showGallery(replace) {
   if (paintId()) await paintMod.closePaint();
   anim.stop();
   if (state.transform) await applyMove();
-  if (!autosave() && unsaved && state.sprite && !confirm('Leave without saving your changes?')) return;
+  if (!autosave() && unsaved && state.sprite && !confirm(t('Leave without saving your changes?'))) return;
   if (autosave() && (saveT || saving || unsaved)) await saveNow();
   closePopover();
   state.sprite = null;
@@ -421,8 +429,8 @@ initGallery(gallery, openArt);
 // Received artwork: one piece opens straight away; several show in the gallery
 initShare({ onReceived: id => { if (id) openArt(id); else if (!state.sprite) renderGallery(); } });
 initThemeSwitch();
-// the shared app bar: the apps and the account (Pixel's language switch comes with its Spanish)
-mountAppBar(document.querySelector('.px-appbar'), { app: 'pixel' });   // the language switch is shared: Pixel's own tools are English for now
+// the shared app bar: the apps and the language switch (shared by every ClassMap app; switching reloads Pixel in it)
+mountAppBar(document.querySelector('.px-appbar'), { app: 'pixel' });
 // A link like /pixel/?new=1&w=32&h=32&mode=indexed&palette=sweetie-16&name=Robot makes a ready canvas
 const link = new URLSearchParams(location.search);
 if (link.has('new')) newFromLink(link).finally(() => history.replaceState(null, '', location.pathname + location.hash));

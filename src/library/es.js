@@ -441,4 +441,10 @@ export default {
 "Getting the audio: {} of {}…": "Trayendo el audio: {} de {}…",
 "Got the audio from Google Drive": "El audio llegó de Google Drive",
 "Couldn’t get it from Google Drive. Check the connection and try again.": "No se pudo traer de Google Drive. Revisa la conexión e inténtalo de nuevo.",
+// Send to Slides and Recent (the shared catalog)
+"Send to Slides": "Enviar a Diapositivas",
+"That book isn’t on this device anymore.": "Ese libro ya no está en este dispositivo.",
+"Send to Notes": "Enviar a Notas",
+"Couldn’t send it. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
+"From ClassMap…": "De ClassMap…",
 };

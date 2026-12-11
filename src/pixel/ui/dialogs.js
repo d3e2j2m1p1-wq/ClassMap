@@ -2,6 +2,7 @@
 //  Dialogs, pop-overs and toasts in the ClassMap paper look.
 // ═══════════════════════════════════════════════
 import { ICONS } from './icons.js';
+import { t } from '../i18n.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -48,7 +49,7 @@ export function promptBox(title, value = '', { label = 'Name', ok = 'Save' } = {
   let input;
   return openDialog({
     title,
-    body: `<label class="px-field"><span>${esc(label)}</span><input type="text" maxlength="80" value="${esc(value)}" autofocus></label>`,
+    body: `<label class="px-field"><span>${esc(label)}</span><input type="text" maxlength="80" value="${esc(t(value))}" autofocus></label>`,
     actions: [{ label: 'Cancel', value: null }, { label: ok, kind: 'primary', onClick: ov => { input = ov.querySelector('input').value.trim(); return input ? undefined : false; } }],
     onOpen: ov => setTimeout(() => ov.querySelector('input').select(), 0),
   }).then(v => (v === null ? null : input));

@@ -21,5 +21,12 @@ export default function ClassShelfPage() {
     go("/books", true);                                 // the code is used once
     import("../../library/main.js").then((m) => m.receiveCode(code));
   }, [query]);
+  // a book from Recent in the app bar (…/library/#book=ID arrives here as #/books?book=ID)
+  useEffect(() => {
+    const id = new URLSearchParams(query).get("book") || "";
+    if (!id) return;
+    go("/books", true);
+    import("../../library/main.js").then((m) => m.showBook(id));
+  }, [query]);
   return <div ref={box} className="lb-embed" aria-label="Books" />;
 }

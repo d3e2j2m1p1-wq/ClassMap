@@ -1,0 +1,60 @@
+/* ═══════════════════════════════════════════════
+   Grab from (src/site/grab.js): the picker for work from the other ClassMap apps.
+   ClassMap's paper and ink, the same in light and dark, like the app bar's menus.
+   ═══════════════════════════════════════════════ */
+.cm-grab-ov { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px; background: rgba(20, 14, 8, 0.45); }
+.cm-grab { --ink: #2b2118; --line: rgba(43, 33, 24, 0.18); --teal: #0e8a9e;
+  width: min(860px, 100%); max-height: min(720px, calc(100vh - 32px)); display: flex; flex-direction: column; overflow: hidden;
+  background: #fffaf0; color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 rgba(43, 33, 24, 0.9);
+  font-family: Nunito, system-ui, sans-serif; }
+.cm-grab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 6px; }
+.cm-grab-head h2 { margin: 0; font-size: 1.2rem; font-weight: 900; }
+.cm-grab-x { width: 38px; height: 38px; border: 2px solid var(--line); border-radius: 9px; background: transparent; color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.cm-grab-x:hover { border-color: var(--ink); }
+.cm-grab-tabs { display: flex; gap: 4px; padding: 6px 12px 0; border-bottom: 2px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.cm-grab-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px;
+  background: transparent; color: var(--ink); opacity: 0.75; font: inherit; font-weight: 800; font-size: 0.9rem; white-space: nowrap; cursor: pointer; }
+.cm-grab-tabs [role="tab"] svg { width: 18px; height: 18px; }
+.cm-grab-tabs [aria-selected="true"] { opacity: 1; border-bottom-color: var(--teal); color: #0a6c7c; }
+.cm-grab-search { display: block; padding: 10px 16px 4px; }
+.cm-grab-search input { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.95rem; }
+.cm-grab-search input:focus { border-color: var(--teal); outline: none; }
+.cm-grab-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cm-grab-body { flex: 1; min-height: 220px; overflow-y: auto; padding: 8px 16px 16px; }
+.cm-grab-body h3 { margin: 10px 0 8px; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.cm-grab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cm-grab-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cm-grab-card:hover, .cm-grab-card.on { border-color: var(--teal); }
+.cm-grab-card.on { box-shadow: 0 0 0 3px rgba(14, 138, 158, 0.25); }
+.cm-grab-card:focus-visible, .cm-grab-tabs [role="tab"]:focus-visible, .cm-grab-btn:focus-visible, .cm-grab-x:focus-visible { outline: 3px solid #7fd6e0; outline-offset: 2px; }
+.cm-grab-pic { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; margin-bottom: 4px; overflow: hidden; border-radius: 8px; background: #f3ecdf; }
+.cm-grab-pic > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cm-grab-pic.px > img { image-rendering: pixelated; width: 100%; height: 100%; }
+.cm-grab-pic > :not(img):not(.cm-grab-dot) { width: 100%; height: 100%; }
+.k-book .cm-grab-pic { aspect-ratio: 3 / 4; }
+.cm-grab-name { font-weight: 800; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-grab-sub { font-size: 0.8rem; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* lists: a row each, with their colour */
+.cm-grab-rows { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.cm-grab-rows .cm-grab-card { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; align-items: center; }
+.cm-grab-rows .cm-grab-pic { grid-row: span 2; aspect-ratio: 1; margin: 0; background: transparent; }
+.cm-grab-dot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--c); color: #fff; }
+.cm-grab-dot svg { width: 22px; height: 22px; }
+.cm-grab-note { margin: 18px 4px; opacity: 0.8; }
+.cm-grab-note a { color: #0a6c7c; font-weight: 800; }
+.cm-grab-use { padding: 10px 16px 14px; border-top: 2px solid var(--line); background: #fff6e4; }
+.cm-grab-use p { margin: 0 0 8px; font-weight: 800; }
+.cm-grab-use .cm-grab-note { margin: 0; font-weight: 600; }
+.cm-grab-uses { display: flex; flex-wrap: wrap; gap: 8px; }
+.cm-grab-btn { padding: 9px 14px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.cm-grab-btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.cm-grab-err { margin: 0; color: #b3261e; font-weight: 800; }
+@media (max-width: 560px) {
+  .cm-grab-ov { padding: 0; align-items: end; }
+  .cm-grab { max-height: 92vh; border-radius: 16px 16px 0 0; box-shadow: none; }
+  .cm-grab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cm-grab-rows { grid-template-columns: 1fr; }
+  .cm-grab-tabs [role="tab"] span { font-size: 0.84rem; }
+}
+/* a Notes page: its first lines */
+.cm-grab-text { align-self: start; justify-self: start; width: 100%; padding: 8px 10px; box-sizing: border-box; font-size: 0.68rem; line-height: 1.35; text-align: left; white-space: pre-line; overflow: hidden; opacity: 0.8; background: #fff; }

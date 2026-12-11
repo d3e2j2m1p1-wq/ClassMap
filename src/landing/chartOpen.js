@@ -10,6 +10,7 @@ import { renderTimeline } from './charts.js';
 import { hideLanding, showLanding, switchLandingTab } from './landing.js';
 import { renderLayoutCanvas } from '../layout/canvas.js';
 import { normTableDefaults, updateTableToolBadge } from '../layout/tableGroups.js';
+import { noteRecent } from '../site/catalog.js';
 import { flushSave, markDirty } from '../storage/autosave.js';
 import { localDateStr, markDeleted, saveLandingData, unmarkDeleted } from '../storage/landingData.js';
 import { resetHistory } from '../editor/undo.js';
@@ -110,6 +111,7 @@ export function duplicateChart(id, e) {
 export function openChart(ch) {
   const cls = store.landingData.classes.find(c => c.id === ch.classId);
   const data = ch.data || {};
+  noteRecent({ app: 'seating', kind: 'chart', id: ch.id, title: [cls?.name, ch.name].filter(Boolean).join(' · ') });   // Recent, in the app bar
   flushSave();
   window._currentChartClassId = ch.classId;
   window._currentChartId = ch.id;

@@ -102,7 +102,7 @@ header { background: var(--top) !important; border-bottom-color: var(--top-line)
 }
 .chart-card:hover .chart-card-tools button, .chart-card:focus-within .chart-card-tools button { opacity: 1; }
 .chart-card-tools button:focus-visible { opacity: 1; outline: 2px solid var(--blue); outline-offset: 1px; }
-.chart-card-tools .chart-card-send:hover { color: var(--teal); border-color: var(--teal); }
+.chart-card-tools .chart-card-send:hover, .chart-card-tools .chart-card-slides:hover { color: var(--teal); border-color: var(--teal); }
 .chart-card-tools .chart-card-dup:hover { color: var(--blue); border-color: var(--blue); }
 .chart-card-tools .chart-card-del:hover { color: var(--rose); border-color: var(--rose); }
 @media (hover: none) { .chart-card-tools button { opacity: 1; } }

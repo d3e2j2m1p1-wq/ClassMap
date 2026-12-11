@@ -12,6 +12,7 @@ import { pixelText, systemText, PIXEL_FONTS, SYSTEM_FONTS } from '../core/text.j
 import { openDialog, popover, promptBox, confirmBox, toast, esc, seg, toggle, range, bindControls } from './dialogs.js';
 import { colorWell } from './paltools.js';
 import { ICONS } from './icons.js';
+import { t } from '../i18n.js';
 
 const phone = () => matchMedia('(max-width: 700px)').matches;
 const pickImage = fn => {
@@ -22,7 +23,7 @@ const pickImage = fn => {
 };
 
 // ── Text ──
-const textOpts = () => (state.settings.text ||= { text: 'Hello!', font: 'wren5', size: 1, bold: false, align: 'left' });
+const textOpts = () => (state.settings.text ||= { text: t('Hello!'), font: 'wren5', size: 1, bold: false, align: 'left' });
 
 export function makeText({ text, font, size, bold, align }, color) {
   return PIXEL_FONTS[font]
@@ -149,7 +150,7 @@ export async function saveObject() {
   body.className = 'px-col-dialog';
   body.innerHTML = `
     <label class="px-field"><span>Name</span><input type="text" class="px-obj-name" maxlength="60" value="Object ${items.length + 1}" autofocus></label>
-    <label class="px-field"><span>Collection</span><input type="text" class="px-obj-col" maxlength="40" list="px-obj-cols" value="${esc(cols[0] || 'My objects')}"></label>
+    <label class="px-field"><span>Collection</span><input type="text" class="px-obj-col" maxlength="40" list="px-obj-cols" value="${esc(cols[0] || t('My objects'))}"></label>
     <datalist id="px-obj-cols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <p class="px-hint">${blk.w} × ${blk.h} pixels. Objects can be stamped into any artwork on this device.</p>`;
   openDialog({

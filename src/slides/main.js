@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════════════
 //  ClassMap Slides — start-up. Your decks ⇄ the editor (the address keeps which deck is open,
 //  so reloading stays put), language, light and dark, and the offline worker.
-//  Also: ready-made links (?new=…) and pages sent over from ClassMap Notes (?from=notes).
+//  Also: ready-made links (?new=…), pages sent over from ClassMap Notes (?from=notes), and work
+//  sent from the other ClassMap apps with Send to (#take; see src/site/catalog.js).
 // ═══════════════════════════════════════════════
 import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-600.css';
@@ -60,10 +61,10 @@ import '@fontsource/lobster/latin-400.css';
 import '../styles/theme-switch.css';
 import './slides.css';
 
-import { t, getLang } from './i18n.js';
-import { $, ICONS, toast, openDialog, pickFile, promptBox } from './ui.js';
+import { t, tn, getLang } from './i18n.js';
+import { $, esc, ICONS, toast, openDialog, pickFile, promptBox } from './ui.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
-import { loadDeck, saveDeck, persist } from './store.js';
+import { loadDeck, saveDeck, listDecks, persist } from './store.js';
 import { initGallery, render as renderGallery, paste as galleryPaste, wizard as wizardFromGallery, hooks as galleryHooks } from './gallery.js';
 import { newDeck, FORMATS } from './model.js';
 import { takeHandoff, notesItems } from './textimport.js';
@@ -71,11 +72,12 @@ import { buildDeck, outlineFor } from './wizard.js';
 import { TYPES, DEFAULTS } from './wizard-data.js';
 import { presenterView } from './presenter.js';
 import { phoneClicker } from './clicker.js';
-import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether } from './editor.js';
+import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether, applyParcel } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
 import { setDrive } from '../site/drivestatus.js';
 import { mountAppBar } from '../site/appbar.js';
+import { noteRecent, forgetRecent, takeParcel } from '../site/catalog.js';
 import '../site/appbar.css';
 const drive = () => import('./drive.js');
 
@@ -137,12 +139,13 @@ async function openRoute(id, { fresh = false } = {}) {
   if (location.hash !== '#/deck/' + id) history.pushState(null, '', '#/deck/' + id);
   opening = id;
   let deck;
-  try { deck = await loadDeck(id); } catch { toast(t('That deck is no longer on this device.')); showGallery(true); return; }
+  try { deck = await loadDeck(id); } catch { forgetRecent('slides', id); toast(t('That deck is no longer on this device.')); showGallery(true); return; }
   if (opening !== id) return;
   document.body.classList.add('sl-editing');
   gallery.hidden = true; editor.hidden = false;
   openDeck(deck);
   document.title = (deck.title || t('Untitled deck')) + ' — ClassMap Slides';
+  noteRecent({ app: 'slides', kind: 'deck', id: deck.id, title: deck.title || t('Untitled deck') });   // Recent, in the app bar
   if (fresh) setTimeout(focusTitle, 50);
 }
 async function showGallery(replace) {
@@ -187,9 +190,37 @@ const rc = location.hash.match(/^#receive=([\w-]+)/);
 if (rc) { history.replaceState(null, '', location.pathname); galleryHooks.receive(rc[1]); }
 // Slides 19: a link to edit a deck together (#co=CODE-secret); the secret never leaves this browser
 if (/^#co=/.test(location.hash)) joinTogether(location.hash);
+else if (location.hash === '#take') takeSent();
 else route();
 startFromLink();
 initThemeSwitch();
+// Send to Slides from another ClassMap app: what it left on this device goes into a deck you choose
+async function takeSent() {
+  history.replaceState(null, '', location.pathname);
+  renderGallery();
+  toast(t('Getting what you sent…'), 30000);
+  const p = await takeParcel().catch(() => null);
+  if (!p) { toast(t('Nothing arrived. Try Send to Slides again.'), 6000); return; }
+  toast(t('Got it'), 1200);
+  const name = p.title || t('Untitled');
+  const decks = (await listDecks().catch(() => [])).filter(m => !m.template).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
+  let pick = null;
+  const body = document.createElement('div');
+  body.className = 'sl-take';
+  body.innerHTML = `<p>${esc(t('Where should “{}” go?', name))}</p>${decks.length ? `<p class="sl-take-label">${esc(t('Add it to the end of a deck'))}</p>
+    <div class="sl-take-list">${decks.map(m => `<button type="button" class="sl-take-deck" data-id="${esc(m.id)}"><b>${esc(m.title || t('Untitled deck'))}</b><small>${esc(tn(m.slides || 0, '{} slide', '{} slides'))}</small></button>`).join('')}</div>` : ''}`;
+  body.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { pick = b.dataset.id; body.closest('.sl-overlay')?.querySelector('.sl-dialog-x')?.click(); } });
+  const v = await openDialog({ title: t('Add to Slides'), body, className: 'sl-take-dlg', actions: [{ label: t('Cancel'), value: null }, { label: t('New deck'), kind: 'primary', value: 'new' }] });
+  if (!pick && v !== 'new') return;
+  let id = pick;
+  if (!id) {
+    const d = newDeck({ title: p.type === 'slides' ? '' : name });
+    try { await saveDeck(d); } catch { toast(t("Couldn't save: this browser is blocking storage")); return; }
+    id = d.id;
+  }
+  await openRoute(id);
+  if (await applyParcel(p, { as: p.as, end: true })) flush();
+}
 async function joinTogether(hash) {
   const { parseCoLink, joinSession } = await import('./coedit.js');
   const link = parseCoLink(hash);

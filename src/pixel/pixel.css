@@ -415,6 +415,9 @@ body:not(.light) .px-tabs button[aria-selected="true"] { background: var(--surfa
 .px-hint { margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--text3); line-height: 1.4; }
 .px-seg { display: flex; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
 .px-seg button { flex: 1; padding: 7px 6px; border: 0; background: transparent; font-weight: 800; font-size: 0.8rem; color: var(--text2); }
+/* longer words (Spanish) wrap onto a second row instead of running off the panel */
+.px-seg { flex-wrap: wrap; }
+.px-seg button { flex: 1 1 auto; min-width: min-content; }
 .px-seg button + button { border-left: 2px solid var(--border); }
 .px-seg button[aria-checked="true"] { background: var(--blue); color: #fff; }
 .px-seg button:disabled { opacity: 0.35; cursor: default; }

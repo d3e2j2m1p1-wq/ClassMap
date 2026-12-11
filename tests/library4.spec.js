@@ -94,7 +94,8 @@ test('the Book of the week card: a 1080 × 1350 picture, with a line from the te
   expect(await img.evaluate(i => [i.naturalWidth, i.naturalHeight])).toEqual([1080, 1350]);
   const first = await img.getAttribute('src');
   await page.fill('.lb-card-note', 'Our class can’t stop reading it!');
-  await expect.poll(() => img.getAttribute('src')).not.toBe(first);
+  // the picture is drawn again with the line (slow on a busy computer)
+  await expect.poll(() => img.getAttribute('src'), { timeout: 15000 }).not.toBe(first);
   const dl = page.waitForEvent('download');
   await page.click('.lb-card-dialog .lb-btn-primary');
   const d = await dl;

@@ -1,0 +1,20 @@
+# ClassMap: Pixel in Spanish (batch D), following ClassMap's language. Includes the three catalog parts
+# (From ClassMap in every app, Send to Slides and Notes, Notes pages in From ClassMap, Recent).
+# Run from C:\Users\D3E2J\ClassMap-repo after unzipping classmap-pixel-spanish.zip over it. Builds, runs
+# every test, and commits and pushes only if they all pass.
+# -SpeedOnly: skip the main run and only run the @speed tests.
+# -Retry: run again only the tests that failed last time, then the @speed tests.
+param([switch]$SpeedOnly, [switch]$Retry)
+function Check($what) { if ($LASTEXITCODE -ne 0) { Write-Host "Stopped: $what failed. Nothing was committed." -ForegroundColor Red; exit 1 } }
+
+# the test servers must start fresh (an old one would be reused)
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'vite|wrangler' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+npm install; Check 'npm install'
+npm run build; Check 'the build'
+if ($Retry) { npx playwright test --last-failed --pass-with-no-tests; Check 'the tests that failed last time' }
+elseif (-not $SpeedOnly) { npx playwright test --grep-invert "@speed"; Check 'the tests' }
+npx playwright test --grep "@speed" --workers=1; Check 'the speed tests'
+git add -A src/site/catalog.js src/site/grab.js src/site/grab.css src/site/grabpage.js src/site/seatingdraw.js src/slides/parcel.js src/pixel/paint/flat.js src/site/pagetr.js src/pixel/i18n.js src/pixel/es.js src/pixel/ui/dialogs.js src/pixel/ui/library.js src/pixel/pixel.css src/site/appbar.js src/site/appbar.css src/slides/editor.js src/slides/main.js src/slides/insert.js src/slides/classroom.js src/slides/ui.js src/slides/es.js src/slides/slides.css src/pixel/gallery.js src/pixel/main.js src/library/main.js src/library/es.js library/index.html src/collection/main.tsx src/collection/pages/class.tsx src/landing/charts.js src/landing/chartOpen.js src/landing/roster.js app/index.html src/pixel/ui/refs.js src/main.js src/i18n/es.js src/styles/refresh.css privacy/index.html grab/index.html vite.config.js tests/catalog.spec.js tests/pixel-spanish.spec.js CATALOG.md CATALOG-NOTES.md CATALOG-APPS.md PIXEL-SPANISH.md deploy-catalog.ps1 deploy-catalog-notes.ps1 deploy-catalog-apps.ps1 deploy-pixel-spanish.ps1; Check 'git add'
+git commit -m "Pixel in Spanish, and the shared catalog: From ClassMap in every app, Send to Slides and Notes, Notes pages in From ClassMap, and Recent"; Check 'git commit'
+git push; Check 'git push'
+Write-Host 'Pushed. Cloudflare builds the site from main in a minute or two.' -ForegroundColor Green

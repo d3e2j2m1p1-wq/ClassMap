@@ -10,6 +10,8 @@ import { BUILT_IN } from './core/palettes.js';
 import { readAseprite } from './core/aseprite.js';
 import { pxToSprite } from './core/px.js';
 import { ICONS } from './ui/icons.js';
+import { sendTo, artBlob } from '../site/catalog.js';
+import { t } from './i18n.js';
 import { openDialog, confirmBox, promptBox, toast, popover, esc, seg, bindControls } from './ui/dialogs.js';
 import { thumbnail, download, openExport } from './ui/export.js';
 import { loadLibrary, saveLibrary } from './ui/palette.js';
@@ -123,12 +125,19 @@ async function onGridClick(e) {
   const m = document.createElement('div');
   m.className = 'px-menu';
   m.innerHTML = `<button type="button" data-a="info">Info and versions…</button><button type="button" data-a="rename">Rename</button><button type="button" data-a="dup">Duplicate</button><button type="button" data-a="send">Send to another device…</button>
+    <button type="button" data-a="slides">Send to Slides…</button><button type="button" data-a="notes">Send to Notes…</button>
     <button type="button" data-a="png">Export PNG…</button><button type="button" data-a="del" class="danger">Delete</button>`;
   const pop = popover(more, m, { side: 'below' });
   m.addEventListener('click', async ev => {
     const a = ev.target.closest('button')?.dataset.a; if (!a) return;
     pop.close();
     if (a === 'send') { pickArtwork([id]); return; }
+    // Send to Slides or Notes (src/site/catalog.js): the app opens in a new tab (Slides asks which deck)
+    if (a === 'slides' || a === 'notes') {
+      sendTo(a, async () => { const r = await artBlob(id); return { type: 'picture', ...r, title: r.alt }; })
+        .catch(err => toast(/webgl/i.test(err?.message) ? 'Paint pictures need WebGL2, which this browser doesn’t have.' : err?.message || "Couldn't send it. Try again."));
+      return;
+    }
     try {
       const sp = await loadArtwork(id);
       if (a === 'rename') {
@@ -204,7 +213,7 @@ export function newArtwork() {
   body.innerHTML = `
     <div class="px-na-kind">${seg('kind', kind, [['pixel', 'Pixel art'], ['paint', 'Painting <em class="px-beta">beta</em>']])}</div>
     <p class="px-hint px-na-kind-hint"></p>
-    <label class="px-field"><span>Name</span><input type="text" class="px-na-name" maxlength="80" value="Untitled" autofocus></label>
+    <label class="px-field"><span>Name</span><input type="text" class="px-na-name" maxlength="80" value="${esc(t('Untitled'))}" autofocus></label>
     <div class="px-na-pixel">
       <div class="px-mini-label">Size</div>
       <div class="px-presets">${PRESETS.map(([a, b]) => `<button type="button" data-w="${a}" data-h="${b}">${a} × ${b}</button>`).join('')}</div>
@@ -267,11 +276,11 @@ export function newArtwork() {
     title: 'New artwork', body, className: 'px-new-dialog',
     onOpen: ov => setTimeout(() => {   // select "Untitled", unless typing has already started somewhere
       const n = ov.querySelector('.px-na-name'), a = document.activeElement;
-      if (n.value === 'Untitled' && (a === n || !ov.contains(a))) n.select();
+      if (n.value === t('Untitled') && (a === n || !ov.contains(a))) n.select();
     }, 0),
     actions: [{ label: 'Cancel', value: null }, {
       label: 'Create', kind: 'primary', onClick: async () => {
-        const name = $('.px-na-name').value.trim() || 'Untitled';
+        const name = $('.px-na-name').value.trim() || t('Untitled');
         let sp;
         if (kind === 'paint') {
           if (!(pw >= 16 && ph >= 16 && pw <= paintMax && ph <= paintMax && Number.isInteger(pw) && Number.isInteger(ph))) { toast(`Size must be whole numbers from 16 to ${paintMax}`); return false; }

@@ -100,6 +100,8 @@ export function menu(anchor, items, { side = 'below' } = {}) {
     let x = side === 'right' ? r.right + 6 : r.right - w, y = side === 'right' ? r.top : r.bottom + 6;
     x = Math.max(8, Math.min(innerWidth - w - 8, x));
     if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    // a long menu on a short screen: it stays on the screen and scrolls
+    if (y + h > innerHeight - 8) { y = Math.max(8, Math.min(y, innerHeight - 8 - Math.min(h, innerHeight - 16))); m.style.maxHeight = (innerHeight - 8 - y) + 'px'; }
     m.style.left = x + 'px'; m.style.top = y + 'px';
     m.querySelector('button')?.focus();
     const outside = e => { if (!m.contains(e.target)) done(null); };

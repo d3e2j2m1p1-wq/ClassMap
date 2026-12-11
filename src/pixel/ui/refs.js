@@ -165,6 +165,7 @@ export function openRefMenu(anchor, { pickFile, importLayer }) {
     <button type="button" data-a="add">Add an image window…</button>
     <button type="button" data-a="paste">Paste an image as a window</button>
     <button type="button" data-a="layer">Reference layer from an image…</button>
+    <button type="button" data-a="grab">From ClassMap…</button>
     ${refs().length ? '<hr>' + refs().map((r, i) => `<div class="px-ref-row"><button type="button" data-a="toggle" data-i="${i}">${r.hidden ? 'Show' : 'Hide'} · ${esc(r.name)}</button><button type="button" class="px-icon-btn" data-a="del" data-i="${i}" aria-label="Remove ${esc(r.name)}">${ICONS.trash}</button></div>`).join('') : ''}`;
   const pop = popover(anchor, m, { side: 'below' });
   m.addEventListener('click', async e => {
@@ -173,6 +174,12 @@ export function openRefMenu(anchor, { pickFile, importLayer }) {
     pop.close();
     if (a === 'add') pickFile(f => addReference(f, f.name.replace(/\.[^.]+$/, '') || 'Reference'));
     if (a === 'layer') importLayer();
+    // From ClassMap (src/site/grab.js): other Pixel art, a seating chart or a book cover as an image window
+    if (a === 'grab') {
+      const { grabFrom } = await import('../../site/grab.js');
+      const r = await grabFrom({ apps: ['pixel', 'seating', 'library'], kinds: ['art', 'chart', 'book'], uses: { book: ['picture'] }, exclude: state.sprite ? { app: 'pixel', id: state.sprite.id } : null });
+      if (r) addReference(r.parcel.blob, r.parcel.title || r.parcel.alt || 'Reference');
+    }
     if (a === 'paste') {
       try {
         const items = await navigator.clipboard.read();

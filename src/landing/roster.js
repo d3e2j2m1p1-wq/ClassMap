@@ -448,6 +448,19 @@ export function ldParseRoster() {
   showToast(`Added ${added} student${added!==1?'s':''}` + (dupes ? ` · ${dupes} already in the roster` : ''));
 }
 
+// From ClassMap (src/site/grab.js): names from another list, or from a list on a Notes page. They go in
+// the way pasted names do (no doubles; "Last, First" turned round).
+export async function ldGrabNames() {
+  const cls = store.landingData.classes.find(c => c.id === store.activeClassId);
+  if (!cls) return;
+  const { grabFrom } = await import('../site/grab.js');
+  const r = await grabFrom({ apps: ['seating', 'notes'], kinds: ['list', 'page'], uses: { list: ['names'], page: ['names'] }, exclude: { app: 'seating', id: cls.id } });
+  if (!r) return;
+  if (!r.parcel.names?.length) { showToast('No names there'); return; }
+  document.getElementById('ldRosterPaste').value = r.parcel.names.join('\n');
+  ldParseRoster();
+}
+
 export async function ldClearRoster() {
   const cls = store.landingData.classes.find(c => c.id === store.activeClassId);
   if (!cls) return;

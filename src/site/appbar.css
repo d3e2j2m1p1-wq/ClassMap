@@ -50,3 +50,27 @@
 @media (max-width: 700px) {
   .sl-brand > span, .cm-brand > b { display: none; }
 }
+
+/* Recent (src/site/catalog.js): what was opened lately in any app */
+.cm-bar-recentwrap { position: relative; flex-shrink: 0; }
+.cm-bar-recent { width: 38px; padding: 0; }
+.cm-bar-rpop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1000; width: 300px; max-width: calc(100vw - 24px); max-height: min(70vh, 480px); overflow-y: auto;
+  padding: 6px; display: flex; flex-direction: column; background: #fffaf0; color: #2b2118; border: 2px solid #2b2118; border-radius: 12px; box-shadow: 4px 4px 0 rgba(43, 33, 24, 0.9); }
+.cm-bar-rpop[hidden] { display: none; }
+.cm-bar-rpop:focus { outline: none; }
+.cm-bar-rhead { margin: 6px 10px 4px; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; }
+.cm-bar-ritem { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; color: #2b2118 !important; text-decoration: none;
+  text-transform: none !important; letter-spacing: 0 !important; }
+.cm-bar-ritem small { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0a6c7c; }
+.cm-bar-ritem span { font-size: 0.92rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-bar-ritem:hover, .cm-bar-ritem:focus-visible { background: rgba(14, 138, 158, 0.1); outline: none; }
+.cm-bar-rnone { margin: 4px 10px 10px; font-size: 0.88rem; font-weight: 600; line-height: 1.4; }
+.cm-bar-rclear { margin-top: 4px; padding: 10px; border: 0; border-top: 1px solid rgba(43, 33, 24, 0.15); background: transparent; color: #2b2118; font: inherit; font-size: 0.84rem; font-weight: 800; text-align: left; cursor: pointer; }
+.cm-bar-rclear:hover, .cm-bar-rclear:focus-visible { background: rgba(14, 138, 158, 0.1); outline: none; }
+.cm-bar-pop-recent:empty { display: none; }
+.cm-bar-pop-recent { border-top: 1px solid rgba(43, 33, 24, 0.15); margin-top: 4px; padding-top: 4px; display: none; flex-direction: column; }
+.cm-bar-pop .cm-bar-ritem { padding: 8px 12px; }
+@media (max-width: 700px) {
+  .cm-bar-recentwrap { display: none; }
+  .cm-bar-pop-recent { display: flex; }
+}

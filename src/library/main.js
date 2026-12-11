@@ -24,6 +24,7 @@ import { renderReaders } from './readers.js';
 import { sendLibrary, receiveLibrary } from './send.js';
 import { shareCard } from './cards.js';
 import { bookTalk } from './booktalk.js';
+import { noteRecent, forgetRecent, sendTo, toParcel } from '../site/catalog.js';
 import { listen, refresh as refreshPlayer, nowPlaying, chapterName, clock, hours, megabytes } from './player.js';
 import { findIsbn, search, fetchCover, shrinkImage } from './lookup.js';
 import { cleanIsbn, validIsbn, isbn13, looksLikeIsbn, genresFrom, GENRES } from './books.js';
@@ -186,6 +187,7 @@ addEventListener('keydown', e => {
 async function openBook(id) {
   const b = state.books.find(x => x.id === id);
   if (!b) return;
+  noteRecent({ app: 'library', kind: 'book', id: b.id, title: b.title });   // Recent, in the app bar
   const tracks = await tracksHere(b.id);
   const left = tracks.length ? await getListen(b.id) : null;
   // audio added on another device: got from Google Drive when it's there
@@ -225,6 +227,8 @@ async function openBook(id) {
       <div class="lb-sheet-extra">
         <button type="button" class="lb-btn lb-btn-ghost lb-card-btn">${esc(t('Book of the week card'))}</button>
         <button type="button" class="lb-btn lb-btn-ghost lb-talk-btn">${esc(t('Book talk slides'))}</button>
+        <button type="button" class="lb-btn lb-btn-ghost lb-slides-btn">${esc(t('Send to Slides'))}</button>
+        <button type="button" class="lb-btn lb-btn-ghost lb-notes-btn">${esc(t('Send to Notes'))}</button>
       </div>
       <button type="button" class="lb-chip lb-star${b.favorite ? ' on' : ''}" aria-pressed="${b.favorite}">${ICONS.star}<span>${esc(b.favorite ? t('A favourite') : t('Mark as a favourite'))}</span></button>
       ${b.notes ? `<p class="lb-notes">${esc(b.notes)}</p>` : ''}
@@ -251,6 +255,14 @@ async function openBook(id) {
   $('.lb-listen', body)?.addEventListener('click', () => api.close('listen'));
   $('.lb-card-btn', body).addEventListener('click', () => api.close('card'));
   $('.lb-talk-btn', body).addEventListener('click', () => api.close('talk'));
+  // Send to Slides (src/site/catalog.js): one book slide; Slides opens in a new tab and asks which deck
+  $('.lb-slides-btn', body).addEventListener('click', () => {
+    sendTo('slides', () => toParcel({ kind: 'book', id: b.id }, 'book')).then(() => api.close(null)).catch(() => toast(t('The slides couldn’t be made. Please try again.')));
+  });
+  // Send to Notes: a new Notes page with the book's title, author, cover and facts
+  $('.lb-notes-btn', body).addEventListener('click', () => {
+    sendTo('notes', () => toParcel({ kind: 'book', id: b.id }, 'book')).then(() => api.close(null)).catch(() => toast(t('Couldn’t send it. Try again.')));
+  });
   $('.lb-audio-add', body)?.addEventListener('click', () => api.close('audio-files'));
   $('.lb-audio-folder', body)?.addEventListener('click', () => api.close('audio-folder'));
   $('.lb-audio-drive', body)?.addEventListener('click', () => api.close('audio-drive'));
@@ -419,15 +431,27 @@ function addBook(start = '') {
 const fromLookup = r => fixBook({ title: r.title, subtitle: r.subtitle, authors: r.authors, isbn: r.isbn, publisher: r.publisher, year: r.year, pages: r.pages, genres: genresFrom(r.subjects || []), copies: 1 });
 
 // The form for a new or changed book. opts: { isNew, coverId } (a cover to download from Open Library)
+// Small Pixel art made big enough for a cover, each pixel a sharp square
+async function pixelsUp(blob, size = 600) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.max(1, Math.floor(size / Math.max(bmp.width, bmp.height)));
+  const c = document.createElement('canvas');
+  c.width = bmp.width * k; c.height = bmp.height * k;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('too-big'))), 'image/png'));
+}
 async function editBook(book, { isNew = false, coverId = null } = {}) {
   const b = fixBook(book);
-  let photo = null, dropCover = false;
+  let photo = null, dropCover = false, photoP = null;
   const levels = [...new Set(state.books.map(x => x.level).filter(Boolean))].sort(cmp);
   const genres = [...new Set([...GENRES.map(([g]) => genreWord(g)), ...state.books.flatMap(x => x.genres.map(genreWord))])].sort(cmp);
   const body = el('form', { class: 'lb-edit', novalidate: true }, `
     <div class="lb-edit-cover">
       <div class="lb-edit-pic">${coverHTML(b, true)}</div>
       <button type="button" class="lb-btn lb-btn-ghost lb-photo">${ICONS.camera}<span>${esc(t('Photo of the cover'))}</span></button>
+      <button type="button" class="lb-btn lb-btn-ghost lb-grab">${esc(t('From ClassMap…'))}</button>
       <button type="button" class="lb-link-btn lb-photo-off"${b.cover || coverId ? '' : ' hidden'}>${esc(t('No picture'))}</button>
       ${coverId ? `<p class="lb-hint">${esc(t('The cover comes from Open Library.'))}</p>` : ''}
     </div>
@@ -480,6 +504,19 @@ async function editBook(book, { isNew = false, coverId = null } = {}) {
     try { photo = await shrinkImage(f); dropCover = false; showPic(URL.createObjectURL(photo)); $('.lb-photo-off', body).hidden = false; }
     catch { toast(t('That picture couldn’t be opened.')); }
   });
+  // From ClassMap (src/site/grab.js): Pixel art (made bigger, pixels kept sharp) or a seating chart as the cover
+  $('.lb-grab', body).addEventListener('click', async () => {
+    const { grabFrom } = await import('../site/grab.js');
+    const r = await grabFrom({ apps: ['pixel', 'seating'], kinds: ['art', 'chart'] });
+    if (!r) return;
+    // Save waits for it, in case it's tapped while the picture is still being made
+    photoP = (async () => {
+      try { photo = await shrinkImage(r.parcel.pixel ? await pixelsUp(r.parcel.blob) : r.parcel.blob); dropCover = false; showPic(URL.createObjectURL(photo)); $('.lb-photo-off', body).hidden = false; }
+      catch { toast(t('That picture couldn’t be opened.')); }
+    })();
+    await photoP;
+    photoP = null;
+  });
   $('.lb-photo-off', body).addEventListener('click', e => { photo = null; olCover = null; dropCover = true; showPic(''); e.currentTarget.hidden = true; });
   // the drawn cover follows the title as it's typed
   const f = name => body.elements[name];
@@ -516,6 +553,7 @@ async function editBook(book, { isNew = false, coverId = null } = {}) {
       const dupe = isbnRaw && state.books.find(x => x.id !== b.id && isbn13(x.isbn) === isbn13(isbnRaw));
       if (dupe) { err.textContent = t('“{}” already has this ISBN.', dupe.title); $('.lb-more-fields', body).open = true; return false; }
       $$('.lb-btn', ov).forEach(x => (x.disabled = true));
+      if (photoP) await photoP;
       let cover = dropCover ? null : b.cover;
       if (olP && !photo && !dropCover && !olCover) await Promise.race([olP, new Promise(r => setTimeout(r, 6000))]);
       if (photo) cover = await saveCover(photo);
@@ -609,11 +647,20 @@ async function restoreBackup() {
 // ── start ──
 // Show the class shelf in `box`. ClassMap Library calls this each time the Class shelf opens,
 // and receiveCode() for a Send & receive link (classmap.dev/library/#receive=…).
+let shelfReady = null;
+const shelfLoaded = new Promise(res => { shelfReady = res; });
 export async function mountClassroom(box) {
   main = box;
   main.classList.add('lb-main');
   document.documentElement.lang = getLang();
   await load();
+  shelfReady();
+}
+// a book from Recent in the app bar (classmap.dev/library/#book=…)
+export async function showBook(id) {
+  await shelfLoaded;
+  if (state.books.some(b => b.id === id)) openBook(id);
+  else { forgetRecent('library', id); toast(t('That book isn’t on this device anymore.')); }
 }
 export const receiveCode = code => receiveLibrary(code);
 export function unmountClassroom(box) { if (main === box) main = null; }

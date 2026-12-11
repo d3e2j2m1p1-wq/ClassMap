@@ -72,7 +72,7 @@ export async function pickIllustration() {
   } catch { toast(t("Couldn't load that picture. Check the connection and try again.")); return null; }
 }
 
-// ── Pixel art from the Pixel gallery on this device → a picture (animated ones become a GIF) ──
+// ── Pixel art from the Pixel gallery on this device → a picture (animated ones become a GIF; Paint pictures a PNG) ──
 export async function pickPixel() {
   const db = await import('../pixel/storage/db.js');
   let arts = [];
@@ -85,20 +85,9 @@ export async function pickPixel() {
   body.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { picked = b.dataset.id; $('.sl-dialog-x', body.closest('.sl-overlay')).click(); } });
   await openDialog({ title: t('Pixel art'), body, className: 'sl-wide-dialog', actions: [{ label: t('Cancel'), value: null }] });
   if (!picked) return null;
-  const [{ finalFrame }, { encodeGIF }] = await Promise.all([import('../pixel/core/compose.js'), import('../pixel/core/gif.js')]);
-  const sp = await db.loadArtwork(picked);
-  const W = sp.width, H = sp.height;
-  let blob;
-  if (sp.frames.length > 1) {
-    const frames = sp.frames.map(f => ({ pixels: finalFrame(sp, f.id), delayMs: f.durationMs || 100 }));
-    blob = new Blob([encodeGIF(frames, W, H)], { type: 'image/gif' });
-  } else {
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(finalFrame(sp, sp.frames[0].id)), W, H), 0, 0);
-    blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  }
-  return { blob, alt: sp.name || '' };
+  // the same picture the other apps get (src/site/catalog.js): a PNG, a GIF when it moves, Paint pictures too
+  const { artBlob } = await import('../site/catalog.js');
+  try { return await artBlob(picked); } catch (e) { toast(/webgl/i.test(e?.message) ? t('Paint pictures need WebGL2, which this browser doesn’t have.') : t("Couldn't add that picture.")); return null; }
 }
 
 // ── A small editable grid (charts) ──
