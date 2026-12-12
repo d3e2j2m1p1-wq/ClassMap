@@ -7,6 +7,7 @@ import { icon } from '../ui/icons.js';
 import { getLang } from '../i18n/i18n.js';
 import { sendTo, toParcel, setChartLabels } from '../site/catalog.js';
 import { showToast, choiceDialog } from '../core/ui.js';
+import { openChartMenu } from './phoneHome.js';
 
 // "Wed, Dec 2" in the app's language (the date picker stays underneath, for changing it)
 const dayLabel = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(getLang() === 'es' ? 'es' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -71,6 +72,7 @@ export function renderTimeline(classId) {
           <button class="chart-card-del" onclick="deleteChart('${ch.id}',event)" title="Delete" aria-label="Delete chart">${icon('close', 16)}</button>
         </div>
         <div class="chart-card-body">
+          <button type="button" class="chart-card-more" aria-label="More for this chart">${'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'}</button>
           <div class="chart-card-title">${esc(ch.name || 'Untitled')}</div>
           <div class="chart-card-date-row">
             <button type="button" class="chart-date-btn" title="Change the date" data-no-i18n>${esc(dayLabel(dateVal))}</button>
@@ -92,6 +94,8 @@ export function renderTimeline(classId) {
         e.stopPropagation();
         try { dateInput.showPicker(); } catch { dateInput.focus(); }
       });
+      // phones: one ⋯ instead of the four buttons on the picture (src/landing/phoneHome.js)
+      card.querySelector('.chart-card-more').addEventListener('click', e => { e.stopPropagation(); openChartMenu(ch); });
       card.addEventListener('click', () => openChart(ch));
       cardsEl.appendChild(card);
     });

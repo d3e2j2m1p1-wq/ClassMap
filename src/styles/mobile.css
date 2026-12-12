@@ -191,3 +191,67 @@ body.presenting .zoom-bar { display: none; }
   .landing-body { overflow: visible; min-height: 0; flex: none; }
   .landing-classes, .landing-detail { max-height: none; min-height: 340px; }
 }
+
+/* ═══ Seating's home screen on phones (src/landing/phoneHome.js), once there is a class ═══
+   The classes slide in from the left; the class's header is one slim row (☰ 6C · ⋯ · ＋ New chart);
+   Charts / Roster / Rules / Tools are the tab bar at the bottom; a chart card has one ⋯. */
+.ph-lists-btn, .ph-class-more, .chart-card-more, .ph-lists-shade { display: none; }
+@media (max-width: 760px) {
+  body.ph-home-tabs:has(#landing-page:not(.hidden)) { --ph-above-tabs: calc(var(--ph-tabs) + var(--ph-safe-b)); }
+
+  /* the classes: a panel from the left */
+  #landing-page:not(.no-classes) .landing-classes {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 140; width: min(84vw, 330px); max-height: none !important;
+    display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-right: 2px solid var(--line) !important; border-bottom: 0; box-shadow: 8px 0 30px rgba(20, 30, 40, 0.22);
+    transform: translateX(-105%); visibility: hidden; transition: transform 0.3s var(--ph-ease), visibility 0s 0.3s;
+  }
+  body.ph-lists-open #landing-page:not(.no-classes) .landing-classes { transform: none; visibility: visible; transition: transform 0.3s var(--ph-ease); }
+  #landing-page:not(.no-classes) .landing-classes .class-list { flex: 0 1 auto; }
+  #landing-page:not(.no-classes) .landing-classes .class-item { min-height: 48px; }
+  #landing-page:not(.no-classes) .landing-classes .class-item-del { min-width: 44px; min-height: 44px; }
+  #landing-page:not(.no-classes) .landing-classes .add-class-form .btn { min-height: 44px; }
+  #landing-page:not(.no-classes) .landing-classes .add-class-input { font-size: 16px; min-height: 44px; }
+  body.ph-lists-open .ph-lists-shade { display: block; position: fixed; inset: 0; z-index: 135; background: rgba(20, 24, 30, 0.38); }
+
+  /* the class's header: ☰ 6C · ⋯ · ＋ New chart */
+  body.ph-home-tabs .landing-detail-header { flex-wrap: nowrap; gap: 6px; padding: 8px 10px; height: auto; }
+  body.ph-home-tabs .landing-detail-classname, body.ph-home-tabs .landing-detail-header .ld-send { display: none; }
+  body.ph-home-tabs .ph-lists-btn {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 44px; padding: 0 12px 0 8px;
+    border: 2px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-weight: 800; font-size: 1.05rem; cursor: pointer;
+  }
+  .ph-lists-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.ph-home-tabs .ph-class-more {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px;
+    border: 2px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer;
+  }
+  body.ph-home-tabs .landing-detail-header .btn-primary { flex: none; min-height: 44px; }
+
+  /* the tabs: at the bottom (the kit's tab bar); the panels end above it */
+  body.ph-home-tabs .landing-detail-tabs.ph-tabbar { margin: 0; gap: 0; }
+  body.ph-home-tabs .ld-tab.ph-tab { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+  body.ph-home-tabs .ld-tab.ph-tab .ic, body.ph-home-tabs .ld-tab.ph-tab svg { width: 22px; height: 22px; margin: 0; }
+  body.ph-home-tabs .ld-panel { padding-bottom: calc(var(--ph-tabs) + var(--ph-safe-b) + 16px); }
+  body.ph-home-tabs .toast, body.ph-home-tabs .cm-undo-toast, body.ph-home-tabs .cm-undo-toast.show { bottom: calc(var(--ph-above-tabs) + 12px); }
+  body.ph-home-tabs .share-card { bottom: calc(var(--ph-above-tabs) + 10px); }
+  body.ph-lists-open .share-card, body:has(.ph-sheet) .share-card { display: none; }   /* it sits above everything */
+
+  /* Ask ClassMap is in ⚙ (and in ⋯) on the home screen; the bubble stays out of the way */
+  body:has(#landing-page:not(.hidden)) .ai-bubble { display: none; }
+
+  /* a chart card: one ⋯ instead of four buttons on its picture */
+  .chart-card .chart-card-tools { display: none; }
+  .chart-card-body { position: relative; }
+  .chart-card .chart-card-more {
+    display: grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 44px; height: 44px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--text2, var(--text)); cursor: pointer;
+  }
+  .chart-card-title { padding-right: 44px; }
+  .chart-card .chart-date-btn { min-height: 36px; }
+  .chart-card .chart-date-input { font-size: 16px; }    /* Safari zooms into a smaller one when it gets focus */
+  .ph-home-menu .ph-row-ic { width: 24px; text-align: center; font-size: 1.05rem; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { #landing-page .landing-classes { transition: none !important; } }
+html[data-calm] #landing-page .landing-classes { transition: none !important; }

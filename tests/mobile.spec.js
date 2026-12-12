@@ -101,12 +101,12 @@ test.describe('on a phone', () => {
     await expect(page.locator('#classSidePanel')).toBeHidden();                   // closed: only the Auto-Assign line stays
   });
 
-  test('toasts sit above the helper button', async ({ page }) => {
+  test('toasts sit on screen, and the helper bubble is in ⚙ on the home screen (nothing to cover)', async ({ page }) => {
     await open(page);
     await page.evaluate(() => window.__cm.showToast('Saved'));
     const t = await page.locator('.toast.show').boundingBox();
-    const b = await page.locator('.ai-bubble').boundingBox();
-    expect(t.y + t.height).toBeLessThanOrEqual(b.y + 2);
+    expect(t.y + t.height).toBeLessThanOrEqual(844);
+    await expect(page.locator('.ai-bubble')).toBeHidden();
   });
 });
 

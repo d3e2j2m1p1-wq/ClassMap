@@ -17,13 +17,22 @@ async function newDeck(page, name = 'Scores') {
   await page.fill('.sl-nd-name', name);
   await page.click('.sl-format[data-f="slides16"]');
   await page.click('.sl-dialog .sl-btn-primary');
-  await expect(page.locator('#editor')).toBeVisible();
+  await opened(page);
   return deckId(page);
+}
+// A new deck puts the cursor in its title 50 ms after it opens (main.js). Wait for that, or on a fast
+// computer it lands in the middle of what the test types next (Insert's search, a table cell).
+async function opened(page) {
+  await expect(page.locator('#editor')).toBeVisible();
+  await expect(page.locator('.sl-stage .ProseMirror-focused')).toHaveCount(1);
 }
 async function insert(page, what) {
   await page.click('[data-a="insert"]');
-  await page.keyboard.type(what);
-  await page.keyboard.press('Enter');
+  const q = page.locator('.sl-palette-q');
+  await q.fill(what);
+  await expect(page.locator('.sl-palette-list [role="option"]').first()).toBeVisible();
+  await q.press('Enter');
+  if (/^tab/.test(what)) await expect(cell(page, 0, 0)).toBeFocused();      // typing goes into the first cell
 }
 // a table of scores, typed cell by cell (Tab adds rows at the end)
 async function scoreTable(page, extra = []) {
@@ -230,10 +239,8 @@ test('Spanish: formula names, the table toolbar and the chart window', async ({ 
   await page.fill('.sl-nd-name', 'Notas');
   await page.click('.sl-format[data-f="slides16"]');
   await page.click('.sl-dialog .sl-btn-primary');
-  await expect(page.locator('#editor')).toBeVisible();
-  await page.click('[data-a="insert"]');
-  await page.keyboard.type('tabla');
-  await page.keyboard.press('Enter');
+  await opened(page);
+  await insert(page, 'tabla');
   for (const v of ['Nombre', 'Nota', '', 'Ana', '7', '', 'Ben', '9', '', 'Media', '=PROMEDIO(B2;B3)']) { await page.keyboard.type(v); await page.keyboard.press('Tab'); }
   await expect(cell(page, 3, 1)).toHaveText('8');
   await expect(page.locator('[data-a="table-sum"]')).toContainText('Suma');

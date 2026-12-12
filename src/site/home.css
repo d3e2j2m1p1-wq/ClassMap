@@ -186,3 +186,15 @@ html[data-season] .s-out, html[data-season="october"] .s-out-oct { display: none
   .pn-dots button::before { content: ''; width: 9px; height: 9px; border-radius: 5px; background: var(--line); transition: width 0.25s, background 0.25s; }
   .pn-dots button[aria-current="true"]::before { width: 24px; background: var(--btn); }
 }
+
+/* Phones: the privacy diagram stays one row (Our servers ✕ — This device → Your Google Drive), as on
+   a computer, only smaller. Stacked, its arrows pointed at nothing. */
+@media (max-width: 760px) {
+  .flow { flex-wrap: nowrap; align-items: flex-start; gap: 4px; padding: 20px 8px; }
+  .node { width: auto; flex: 1 1 0; min-width: 0; gap: 6px; }
+  .node span { width: 56px; height: 56px; border-radius: 17px; }
+  .node span svg { width: 28px; height: 28px; }
+  .node b { font-size: 0.8rem; line-height: 1.2; }
+  .node small { font-size: 0.72rem; }
+  .flow .arrow { flex: none; width: 30px; height: auto; margin-top: 23px; }
+}

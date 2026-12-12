@@ -73,6 +73,18 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   expect(errors).toEqual([]);
 });
 
+test('home: the privacy diagram stays one row (servers ✕ — this device → Drive)', async ({ page }) => {
+  await seen(page);
+  await page.goto('/');
+  const flow = page.locator('.flow');
+  await flow.scrollIntoViewIfNeeded();
+  const boxes = await flow.locator(':scope > *').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }));
+  expect(boxes).toHaveLength(5);
+  for (let i = 1; i < 5; i++) expect(boxes[i].x).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].w - 1);   // left to right
+  expect(Math.max(...boxes.map(b => b.y)) - Math.min(...boxes.map(b => b.y))).toBeLessThan(40);               // one row
+  expect(await noSideways(page)).toBe(true);
+});
+
 test('home: the top bar slims while scrolling down; the back-to-top wren only shows going up', async ({ page }) => {
   const errors = watch(page);
   await seen(page);

@@ -79,16 +79,14 @@ test('the language switch is the same in every app and they all follow it', asyn
   expect(await page.evaluate(() => localStorage.getItem('cm-lang'))).toBe('en');
 });
 
-test('Seating on a phone: the helper bubble no longer covers the Add button', async ({ browser }) => {
+test('Seating on a phone: the helper bubble is in ⚙ on the home screen, so it covers nothing', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
   await open(page, '/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  const bubble = await page.locator('.ai-bubble').boundingBox();
-  const add = page.locator('#newClassInput + button');
-  await add.scrollIntoViewIfNeeded();
-  const box = await add.boundingBox();
-  const bubble2 = await page.locator('.ai-bubble').boundingBox();
-  expect(overlap(bubble2, box), JSON.stringify({ bubble2, box })).toBe(false);
+  await expect(page.locator('.ai-bubble')).toBeHidden();
+  await page.locator('#homeMore .gear-btn').click();
+  await page.locator('.home-more-menu button', { hasText: 'Ask ClassMap' }).click();
+  await expect(page.locator('.ai-panel')).toBeVisible();
   await ctx.close();
 });

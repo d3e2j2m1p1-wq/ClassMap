@@ -51,6 +51,7 @@ import { closeMoreMenu, switchPanel, toggleMoreMenu } from './editor/panels.js';
 import { initPrint, openPresent, printChart, saveChartPicture } from './editor/present.js';
 import { initIcons } from './ui/icons.js';
 import { renderTimeline, chartToSlides } from './landing/charts.js';
+import { initPhoneHome } from './landing/phoneHome.js';
 import { forgetRecent } from './site/catalog.js';
 import { initThemes } from './ui/themes.js';
 import { initUndo, redo, undo } from './editor/undo.js';
@@ -202,6 +203,7 @@ enhanceTabBar(document.querySelector('header .tab-bar'), { tabSelector: '.tab-bt
 watchKeyboard();
 swipeSheet(document.querySelector('#assignFloatPanel .assign-float-header'), { up: () => setAssignPanel(true), down: () => setAssignPanel(false) });
 initPhoneSeats();   // phones: tapping a seat opens a sheet to seat, move or unseat someone
+initPhoneHome();    // phones: the home screen's classes panel, slim header and tabs at the bottom
 initThemes();       // the colour theme from Make it yours (also in ⚙ on the home page)
 initLanguage();     // English or Spanish (🌐 on the home page)
 langButtons();
