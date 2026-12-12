@@ -17,6 +17,10 @@
 import { mountDrivePill } from './gpill.js';
 import { listRecent, clearRecent, recentHref } from './catalog.js';
 
+// One menu open at a time across the page: a menu says when it opens; the others close.
+export const MENU_EVENT = 'cm-menu-open';
+export const menuOpened = who => document.dispatchEvent(new CustomEvent(MENU_EVENT, { detail: who }));
+
 const APPS = [
   { id: 'seating', href: '/app/', en: 'Seating charts', es: 'Mapas de asientos' },
   { id: 'notes', href: '/notes/', en: 'Notes', es: 'Notas' },
@@ -81,6 +85,7 @@ export function mountAppBar(el, { app, lang = true, onLang, drive = false } = {}
     const showRecent = open => {
       recentOpen = open; rpop.hidden = !open; rbtn.setAttribute('aria-expanded', String(open));
       if (!open) return;
+      menuOpened(el);
       const list = listRecent();
       rpop.innerHTML = `<p class="cm-bar-rhead">${s.recent}</p>` + (list.length
         ? list.map(r => recentLink(r, L, s)).join('') + `<button type="button" role="menuitem" class="cm-bar-rclear">${s.clear}</button>`
@@ -92,7 +97,7 @@ export function mountAppBar(el, { app, lang = true, onLang, drive = false } = {}
       const list = listRecent().slice(0, 5), box = pop.querySelector('.cm-bar-pop-recent');
       box.innerHTML = list.length ? `<p class="cm-bar-rhead">${s.recent}</p>${list.map(r => recentLink(r, L, s)).join('')}` : '';
     };
-    const show = open => { menuOpen = open; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) { fillPopRecent(); showRecent(false); } };
+    const show = open => { menuOpen = open; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) { fillPopRecent(); showRecent(false); menuOpened(el); } };
     btn.addEventListener('click', e => { e.stopPropagation(); show(!menuOpen); if (menuOpen) pop.querySelector('a')?.focus(); });
     pop.addEventListener('keydown', e => { if (e.key === 'Escape') { show(false); btn.focus(); } });
     rbtn.addEventListener('click', e => { e.stopPropagation(); if (menuOpen) show(false); showRecent(!recentOpen); if (recentOpen) (rpop.querySelector('a, button') || rpop).focus(); });
@@ -116,8 +121,7 @@ export function mountAppBar(el, { app, lang = true, onLang, drive = false } = {}
     el.querySelector('.cm-bar-lang')?.addEventListener('click', switchLang);
     el.querySelector('.cm-bar-pop-lang')?.addEventListener('click', switchLang);
   };
-  document.addEventListener('click', e => {
-    if ((!menuOpen && !recentOpen) || el.contains(e.target)) return;
+  const closeAll = () => {
     menuOpen = recentOpen = false;
     const pop = el.querySelector('.cm-bar-pop'), btn = el.querySelector('.cm-bar-menu-btn');
     if (pop) pop.hidden = true;
@@ -125,7 +129,10 @@ export function mountAppBar(el, { app, lang = true, onLang, drive = false } = {}
     const rpop = el.querySelector('.cm-bar-rpop'), rbtn = el.querySelector('.cm-bar-recent');
     if (rpop) rpop.hidden = true;
     rbtn?.setAttribute('aria-expanded', 'false');
-  });
+  };
+  document.addEventListener('click', e => { if ((menuOpen || recentOpen) && !el.contains(e.target)) closeAll(); });
+  // another menu opened (Seating's ⚙, say, which keeps its click to itself): close ours
+  document.addEventListener(MENU_EVENT, e => { if (e.detail !== el && (menuOpen || recentOpen)) closeAll(); });
   paint();
   return { repaint: paint };
 }

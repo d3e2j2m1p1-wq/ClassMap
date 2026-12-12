@@ -255,3 +255,17 @@ body.presenting .zoom-bar { display: none; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { #landing-page .landing-classes { transition: none !important; } }
 html[data-calm] #landing-page .landing-classes { transition: none !important; }
+
+/* Phones: Seating's ⚙ menu comes up from the bottom, full width (it ran off the right edge) */
+@media (max-width: 760px) {
+  .home-more-menu {
+    position: fixed !important; left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + var(--ph-above-tabs)) !important;
+    width: auto !important; min-width: 0 !important; max-width: none !important;
+    max-height: calc(100vh - 90px - var(--ph-above-tabs)); max-height: calc(100dvh - 90px - var(--ph-above-tabs)); overflow-y: auto; overscroll-behavior: contain;
+    z-index: 2000 !important; border-radius: 22px !important; padding: 8px !important;
+  }
+  .home-more-menu > button, .home-more-menu > a { min-height: 48px; }
+  .home-more-menu .hm-themes { min-height: 48px; }
+  /* the "send it" card sits above everything: it steps aside while a menu is open */
+  body:has(.home-more-menu:not([hidden])) .share-card, body:has(.cm-bar-pop:not([hidden])) .share-card, body:has(.cm-bar-rpop:not([hidden])) .share-card { display: none; }
+}

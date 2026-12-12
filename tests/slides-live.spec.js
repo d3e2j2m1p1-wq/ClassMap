@@ -164,9 +164,21 @@ test('play by itself: every slide for its time, steps too, then round again', as
   const count = page.locator('.sl-present-count');
   await expect(count).toHaveText('1 of 3');
   await expect(page.locator('.sl-present')).toHaveClass(/auto/);
-  await expect(count).toHaveText('2 of 3', { timeout: 4500 });
-  await expect(count).toHaveText('3 of 3', { timeout: 2500 });                  // its own 1 s
-  await expect(count).toHaveText('1 of 3', { timeout: 4500 });                  // and round again
+  // Slide 2 is up for only 1 s: checking now and then can miss it, so the page writes down each change
+  await page.evaluate(() => {
+    const el = document.querySelector('.sl-present-count');
+    window.__seen = [[el.textContent, performance.now()]];
+    new MutationObserver(() => { const last = window.__seen.at(-1); if (last[0] !== el.textContent) window.__seen.push([el.textContent, performance.now()]); })
+      .observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  await expect.poll(() => page.evaluate(() => window.__seen.map(s => s[0]).join('|')), { timeout: 12000 })
+    .toContain('1 of 3|2 of 3|3 of 3|1 of 3');                                   // every slide, then round again
+  const seen = await page.evaluate(() => window.__seen);
+  const at = n => seen.findIndex(s => s[0] === n);
+  const secs = (a, b) => (seen[b][1] - seen[a][1]) / 1000;
+  expect(secs(at('2 of 3'), at('3 of 3'))).toBeGreaterThan(0.6);                // slide 2: its own 1 s
+  expect(secs(at('2 of 3'), at('3 of 3'))).toBeLessThan(2.2);
+  expect(secs(at('3 of 3'), at('3 of 3') + 1)).toBeGreaterThan(2.4);             // slide 3: the 3 s for all
   await page.keyboard.press('Escape');
   await expect(page.locator('.sl-present')).toHaveCount(0);
   expect(errors).toEqual([]);

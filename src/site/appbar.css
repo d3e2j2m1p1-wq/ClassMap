@@ -59,6 +59,7 @@
 .cm-bar-rpop[hidden] { display: none; }
 .cm-bar-rpop:focus { outline: none; }
 .cm-bar-rhead { margin: 6px 10px 4px; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; }
+.cm-bar-pop .cm-bar-rhead { color: #2b2118; }   /* in the apps menu (cream), not the bar's white */
 .cm-bar-ritem { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; color: #2b2118 !important; text-decoration: none;
   text-transform: none !important; letter-spacing: 0 !important; }
 .cm-bar-ritem small { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0a6c7c; }
@@ -74,3 +75,19 @@
   .cm-bar-recentwrap { display: none; }
   .cm-bar-pop-recent { display: flex; }
 }
+
+/* Phones (760 px wide or less): the apps menu and Recent come up from the bottom, full width, so
+   they never run off the side of the screen; every row is 44 px to tap. */
+@media (max-width: 760px) {
+  .cm-bar-pop, .cm-bar-rpop {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--ph-above-tabs, env(safe-area-inset-bottom, 0px)));   /* above a tab bar */
+    width: auto; min-width: 0; max-width: none; max-height: calc(100vh - 90px - var(--ph-above-tabs, 0px)); max-height: calc(100dvh - 90px - var(--ph-above-tabs, 0px));
+    overflow-y: auto; overscroll-behavior: contain;
+    z-index: 2000; border-radius: 22px; padding: 8px; animation: cm-bar-rise 0.26s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .cm-bar-pop a, .cm-bar-pop-lang, .cm-bar-rpop a, .cm-bar-rpop button { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  .cm-bar-pop-lang { flex-direction: row; justify-content: flex-start; }
+  @keyframes cm-bar-rise { from { transform: translateY(24px); opacity: 0; } }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .cm-bar-pop, .cm-bar-rpop { animation: none; } }
+html[data-calm] .cm-bar-pop, html[data-calm] .cm-bar-rpop { animation: none; }

@@ -277,6 +277,8 @@ try {
   initAssistant();       // Ask ClassMap (lower right)
   // index.html shows a "couldn't start" screen if this line is never reached
   window.__classmapStarted = true;
+  // started late (a slow phone, a busy computer): the "didn't start" screen may already be up. Take it down.
+  const bootFail = document.getElementById('bootFail'); if (bootFail) bootFail.style.display = 'none';
 })();
 
 // ── PWA: Register real service worker ──

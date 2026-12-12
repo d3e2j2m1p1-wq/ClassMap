@@ -1,5 +1,8 @@
 // Home header "⋯ More" menu (Back up, Import, Name list)
+import { MENU_EVENT, menuOpened } from '../site/appbar.js';
 const box = () => document.getElementById('homeMore');
+// one menu at a time: the apps menu opening closes this one, and this one opening closes it
+document.addEventListener(MENU_EVENT, e => { if (e.detail !== 'homeMore') closeHomeMore(); });
 
 export function closeHomeMore() {
   const b = box(); if (!b) return;
@@ -16,6 +19,7 @@ export function toggleHomeMore(e) {
   const menu = box().querySelector('.home-more-menu');
   if (!menu.hidden) { closeHomeMore(); return; }
   menu.hidden = false;
+  menuOpened('homeMore');
   box().querySelector('[aria-haspopup]').setAttribute('aria-expanded', 'true');
   menu.querySelector('button')?.focus();
   document.addEventListener('pointerdown', outside, true);
