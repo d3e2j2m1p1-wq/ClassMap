@@ -172,22 +172,27 @@ export function toggleTableToolMenu(e) {
   dd.classList.toggle('open', open);
   if (open) {
     renderTableToolMenu();
-    const menu = dd.querySelector('.tool-menu');
-    if (innerWidth <= 760) {
-      const r = dd.getBoundingClientRect();
-      Object.assign(menu.style, { position: 'fixed', top: r.bottom + 'px', left: Math.max(8, Math.min(r.left, innerWidth - 268)) + 'px' });
-    } else Object.assign(menu.style, { position: '', top: '', left: '' });
+    const menu = dd.querySelector('.tool-menu') || document.querySelector('.tool-menu.ph-moved');
+    // phones: the menu is a sheet at the bottom (src/styles/mobile.css). The toolbar it lives in
+    // scrolls sideways and clips what opens inside it, so the menu steps out to the page while open.
+    if (innerWidth <= 760) { menu.classList.add('ph-moved'); document.body.appendChild(menu); }
+    else Object.assign(menu.style, { position: '', top: '', left: '' });
     const outside = ev => {
-      if (dd.contains(ev.target)) return;
-      dd.classList.remove('open');
+      if (dd.contains(ev.target) || menu.contains(ev.target)) return;
+      closeTableToolMenu();
       document.removeEventListener('pointerdown', outside, true);
     };
     document.addEventListener('pointerdown', outside, true);
-  }
+  } else putMenuBack(dd);
+}
+function putMenuBack(dd) {
+  const moved = document.querySelector('.tool-menu.ph-moved');
+  if (moved) { moved.classList.remove('ph-moved'); dd.appendChild(moved); }
 }
 export function closeTableToolMenu() {
   const dd = document.getElementById('tableToolDD');
   dd.classList.remove('open');
+  putMenuBack(dd);
   if (window.matchMedia('(hover: hover)').matches) dd.classList.add('suppress');   // hide until the mouse leaves
 }
 

@@ -72,6 +72,7 @@ import { buildDeck, outlineFor } from './wizard.js';
 import { TYPES, DEFAULTS } from './wizard-data.js';
 import { presenterView } from './presenter.js';
 import { phoneClicker } from './clicker.js';
+import { closePhoneSheets } from './phone.js';
 import { initEditor, openDeck, closeDeck, undo, redo, setTitle, deckMenu, startPresenting, flush, focusTitle, shareDeck, shareHooks, attachTogether, applyParcel } from './editor.js';
 import { sendDeck, receiveDeck } from './send.js';
 import { driveReady, pickerReady } from './drive.js';
@@ -150,6 +151,7 @@ async function openRoute(id, { fresh = false } = {}) {
 }
 async function showGallery(replace) {
   opening = null;
+  closePhoneSheets();      // a phone's Slides or Notes sheet holds part of the editor: put it back first
   await closeDeck();
   document.body.classList.remove('sl-editing');
   editor.hidden = true; gallery.hidden = false;

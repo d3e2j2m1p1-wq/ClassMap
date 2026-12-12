@@ -6,7 +6,7 @@
 //  with a click or tap stays awake until another one wakes (or Esc). One awake at a time.
 //  Nothing you do here is saved or sent anywhere.
 // ═══════════════════════════════════════════════
-import { startShell, calm } from './shell.js';
+import { startShell, calm, t } from './shell.js';
 import { mountSeating } from './demos/seating.js';
 import { mountNotes } from './demos/notes.js';
 import { mountSlides } from './demos/slides.js';
@@ -16,7 +16,14 @@ import { mountPixel } from './demos/pixel.js';
 startShell();
 
 const MOUNT = { seating: h => mountSeating(h, { tutorial: true }), notes: mountNotes, slides: mountSlides, library: mountLibrary, pixel: mountPixel };
-for (const host of document.querySelectorAll('.demo-host')) MOUNT[host.dataset.demo]?.(host);
+// On a phone the page is a grid of app tiles and a demo only starts when its tile is opened (below);
+// on a computer every window is running from the start.
+const phoneQ = matchMedia('(max-width: 760px)');
+const mounted = new WeakSet();
+const mount = host => { if (host && !mounted.has(host)) { mounted.add(host); MOUNT[host.dataset.demo]?.(host); } };
+const mountAll = () => document.querySelectorAll('.demo-host').forEach(mount);
+if (!phoneQ.matches) mountAll();
+phoneQ.addEventListener?.('change', () => { if (!phoneQ.matches) { closeTile(true); mountAll(); } });
 
 const cards = [...document.querySelectorAll('.ac')];
 let live = null, byTap = false, enterT = 0, leaveT = 0;
@@ -85,7 +92,53 @@ if (grid && 'IntersectionObserver' in window && !calm()) {
   io.observe(grid);
 }
 
-// apps/#notes (from "Try it" on the home page) opens with that window awake
-const fromHash = () => { const c = cards.find(x => '#' + x.id === location.hash); if (c && !c.classList.contains('ac-seating')) wake(c, false, true); };
+// ── phones (plan batch P6, hub and spoke): each app is a tile; "Try it here" (or a tap on the tile)
+//    opens its demo full screen, with ✕ to go back to the tiles. The phone's Back does the same.
+let open = null;
+function openTile(card, push = true) {
+  if (open === card) return;
+  if (open) closeTile(true);
+  mount(card.querySelector('.demo-host'));
+  open = card;
+  card.classList.add('ph-open');
+  document.body.classList.add('ph-demo-open');
+  wake(card, false, true);
+  if (push) history.pushState({ demo: card.id }, '', '#' + card.id);
+  card.querySelector('.ac-ph-close')?.focus({ preventScroll: true });
+}
+function closeTile(quiet = false) {
+  const card = open; if (!card) return;
+  open = null;
+  card.classList.remove('ph-open');
+  document.body.classList.remove('ph-demo-open');
+  sleep(card, false);
+  if (quiet) return;
+  if (history.state?.demo === card.id) history.back();                       // undo our own step
+  else if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  card.scrollIntoView({ block: 'nearest' });
+  card.querySelector('.ac-ph-try')?.focus({ preventScroll: true });
+}
+addEventListener('popstate', () => { if (open && history.state?.demo !== open.id) closeTile(true); });
+for (const card of cards) {
+  const head = card.querySelector('.ac-head');
+  const name = card.querySelector('.ac-title h2 span')?.textContent.trim() || card.id;
+  head.insertAdjacentHTML('beforeend',
+    `<button type="button" class="ac-ph-try">${t('tryHere')}</button>` +
+    `<button type="button" class="ac-ph-close" aria-label="${t('close')}">×</button>`);
+  head.querySelector('.ac-ph-try').setAttribute('aria-label', `${t('tryHere')}: ${name}`);
+  head.querySelector('.ac-ph-try').addEventListener('click', () => openTile(card));
+  head.querySelector('.ac-ph-close').addEventListener('click', () => closeTile());
+  // the whole tile opens it too (but not its Open link)
+  card.addEventListener('click', e => { if (phoneQ.matches && !open && !e.target.closest('a, button')) openTile(card); });
+  card.addEventListener('keydown', e => { if (e.key === 'Escape' && open === card) closeTile(); });
+}
+
+// apps/#notes (from "Try it" on the home page) opens with that window awake (on a phone: full screen)
+const fromHash = () => {
+  const c = cards.find(x => '#' + x.id === location.hash);
+  if (!c) return;
+  if (phoneQ.matches) openTile(c, false);
+  else if (!c.classList.contains('ac-seating')) wake(c, false, true);
+};
 addEventListener('hashchange', fromHash);
 fromHash();

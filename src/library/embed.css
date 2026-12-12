@@ -28,3 +28,20 @@
 .lb-dialog { border-radius: 28px !important; }
 .lb-overlay { background: rgba(3, 22, 26, 0.38) !important; }
 .lb-dialog input, .lb-dialog select, .lb-dialog textarea { background: var(--bg-surface-variant); border-color: var(--border-subtle); color: var(--text-primary); }
+
+/* ═══ Phones (plan batch P5): Library's windows (a book, Check out, Add a book…) open as sheets from
+   the bottom, like the other apps; buttons are 44 px to tap. ═══ */
+@media (max-width: 760px) {
+  .lb-overlay { place-items: end center; padding: 0; }
+  .lb-dialog {
+    width: 100%; max-height: calc(100dvh - 24px); border-radius: 26px 26px 0 0 !important; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px); animation: lb-rise 0.28s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .lb-dialog::before { content: ''; display: block; width: 38px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--border-subtle, rgba(0, 0, 0, 0.18)); }
+  .lb-dialog .lb-btn, .lb-dialog button.lb-name, .lb-dialog select { min-height: 44px; }
+  .lb-dialog .lb-dialog-head button, .lb-dialog .lb-icon-btn { min-width: 44px; min-height: 44px; }
+  .lb-dialog .lb-chip { min-height: 44px; }
+  @keyframes lb-rise { from { transform: translateY(100%); } }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .lb-dialog { animation: none; } }
+html[data-calm] .lb-dialog { animation: none; }

@@ -193,7 +193,7 @@ test('Spanish: the page and the demos are translated', async ({ page }) => {
   await expect(page.locator('#library .dl-head b')).toHaveText('Libros');
 });
 
-test('phone: no sideways scrolling, and a tap wakes a window', async ({ browser }) => {
+test('phone: no sideways scrolling, and Try it here opens a window full screen', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = watch(page);
@@ -204,8 +204,9 @@ test('phone: no sideways scrolling, and a tap wakes a window', async ({ browser 
     await page.waitForTimeout(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
-  await page.locator('#pixel .ac-wake').tap();
+  await page.locator('#pixel .ac-ph-try').tap();                    // on phones the apps are tiles (phone-site.spec.js)
   await expect(page.locator('#pixel')).toHaveClass(/live/);
+  await expect(page.locator('#pixel')).toHaveClass(/ph-open/);
   expect(errors).toEqual([]);
   await ctx.close();
 });

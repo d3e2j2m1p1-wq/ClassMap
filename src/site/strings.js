@@ -50,6 +50,8 @@ export const ES = {
   lookLabel: 'Apariencia', light: 'Claro', dark: 'Oscuro', system: 'Sistema',
   motionLabel: 'Movimiento', full: 'Completo', calm: 'Tranquilo', seasonLabel: 'Decoración de temporada', seasonOn: 'Sí', seasonOff: 'No', skip: 'Omitir', done: 'Listo', close: 'Cerrar',
   thClassmap: 'ClassMap', thStudio: 'Estudio', thDusk: 'Atardecer', thGrove: 'Arboleda',
+  // phones
+  moreChoices: 'Más opciones', fewerChoices: 'Menos opciones', tryHere: 'Pruébalo aquí', appCards: 'Las apps', showApp: 'Mostrar {}',
 };
 
 export const EN_ONLY = {
@@ -59,4 +61,7 @@ export const EN_ONLY = {
   lookLabel: 'Appearance', light: 'Light', dark: 'Dark', system: 'System',
   motionLabel: 'Motion', full: 'Full', calm: 'Calm', seasonLabel: 'Seasonal looks', seasonOn: 'On', seasonOff: 'Off', skip: 'Skip', done: 'Done', close: 'Close',
   thClassmap: 'ClassMap', thStudio: 'Studio', thDusk: 'Dusk', thGrove: 'Grove',
+  // phones
+  moreChoices: 'More choices', fewerChoices: 'Fewer choices', tryHere: 'Try it here', appCards: 'The apps', showApp: 'Show {}',
+  seat: 'Seating charts', notes: 'Notes', slides: 'Slides', library: 'Library', pixel: 'Pixel',
 };

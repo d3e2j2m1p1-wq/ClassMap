@@ -8,7 +8,7 @@
 //  so the page never has to be laid out again mid-scroll. Calm motion turns all of it off.
 //  Everything here runs in the browser; nothing is sent anywhere.
 // ═══════════════════════════════════════════════
-import { startShell, onFrame, kick, calm } from './shell.js';
+import { startShell, onFrame, kick, calm, t } from './shell.js';
 import { mountSeating } from './demos/seating.js';
 import { mountNotes } from './demos/notes.js';
 import { mountSlides } from './demos/slides.js';
@@ -122,6 +122,32 @@ function drawInside(y, still) {
     }
   }
   return false;
+}
+
+// ── phones: the app cards are one row you swipe; the dots under it show which card is in view and
+//    take you to a card (home.css). On a computer the row and the dots aren't there.
+const row = $('.pn-apps');
+if (row) {
+  const cards = [...row.querySelectorAll(':scope > .pn')];
+  const dots = document.createElement('div');
+  dots.className = 'pn-dots';
+  const name = c => c.querySelector('.pn-tag span[data-t]')?.textContent.trim() || c.id;
+  dots.innerHTML = cards.map((c, i) => `<button type="button" data-i="${i}" aria-label="${t('showApp').replace('{}', name(c))}"></button>`).join('');
+  row.after(dots);
+  const pos = c => c.offsetLeft - cards[0].offsetLeft;      // where a card starts in the row
+  const at = () => {
+    const x = row.scrollLeft + row.clientWidth * 0.3;
+    let i = 0; cards.forEach((c, k) => { if (pos(c) <= x) i = k; });
+    return i;
+  };
+  const paintDots = () => { const i = at(); dots.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', String(k === i))); };
+  row.addEventListener('scroll', paintDots, { passive: true });
+  dots.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const c = cards[+b.dataset.i];
+    row.scrollTo({ left: pos(c), behavior: calm() ? 'auto' : 'smooth' });
+  });
+  paintDots();
 }
 
 onFrame((y, still) => {

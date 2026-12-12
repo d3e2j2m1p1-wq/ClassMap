@@ -1505,3 +1505,59 @@ body.sl-solo > :not(#solo):not(script) { display: none !important; }
 .sl-take-deck:hover, .sl-take-deck:focus-visible { border-color: var(--line); }
 .sl-take-deck b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-take-deck small { flex-shrink: 0; color: var(--text2); font-weight: 700; }
+
+/* ═══ Phones (the phone kit, src/site/phone; plan batch P3) ═══
+   Top bar: back, the deck's name, Undo, ⋯ (Redo and Share are in it), Present.
+   Bottom: Slides, Add, Style and Notes open sheets (src/slides/phone.js).
+   The toolbar shows only while something is selected: it is the format bar. */
+.sl-phone-tabs:not(.ph-tabbar) { display: none; }
+body { --ph-accent: var(--teal); }
+@media (max-width: 760px) {
+  body.sl-editing .sl-redo, body.sl-editing .sl-share-top { display: none; }
+  .sl-top-editor .sl-top-btn { width: 44px; height: 44px; border-width: 0; }
+  .sl-top-editor .sl-present-btn-top { min-height: 44px; min-width: 44px; justify-content: center; }
+  .sl-deck-title { font-size: 16px; }
+  .sl-work { padding-bottom: calc(var(--ph-tabs) + var(--ph-safe-b)); }
+  .sl-work > .sl-strip { display: none; }
+  /* the slide near the top, as wide as the screen */
+  .sl-stage { padding: 12px 8px; place-items: start center; }
+  .sl-viewbar .sl-vb-rulers, .sl-viewbar .sl-vb-ro, .sl-viewbar .sl-vb-hc { display: none; }
+  .sl-viewbar .sl-vb-btn { min-width: 44px; min-height: 44px; }
+  /* the toolbar: only what's selected (text, picture, table, object, board) */
+  .sl-toolbar > .sl-tb-group:first-child, .sl-toolbar > .sl-tb-design, .sl-toolbar > .sl-tb-group:last-child, .sl-toolbar > .sl-tb-spacer { display: none; }
+  .sl-toolbar:not(:has(> .sl-tb-group:not([hidden]):not(:first-child):not(.sl-tb-design):not(:last-child))) { display: none; }
+  .sl-toolbar .sl-tb-btn { min-width: 44px; min-height: 44px; }
+  .sl-toolbar .sl-color { width: 30px; height: 30px; }
+  /* the strip, inside the Slides sheet: two columns of slides to tap */
+  .sl-ph-slides .sl-strip { display: flex; flex-direction: column; width: auto; height: auto; border: 0; min-height: 0; flex: 1; }
+  .sl-ph-slides .ph-sheet-body { display: flex; flex-direction: column; padding: 0 12px 12px; }
+  .sl-ph-slides .sl-strip-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow: visible; padding: 4px 2px 10px; flex-direction: unset; }
+  .sl-ph-slides .sl-strip-item { grid-template-columns: 1fr; justify-items: center; padding: 6px 4px; }
+  .sl-ph-slides .sl-strip-n { display: none; }
+  .sl-ph-slides .sl-strip-title { display: none; }
+  .sl-ph-slides .sl-strip-thumb { display: block; }
+  .sl-ph-slides .sl-strip-item { align-self: start; }
+  .sl-ph-slides .sl-strip-item.current { background: var(--surface3); }
+  .sl-ph-slides .sl-strip-foot { border: 0; justify-content: flex-start; padding: 0; }
+  .sl-ph-slides .sl-strip-foot .sl-btn { min-height: 44px; }
+  .sl-ph-slides .sl-strip-foot .sl-btn span { display: inline; }
+  .sl-ph-slides .sl-strip-more { min-width: 36px; min-height: 36px; }
+  .sl-ph-notes .sl-notes { display: block; padding: 0; border: 0; }
+  .sl-ph-notes .sl-notes label > span { display: none; }
+  .sl-ph-notes .sl-notes textarea { width: 100%; min-height: 120px; font-size: 16px; }
+  .sl-ph-sheet .ph-row svg { width: 22px; height: 22px; flex-shrink: 0; }
+  /* panels that open from Style (style, animate, layers) sit above the tabs */
+  .sl-motion, .sl-style-panel, .sl-layers { max-height: 46vh; max-height: 46dvh; }
+
+  /* dialogs (New deck, Theme…): the buttons stay at the bottom while the rest scrolls */
+  .sl-dialog { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+  .sl-dialog-actions { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-top: 1px solid var(--border); }
+  .sl-dialog-actions .sl-btn { min-height: 44px; }
+
+  /* Your decks: text boxes at 16 px (Safari zooms in on smaller ones), the buttons in two columns */
+  .sl-search input, .sl-gal-tools select, .sl-sort, .sl-field input, .sl-field select { font-size: 16px; }
+  .sl-search, .sl-search input { width: 100%; }
+  .sl-gal-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .sl-gal-actions > * { min-width: 0; min-height: 44px; justify-content: center; white-space: normal; text-align: center; }
+  .sl-gal-actions .sl-new { grid-column: 1 / -1; order: -1; }
+}

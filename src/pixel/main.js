@@ -40,6 +40,7 @@ import { initToolbox, initSliders, initInfo, nudgeSize, layoutRails } from './ui
 import { initPalette, render as renderPalette } from './ui/palette.js';
 import { initLayers, render as renderLayers } from './ui/layers.js';
 import { initContextBar, render as renderContext } from './ui/contextbar.js';
+import { initPhoneTop } from './ui/phone.js';
 import { initTimeline, render as renderTimeline } from './ui/timeline.js';
 import { initPreview } from './ui/preview.js';
 import * as anim from './editor/anim.js';
@@ -84,6 +85,7 @@ $('.px-ex-ico').innerHTML = ICONS.download;
 $('.px-layers-btn').innerHTML = ICONS.layers;
 $('.px-refs-btn').innerHTML = ICONS.image;
 $('.px-timeline-btn').innerHTML = ICONS.film;
+initPhoneTop();
 
 // ── the canvas ──
 const view = new View($('#stage'));

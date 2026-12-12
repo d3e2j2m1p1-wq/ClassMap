@@ -715,3 +715,31 @@ body.px-contrast .px-top { border-bottom: 2px solid #fff; }
 .px-na-kind .px-seg button { padding: 10px 6px; font-size: 0.92rem; }
 .px-paint-presets button b { display: block; font-size: 0.7rem; color: var(--text3); font-weight: 800; }
 .px-paint-presets button[aria-checked="true"] b { color: inherit; }
+
+/* ═══ Phones, plan batch P5: a calmer top bar and options from the bottom ═══
+   Back · name · ⋯ · Export, all 44 px. Timeline, Layers, Reference images, Send and Settings are
+   in ⋯ (src/pixel/ui/phone.js). A tool's options (tap it again) and Symmetry come up as a sheet. */
+.px-more-btn { display: none; }
+body.px-body { --ph-accent: var(--teal); }
+@media (max-width: 760px) {
+  .px-top-editor { gap: 4px; }
+  body.px-editing .px-top-btn.px-timeline-btn, body.px-editing .px-top-btn.px-layers-btn, body.px-editing .px-top-btn.px-refs-btn,
+  body.px-editing .px-top-btn.px-send-btn, body.px-editing .px-top-btn.px-settings, body.px-editing .px-top-btn.px-ui { display: none; }
+  body.px-editing .px-more-btn { display: grid; }
+  .px-top-btn { width: 44px; height: 44px; }
+  .px-export-btn { min-width: 44px; min-height: 44px; }
+  .px-name { min-width: 0; }
+  .px-more-btn { position: relative; }
+  body.px-show-timeline .px-more-btn, body.px-show-layers .px-more-btn { background: rgba(255,255,255,0.22); border-color: #fff; }
+
+  .px-pop.px-opts-pop {
+    left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto; max-width: none;
+    max-height: 62vh; max-height: 62dvh; border-radius: 22px 22px 0 0; border-bottom: 0;
+    padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); animation: px-rise 0.26s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .px-pop.px-opts-pop::before { content: ''; display: block; width: 38px; height: 5px; margin: 2px auto 10px; border-radius: 3px; background: var(--border); }
+  .px-opts-pop .px-seg button, .px-opts-pop .px-btn { min-height: 40px; }
+  @keyframes px-rise { from { transform: translateY(100%); } }
+}
+html[data-calm] .px-pop.px-opts-pop { animation: none; }
+@media (prefers-reduced-motion: reduce) { .px-pop.px-opts-pop { animation: none; } }

@@ -12,6 +12,9 @@ const MIN = 0.3, MAX = 2;
 const scale = { layout: 1, assign: 1 };
 const follow = { layout: true, assign: true };    // keep fitting until the teacher zooms by hand
 const NARROW = 760;
+// Phones open the room no smaller than this, so a seat (52 px at 100%) is at least 36 px and can be
+// read and tapped; a room wider than the screen then scrolls sideways. Fit (−/Fit/+) still shows it all.
+const PHONE_MIN = 36 / 52;
 
 export const zoomOf = which => scale[which] || 1;
 const els = which => ({ wrap: document.getElementById(VIEWS[which].wrap), canvas: document.getElementById(VIEWS[which].canvas) });
@@ -59,26 +62,35 @@ function extent(which) {
   const { canvas } = els(which);
   const cr = canvas.getBoundingClientRect();
   const z = zoomOf(which);
-  let x1 = 0, y1 = 0;
+  let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
   for (const el of canvas.children) {
     if (el.classList.contains('drop-zone-hint') || el.classList.contains('layout-marquee')) continue;
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) continue;
+    x0 = Math.min(x0, (r.left - cr.left) / z);
+    y0 = Math.min(y0, (r.top - cr.top) / z);
     x1 = Math.max(x1, (r.right - cr.left) / z);
     y1 = Math.max(y1, (r.bottom - cr.top) / z);
   }
-  return { x1, y1 };
+  if (x0 === Infinity) { x0 = 0; y0 = 0; }
+  return { x0, y0, x1, y1 };
 }
 
-// Fit the room's width to the screen (never bigger than 100%)
+// Fit the room's width to the screen (never bigger than 100%). Fit by hand shows the whole room,
+// however small; the automatic fit on a phone stops at PHONE_MIN.
 export function fitZoom(which, byHand = true) {
   const { wrap } = els(which);
   if (!wrap || !wrap.clientWidth) return;
   const { x1 } = extent(which);
-  const z = x1 ? Math.min(1, (wrap.clientWidth - 12) / (x1 + 12)) : 1;
+  const narrow = wrap.clientWidth < NARROW;
+  const { x0, y0 } = extent(which);
+  // a phone fits what is drawn; a computer keeps the room's own left edge
+  let z = x1 ? Math.min(1, (wrap.clientWidth - 12) / (narrow ? x1 - x0 + 24 : x1 + 12)) : 1;
+  if (!byHand && narrow) z = Math.max(z, PHONE_MIN);
   setZoom(which, z, { byHand: false });
-  follow[which] = true;
-  wrap.scrollLeft = 0;
+  follow[which] = !byHand || !narrow;
+  wrap.scrollLeft = narrow ? Math.max(0, (x0 - 12) * z) : 0;
+  if (narrow) wrap.scrollTop = Math.max(0, (y0 - 12) * z);
 }
 
 // Called after each redraw of a canvas: re-apply the zoom, and on small screens keep the room fitted
@@ -86,9 +98,18 @@ export function afterRender(which) {
   const { wrap } = els(which);
   if (!wrap) return;
   if (follow[which] && wrap.clientWidth && wrap.clientWidth < NARROW) {
-    const { x1 } = extent(which);
-    const want = x1 ? Math.min(1, (wrap.clientWidth - 12) / (x1 + 12)) : 1;
-    if (Math.abs(want - scale[which]) > 0.02) { scale[which] = Math.max(MIN, Math.round(want * 100) / 100); }
+    // a phone fits what is drawn (a room set in the middle of a big page leaves no empty margin)
+    const { x0, y0, x1 } = extent(which);
+    const wide = x1 - x0 + 24;
+    const want = Math.max(x1 ? Math.min(1, (wrap.clientWidth - 12) / wide) : 1, PHONE_MIN);
+    if (Math.abs(want - scale[which]) > 0.02) {
+      scale[which] = Math.max(MIN, Math.round(want * 100) / 100);
+      apply(which);
+      // only when the zoom changes (a new chart, a turned phone): start where the room starts
+      wrap.scrollLeft = Math.max(0, (x0 - 12) * scale[which]);
+      wrap.scrollTop = Math.max(0, (y0 - 12) * scale[which]);
+      return;
+    }
   }
   apply(which);
 }

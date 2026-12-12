@@ -1342,4 +1342,8 @@ export default {
 "Magic layers were left out.": "Se dejaron fuera las capas mágicas.",
 "{t} {n}": "{} {n}",
 "{} palette": "Paleta de {}",
+// phones (plan batch P5)
+"More: timeline, layers, send, settings": "Más: línea de tiempo, capas, enviar, ajustes",
+"Showing": "Visible",
+"Hidden": "Oculto",
 };

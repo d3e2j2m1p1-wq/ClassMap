@@ -156,3 +156,33 @@ html[data-season] .s-out, html[data-season="october"] .s-out-oct { display: none
   .hl.s-ground.s-dec.s-tree { left: 46% !important; width: 66% !important; bottom: 3% !important; }
   .hl.s-oct[style*="width:12%"] { width: 22% !important; left: 6% !important; }
 }
+
+/* ═══ Phones, plan batch P6: the five apps are one row of cards to swipe, each snapping into place,
+   with dots under them. Each card: its picture, its name and headline, one line, Try it, Open, the
+   guide. On a computer .pn-apps changes nothing (display: contents) and the dots don't show. ═══ */
+.pn-apps { display: contents; }
+.pn-dots { display: none; }
+@media (max-width: 760px) {
+  .inside { --pn-edge: clamp(14px, 4vw, 40px); }
+  .panels { gap: 40px; }
+  .pn-intro .tiles { display: none; }
+  .pn-apps {
+    display: flex; gap: 14px; margin: 0 calc(-1 * var(--pn-edge, 20px)); padding: 4px var(--pn-edge, 20px) 10px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pn-edge, 20px);
+    scrollbar-width: none;
+  }
+  .pn-apps::-webkit-scrollbar { display: none; }
+  .pn-apps > .pn { flex: 0 0 86%; scroll-snap-align: start; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px; padding: 16px; }
+  .pn-apps .pn-shot, .pn-apps .pn-shot.big { order: -1; flex: none; height: 210px; translate: none !important; rotate: none !important; }
+  .pn-apps .pn-copy { flex: 1 1 auto; gap: 10px; }
+  .pn-apps .pn-big { font-size: 1.45rem; }
+  .pn-apps .ticks li:not(:first-child) { display: none; }
+  .pn-apps .ticks li { font-size: 0.98rem; }
+  .pn-apps .pn-actions { margin-top: auto; }
+  .pn-apps .sb { min-height: 44px; }
+  .pn-apps .pn-guide { display: inline-flex; align-items: center; min-height: 44px; }
+  .pn-dots { display: flex; justify-content: center; margin-top: -30px; }
+  .pn-dots button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; cursor: pointer; padding: 0; }
+  .pn-dots button::before { content: ''; width: 9px; height: 9px; border-radius: 5px; background: var(--line); transition: width 0.25s, background 0.25s; }
+  .pn-dots button[aria-current="true"]::before { width: 24px; background: var(--btn); }
+}

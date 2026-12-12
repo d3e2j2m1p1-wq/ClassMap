@@ -2080,4 +2080,9 @@ export default {
   "From ClassMap Library.": "De la Biblioteca de ClassMap.",
   "Send to Notes (as an outline)": "Enviar a Notas (como esquema)",
   "Couldn't send it. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
+  // Phones: the editor's tabs at the bottom (src/slides/phone.js)
+  "Add": "Agregar",
+  "Editor": "Editor",
+  "More: tables, charts, diagrams, classroom slides…": "Más: tablas, gráficas, diagramas, diapositivas de clase…",
+  "Fonts, colours, borders": "Fuentes, colores, bordes",
 };

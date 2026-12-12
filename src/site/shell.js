@@ -80,6 +80,7 @@ function setMotion(m) { if (m === 'calm') root.dataset.calm = '1'; else delete r
 
 // ── Make it yours ──
 let card = null;
+let more = false;     // phones: "More choices" open (on a computer everything always shows)
 function seg(name, options, current, pick) {
   return `<div class="mi-row"><span class="mi-label">${t(name)}</span><div class="mi-seg" role="group" aria-label="${t(name)}">${
     options.map(([v, label]) => `<button type="button" data-${pick}="${v}" aria-pressed="${v === current}">${label}</button>`).join('')}</div></div>`;
@@ -95,10 +96,13 @@ function renderCard() {
     <div class="mi-row"><span class="mi-label">${t('themeLabel')}</span><div class="mi-themes">${THEMES.map(([k, label, sw]) => `
       <button type="button" data-theme-pick="${k}" aria-pressed="${k === th}"><span class="mi-dots">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t(label)}</button>`).join('')}
     </div><p class="mi-note">${t('themeNote')}</p></div>
+    <button type="button" class="mi-more-btn" data-more aria-expanded="${more}" aria-controls="miMore">${t(more ? 'fewerChoices' : 'moreChoices')}<span aria-hidden="true">${more ? '▴' : '▾'}</span></button>
+    <div class="mi-more" id="miMore" data-open="${more}">
     ${seg('lookLabel', [['light', t('light')], ['dark', t('dark')], ['system', t('system')]], lk, 'look')}
     ${seg('motionLabel', [['full', t('full')], ['calm', t('calm')]], mo, 'motion')}
     ${seg('seasonLabel', [['on', t('seasonOn')], ['off', t('seasonOff')]], get('cm-season') === 'off' ? 'off' : 'on', 'season')}
     ${termsFields(lang())}
+    </div>
     <div class="mi-foot"><button type="button" class="mi-skip" data-close>${t('skip')}</button><button type="button" class="mi-done" data-close>${t('done')}</button></div>`;
 }
 export function openCard(focus = true) {
@@ -112,7 +116,8 @@ export function openCard(focus = true) {
     card.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || b.closest('.cm-terms')) return;
       const a = [...b.attributes].find(x => x.name.startsWith('data-'));
-      if (b.dataset.lang) setLang(b.dataset.lang);
+      if (b.dataset.more !== undefined) more = !more;
+      else if (b.dataset.lang) setLang(b.dataset.lang);
       else if (b.dataset.themePick) setTheme(b.dataset.themePick);
       else if (b.dataset.look) setLook(b.dataset.look);
       else if (b.dataset.motion) setMotion(b.dataset.motion);
@@ -165,7 +170,15 @@ export function startShell() {
   addEventListener('resize', invalidate, { passive: true });
   new ResizeObserver(invalidate).observe(document.body);
   const nav = document.querySelector('.sh-nav');
-  const onScroll = () => nav?.classList.toggle('scrolled', scrollY > 10);
+  // phones: slimmer top bar going down, full size going up; the back-to-top wren only going up
+  let lastY = scrollY, goingUp = false;
+  const onScroll = () => {
+    nav?.classList.toggle('scrolled', scrollY > 10);
+    const dy = scrollY - lastY;
+    if (Math.abs(dy) > 6) { goingUp = dy < 0; lastY = scrollY; }
+    nav?.classList.toggle('slim', scrollY > 120 && !goingUp);
+    document.querySelector('.to-top')?.classList.toggle('up', goingUp);
+  };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
   const up = document.querySelector('.to-top');

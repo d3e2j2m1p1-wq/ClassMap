@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════
 export default {
   // ── frame, menus, sections ──
-  'Books': 'Libros', 'Collection': 'Colección', 'Search': 'Buscar', 'Calendar': 'Calendario', 'Statistics': 'Estadísticas',
+  'Books': 'Libros', 'Collection': 'Colección', 'Search': 'Buscar', 'Calendar': 'Calendario', 'Statistics': 'Estadísticas', 'Stats': 'Cifras',
   'Settings': 'Ajustes', 'Home': 'Inicio', 'Secret vault': 'Bóveda secreta', 'Sections': 'Secciones', 'Shortcuts': 'Atajos',
   'Primary navigation': 'Navegación principal', 'ClassMap home': 'Inicio de ClassMap', 'Library': 'Biblioteca',
   'Light / dark — tap, or drag the lens': 'Claro / oscuro: toca o arrastra la lupa', 'Dark mode': 'Modo oscuro',

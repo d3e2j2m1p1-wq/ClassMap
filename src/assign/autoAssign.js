@@ -305,9 +305,13 @@ export function clearAssignments() {
 }
 
 export function toggleAssignPanel() {
+  setAssignPanel(document.getElementById('assignFloatPanel').classList.contains('collapsed'));
+}
+// Open or fold the Auto-Assign panel (on a phone: the sheet at the bottom; swiping it does this too)
+export function setAssignPanel(open) {
   const panel = document.getElementById('assignFloatPanel');
-  panel.classList.toggle('collapsed');
-  if (innerWidth <= 760 && !panel.classList.contains('collapsed')) document.getElementById('classSidePanel')?.classList.add('collapsed');
+  panel.classList.toggle('collapsed', !open);
+  if (innerWidth <= 760 && open) document.getElementById('classSidePanel')?.classList.add('collapsed');
 }
 
 export function shuffle(arr) {

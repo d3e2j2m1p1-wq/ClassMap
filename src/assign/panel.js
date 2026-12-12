@@ -10,9 +10,10 @@ import { appendGroupOutlines } from '../layout/tableGroups.js';
 import { tableBBox } from '../layout/tables.js';
 import { markDirty } from '../storage/autosave.js';
 import { afterRender, toCanvas } from '../ui/zoom.js';
-import { renderClassPanel } from './sidePanel.js';
+import { renderClassPanel, ruleCounts } from './sidePanel.js';
 import { decorateAttendance } from './attendanceMode.js';
 import { decoratePoints } from './participationMode.js';
+import { afterAssignRender, phoneSeatTap } from './phoneSeats.js';
 
 // ═══════════════════════════════════════════════
 //  ASSIGN PANEL
@@ -77,6 +78,7 @@ export function renderAssignPanel() {
   if (!document.getElementById('classSidePanel')?.contains(document.activeElement)) renderClassPanel();
   decorateAttendance();
   decoratePoints();
+  afterAssignRender();
 }
 
 export function makeAssignTable(item) {
@@ -180,6 +182,7 @@ export function makeAssignChip(seatId, x, y, relative) {
       note: t => t.classList.contains('seat-chip') ? fitNote(t.dataset.seatId) : 'Take out of the seat',
     }));
     function tap() {
+      if (phoneSeatTap(seatId)) return;           // phones: a sheet to move, unseat or pin
       if (store.selectedSeatId === seatId) { store.selectedSeatId = null; }
       else if (store.selectedStudentId) { placeStudent(store.selectedStudentId, seatId); return; }
       else { store.selectedSeatId = seatId; store.selectedStudentId = null; }
@@ -250,6 +253,7 @@ export function makeAssignChip(seatId, x, y, relative) {
       e.stopPropagation();
       const moving = store.selectedStudentId || (store.selectedSeatId && state.assignments[store.selectedSeatId]);
       if (moving) placeStudent(moving, seatId);
+      else phoneSeatTap(seatId);                  // phones: "Who sits here?"
     });
   }
 
@@ -299,6 +303,23 @@ export function updateAssignStats() {
   document.getElementById('assignSeated').textContent = seated;
   document.getElementById('assignTotal').textContent = state.students.length;
   document.getElementById('assignEmpty').textContent = Math.max(0, seats.length - seated);
+  updatePeek(seated);
+}
+
+// Phones: the folded Auto-Assign sheet is one line, "Every rule kept ✓" over "18 of 20 seated".
+// Built from separate text pieces so each is translated on its own.
+function updatePeek(seated) {
+  const el = document.getElementById('assignPeek');
+  if (!el) return;
+  const { total, broken } = ruleCounts();
+  const seatedText = `${seated} of ${state.students.length} seated`;
+  el.textContent = '';
+  const main = document.createElement('span');
+  if (!total) main.textContent = seatedText;
+  else if (!broken) main.textContent = 'Every rule kept ✓';
+  else { main.textContent = broken === 1 ? '1 rule not kept' : `${broken} rules not kept`; main.className = 'bad'; }
+  el.appendChild(main);
+  if (total) { const sm = document.createElement('small'); sm.textContent = seatedText; el.appendChild(sm); }
 }
 
 // Keep keyboard focus on a seat after the panel re-renders

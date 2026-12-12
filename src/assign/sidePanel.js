@@ -211,6 +211,13 @@ function unmet(r) {
   return evaluateRules(state.assignments || {}, getAllSeats(), [res]);
 }
 
+// How the chart stands on its rules: { total, broken } (the phone's Auto-Assign line shows it)
+export function ruleCounts() {
+  const c = cls();
+  const all = c ? [...(c.hardRules || []), ...(state.tempRules || [])] : [];
+  return { total: all.length, broken: all.filter(r => unmet(r).length).length };
+}
+
 function ruleRow(r, i, kind) {
   const { label, text } = ruleSummary(r);
   const bad = unmet(r);

@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════════
+   The phone kit: one layout for every ClassMap app on a phone (760 px wide or less).
+   · .ph-topbar  a slim bar: back, the name of what's open, a button or two, ⋯
+   · .ph-tabbar  3 to 5 tabs at the bottom, with a pill that slides to the tapped one
+   · .ph-sheet   a panel that slides up from the bottom (peek, half or full height)
+   · the toast lane: one message at a time, just above the tab bar
+   Colours come from each app's own variables, so the kit fits every theme.
+   Nothing here applies on a computer: every rule is inside the phone width.
+   ═══════════════════════════════════════════════ */
+:root, body {
+  --ph-bar: 56px;                                       /* the top bar */
+  --ph-tabs: 64px;                                      /* the tab bar, without the home-indicator space */
+  --ph-safe-b: env(safe-area-inset-bottom, 0px);
+  --ph-bg: var(--surface, #fffdf7);
+  --ph-line: var(--border, #e4d6bc);
+  --ph-ink: var(--text, #2b1d1a);
+  --ph-quiet: var(--text3, #8a746a);
+  --ph-accent: var(--accent, #0e8a9e);
+  --ph-ease: cubic-bezier(.2, .9, .25, 1);
+}
+.ph-only { display: none !important; }
+
+@media (max-width: 760px) {
+  .ph-only { display: revert !important; }
+  .ph-hide { display: none !important; }
+  /* what the toast lane and floating buttons sit above: the tab bar when there is one */
+  body.ph-has-tabs { --ph-above-tabs: calc(var(--ph-tabs) + var(--ph-safe-b)); }
+  body:not(.ph-has-tabs) { --ph-above-tabs: var(--ph-safe-b); }
+
+  /* ── Top bar ── */
+  .ph-topbar {
+    display: flex; align-items: center; gap: 4px; min-height: var(--ph-bar); padding: 6px 8px;
+    background: var(--ph-bg); border-bottom: 1px solid var(--ph-line); color: var(--ph-ink);
+    position: relative; z-index: 120;                   /* its ⋯ menu opens above sheets and panels */
+  }
+  .ph-topbar-title { flex: 1; min-width: 0; font-weight: 800; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+  .ph-icon-btn {
+    width: 44px; height: 44px; flex-shrink: 0; display: inline-grid; place-items: center; border-radius: 12px;
+    border: 0; background: transparent; color: inherit; cursor: pointer; position: relative;
+  }
+  .ph-icon-btn:disabled { opacity: 0.35; }
+  .ph-icon-btn:focus-visible { outline: 3px solid var(--ph-accent); outline-offset: -3px; }
+  /* a small dot on a button: something new is waiting inside */
+  .ph-dot::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #e2574c; box-shadow: 0 0 0 2px var(--ph-bg); }
+
+  /* ── Tab bar ── */
+  .ph-tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; display: flex; align-items: stretch;
+    height: calc(var(--ph-tabs) + var(--ph-safe-b)); padding: 6px 6px calc(6px + var(--ph-safe-b));
+    background: var(--ph-bg); border-top: 1px solid var(--ph-line); box-shadow: 0 -6px 18px rgba(20, 30, 40, 0.06);
+  }
+  .ph-tab {
+    flex: 1; min-width: 0; min-height: 52px; position: relative; z-index: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--ph-quiet);
+    font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; border-radius: 16px; padding: 4px 2px;
+  }
+  .ph-tab .ic { width: 22px; height: 22px; }
+  .ph-tab[aria-selected="true"], .ph-tab.active { color: var(--ph-accent); }
+  .ph-tab:focus-visible { outline: 3px solid var(--ph-accent); outline-offset: -3px; }
+  /* the pill behind the active tab; tabbar.js moves it */
+  .ph-tab-pill {
+    position: absolute; top: 6px; bottom: calc(6px + var(--ph-safe-b)); left: 0; width: 0; border-radius: 16px;
+    background: color-mix(in srgb, var(--ph-accent) 14%, transparent); pointer-events: none;
+    transition: transform 0.32s var(--ph-ease), width 0.32s var(--ph-ease);
+  }
+  /* while typing the keyboard takes the bottom; the tab bar steps aside */
+  body.ph-keyboard .ph-tabbar { display: none; }
+
+  /* ── Bottom sheet ── */
+  .ph-sheet {
+    position: fixed; left: 0; right: 0; bottom: var(--ph-above-tabs); z-index: 95; display: flex; flex-direction: column;
+    max-height: calc(100vh - var(--ph-bar) - var(--ph-above-tabs) - 8px);
+    max-height: calc(100dvh - var(--ph-bar) - var(--ph-above-tabs) - 8px);
+    background: var(--ph-bg); color: var(--ph-ink); border: 1px solid var(--ph-line); border-bottom: 0;
+    border-radius: 22px 22px 0 0; box-shadow: 0 -12px 34px rgba(20, 30, 40, 0.18);
+    transition: transform 0.3s var(--ph-ease); overscroll-behavior: contain;
+  }
+  body.ph-keyboard .ph-sheet { bottom: 0; }
+  .ph-sheet[data-snap="half"] { height: 50vh; height: 50dvh; }
+  .ph-sheet[data-snap="full"] { height: calc(100dvh - var(--ph-bar) - var(--ph-above-tabs) - 8px); }
+  .ph-sheet-closing { transform: translateY(110%); }
+  .ph-sheet-handle { flex-shrink: 0; height: 22px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+  .ph-sheet-handle::before { content: ''; width: 38px; height: 5px; border-radius: 3px; background: var(--ph-line); }
+  .ph-sheet-head { display: flex; align-items: center; gap: 8px; padding: 0 10px 8px 18px; flex-shrink: 0; touch-action: none; }
+  .ph-sheet-title { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 18px; -webkit-overflow-scrolling: touch; }
+  .ph-sheet-backdrop { position: fixed; inset: 0; z-index: 94; background: rgba(10, 20, 26, 0.32); animation: ph-fade 0.2s ease both; }
+  @keyframes ph-fade { from { opacity: 0; } }
+  @keyframes ph-rise { from { transform: translateY(100%); } }
+  .ph-sheet-in { animation: ph-rise 0.3s var(--ph-ease) both; }
+
+  /* rows inside a sheet: big, one under another */
+  .ph-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 12px; margin: 0 0 6px;
+    border: 1px solid var(--ph-line); border-radius: 14px; background: transparent; color: inherit; font: inherit;
+    font-size: 0.98rem; text-align: left; cursor: pointer;
+  }
+  .ph-row small { color: var(--ph-quiet); margin-left: auto; font-size: 0.8rem; }
+  .ph-row:focus-visible { outline: 3px solid var(--ph-accent); outline-offset: 1px; }
+  .ph-row.ph-row-danger { color: #c0392b; }
+  .ph-row-group { margin: 12px 0 6px; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ph-quiet); }
+  .ph-sheet-hint { margin: 0 0 10px; font-size: 0.9rem; color: var(--ph-quiet); }
+  .ph-sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .ph-btn {
+    min-height: 44px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--ph-line); background: transparent;
+    color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .ph-btn-primary { background: var(--ph-accent); border-color: var(--ph-accent); color: #fff; }
+}
+
+/* Calm motion (ClassMap's setting) and the system's reduce-motion: no sliding */
+html[data-calm] .ph-tab-pill, html[data-calm] .ph-sheet, html[data-calm] .ph-sheet-in, html[data-calm] .ph-sheet-backdrop { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ph-tab-pill, .ph-sheet, .ph-sheet-in, .ph-sheet-backdrop { transition: none !important; animation: none !important; }
+}

@@ -57,6 +57,7 @@ import { readingOrder, visualOrder } from './readorder.js';
 import { brandKitsDialog, applyKit } from './brandkits.js';
 import { mergeDialog } from './merge.js';
 import { hasMotion } from './motion.js';
+import { initPhone, closePhoneSheets, isPhone } from './phone.js';
 
 const CLIP = 'slides:clipboard';
 let root, onClose;
@@ -204,6 +205,7 @@ export function initEditor(el0, close) {
   // keep the text cursor where it is while using the toolbar
   tb.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
   tb.addEventListener('click', onToolbar);
+  initPhone(root);    // phones: Slides, Add, Style and Notes at the bottom (src/slides/phone.js)
   $('.sl-style', tb).addEventListener('change', e => {
     if (!activeView) return;
     if (burst) endBurst();
@@ -475,7 +477,7 @@ function renderStrip() {
   const ids = new Set(deck.slides.map(x => x.id));
   for (const id of thumbCache.keys()) if (!ids.has(id)) thumbCache.delete(id);
 }
-const thumbW = () => (innerWidth < 760 ? 120 : 172);
+const thumbW = () => (innerWidth < 760 ? 150 : 172);    // phones: two columns of slides in the Slides sheet
 // Big decks stay quick: a slide's little picture is kept until the slide (or the look) changes,
 // and pictures far down the list are only drawn when they scroll into view.
 const thumbCache = new Map();     // slide id → { key, node }
@@ -2249,6 +2251,7 @@ function plusPlus(view, b) {
 
 export async function deckMenu(btn) {
   const v = await menu(btn, [
+    { label: t('Redo'), value: 'redo', hidden: !isPhone() },    // phones: Redo lives here, not in the top bar
     { label: t('Page setup…'), value: 'setup' },
     { label: t('Resize…'), value: 'resize' },
     { label: t('Record yourself presenting…'), value: 'record' },
@@ -2275,6 +2278,7 @@ export async function deckMenu(btn) {
     { sep: true },
     { label: t('Delete deck'), value: 'delete', danger: true },
   ]);
+  if (v === 'redo') redo();
   if (v === 'share') shareDeck();
   // Send to Notes (src/site/catalog.js): the deck's titles and lines go on a new Notes page
   if (v === 'to-notes') {

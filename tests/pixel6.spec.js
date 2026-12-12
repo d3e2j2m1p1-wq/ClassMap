@@ -163,7 +163,7 @@ test('the play button pauses playback on a click (desktop and phone)', async ({ 
     await page.setViewportSize(vp);
     await newArt(page, { w: 8, h: 8 });
     await page.evaluate(() => { __px.anim.addFrame(); __px.anim.addFrame(); for (const f of __px.state.sprite.frames) f.durationMs = 60; });
-    if (vp.width < 700 && !(await page.locator('.px-tl-play').isVisible())) await page.click('.px-timeline-btn');
+    if (vp.width < 700 && !(await page.locator('.px-tl-play').isVisible())) { await page.click('.px-more-btn'); await page.click('.px-more-sheet .ph-row[data-for=".px-timeline-btn"]'); }   // on phones it's in ⋯
     await page.click('.px-tl-play');
     expect(await page.evaluate(() => __px.state.playing)).toBe(true);
     await page.waitForTimeout(300);                                       // several frames go by

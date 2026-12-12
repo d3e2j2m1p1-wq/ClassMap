@@ -40,7 +40,9 @@ import { bringBack, takeSnapshot } from './storage/snapshots.js';
 import { deviceName } from './storage/device.js';
 
 import { store } from './core/store.js';
-import { autoAssign, clearAssignments, toggleAssignPanel } from './assign/autoAssign.js';
+import { autoAssign, clearAssignments, setAssignPanel, toggleAssignPanel } from './assign/autoAssign.js';
+import { enhanceTabBar, swipeSheet, watchKeyboard } from './site/phone/index.js';
+import { initPhoneSeats } from './assign/phoneSeats.js';
 import { initAssignInteractions } from './assign/interactions.js';
 import { closeViolationBanner } from './assign/rulesEngine.js';
 import { esc } from './core/state.js';
@@ -195,6 +197,11 @@ document.querySelectorAll('.modal-overlay').forEach(m => {
 
 initErrorBanner();
 initIcons();        // line icons in the header and panels
+// Phones: the four tabs become the bar at the bottom; the Auto-Assign sheet swipes up and down
+enhanceTabBar(document.querySelector('header .tab-bar'), { tabSelector: '.tab-btn' });
+watchKeyboard();
+swipeSheet(document.querySelector('#assignFloatPanel .assign-float-header'), { up: () => setAssignPanel(true), down: () => setAssignPanel(false) });
+initPhoneSeats();   // phones: tapping a seat opens a sheet to seat, move or unseat someone
 initThemes();       // the colour theme from Make it yours (also in ⚙ on the home page)
 initLanguage();     // English or Spanish (🌐 on the home page)
 langButtons();

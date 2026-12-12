@@ -18,6 +18,7 @@ import { pageOn } from "@/features";
 interface NavItem {
   href: string;
   label: string;
+  short?: string;     // a shorter name under the icon in the phone dock
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -42,7 +43,7 @@ const DOCK: NavItem[] = [
   { href: "/", label: "Collection", icon: Library },
   { href: "/search", label: "Search", icon: Search },
   { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/stats", label: "Statistics", icon: BarChart3 },
+  { href: "/stats", label: "Statistics", short: "Stats", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings }
 ];
 
@@ -147,20 +148,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* phones: the floating dock */}
-      <motion.nav aria-label="Primary navigation" initial={false} animate={{ y: dockVisible ? 0 : 104, opacity: dockVisible ? 1 : 0 }}
+      {/* phones: the floating dock, each part with its name under the icon (plan batch P5) */}
+      <motion.nav data-dock="" aria-label="Primary navigation" initial={false} animate={{ y: dockVisible ? 0 : 104, opacity: dockVisible ? 1 : 0 }}
         transition={MotionTokens.barReveal} className="md:hidden fixed bottom-4 inset-x-0 z-40 flex justify-center pointer-events-none"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        <div className="pointer-events-auto cm-pill flex h-[60px] items-center gap-0.5 rounded-full px-[6px]">
+        <div className="pointer-events-auto cm-pill mx-2 flex h-[64px] w-full max-w-[460px] items-center gap-0.5 rounded-[26px] px-[6px]">
           {DOCK.filter((d) => pageOn(d.href)).map((d) => {
             const active = isActive(pathname, d.href);
             const Icon = d.icon;
             return (
-              <Link key={d.href} href={d.href} aria-label={d.label}
-                className={cn("relative flex h-[46px] w-[48px] items-center justify-center rounded-full",
+              <Link key={d.href} href={d.href} aria-label={d.label} aria-current={active ? "page" : undefined}
+                className={cn("relative flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[2px] rounded-[20px]",
                   active ? "text-cm-ink" : "text-[var(--text-secondary)]")}>
-                {active && <motion.span layoutId="cm-dock-active" transition={MotionTokens.barReveal} className="absolute inset-0.5 rounded-full bg-cm-cream" />}
+                {active && <motion.span layoutId="cm-dock-active" transition={MotionTokens.barReveal} className="absolute inset-0.5 rounded-[18px] bg-cm-cream" />}
                 <Icon className="relative z-10 h-[20px] w-[20px]" />
+                <span aria-hidden="true" className="relative z-10 max-w-full truncate px-0.5 text-[10.5px] font-bold leading-none">{d.short || d.label}</span>
               </Link>
             );
           })}

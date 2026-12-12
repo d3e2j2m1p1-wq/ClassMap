@@ -39,8 +39,19 @@ test('a new board: big and free; sticky notes with N, a double-click, and a colo
   expect(d.slides[0].free).toBe(true);
   await expect(page.locator('.sl-stage .sl-slide')).toHaveCSS('width', '2560px');
   await expect(page.locator('.sl-tb-board')).toBeVisible();
-  // N: a note in the middle, ready to type
-  await page.keyboard.press('n');
+  // N: a note in the middle, ready to type (on a busy computer the board can take a moment to listen for keys)
+  const sticky = page.locator('.sl-stage .sl-sticky.c-yellow');
+  await expect(async () => {
+    if (!(await sticky.count())) {
+      // the editor may put the cursor in a text box a moment after opening: give the keys back to the board
+      if (await page.evaluate(() => !!document.activeElement?.closest('input, textarea, [contenteditable="true"]'))) {
+        await page.evaluate(() => document.activeElement.blur());
+        await page.mouse.click(st.x + 40, st.y + st.height - 30);
+      }
+      await page.keyboard.press('n');
+    }
+    await expect(sticky).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 10000 });
   await page.keyboard.type('Volcanoes are mountains');
   await expect(page.locator('.sl-stage .sl-sticky.c-yellow')).toContainText('Volcanoes are mountains');
   // pick pink, then double-click the board for another

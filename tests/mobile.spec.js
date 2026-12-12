@@ -52,11 +52,13 @@ test.describe('on a phone', () => {
       const b = await el.boundingBox();
       expect(b.x + b.width).toBeLessThanOrEqual(391);
     }
-    // the Assign room is zoomed out so the last table's right edge is on screen
+    // the Assign room is zoomed out to fit, but never so far that a seat is under 36 px
+    // (tests/phone-seating.spec.js checks the rest of the phone layout)
     const z = await page.evaluate(() => window.__cm.zoomOf('assign'));
     expect(z).toBeLessThan(0.75);
-    const lastTable = await page.locator('#assignCanvas .seat-chip').last().boundingBox();
-    expect(lastTable.x + lastTable.width).toBeLessThanOrEqual(390);
+    const firstSeat = await page.locator('#assignCanvas .seat-chip').first().boundingBox();
+    expect(firstSeat.width).toBeGreaterThanOrEqual(35);
+    expect(firstSeat.x).toBeGreaterThanOrEqual(0);
     await expect(page.locator('#panel-assign .zoom-bar .zoom-pct')).toHaveText(`${Math.round(z * 100)}%`);
     // Present and theme move into ⋯ on phones
     await page.locator('[aria-label="More options"]').click();
@@ -71,32 +73,32 @@ test.describe('on a phone', () => {
     const z0 = await page.evaluate(() => window.__cm.zoomOf('assign'));
     await expect(page.locator('#assignFloatPanel')).toHaveClass(/collapsed/);   // phones start with the room in view
     await expect(page.locator('#classSidePanel')).toHaveClass(/collapsed/);
-    await page.locator('#assignFloatPanel .assign-float-header').tap();          // open Auto-Assign
+    await page.locator('#assignPeek').tap();                                     // open Auto-Assign
     await page.locator('.chip-pill', { hasText: 'Leo' }).tap();
-    await page.locator('#assignFloatPanel .assign-float-header').tap();          // fold it away again
+    await page.locator('#assignPeek').tap();                                     // fold it away again
     const empty = page.locator('#assignCanvas .seat-chip.empty').first();
     const id = await empty.getAttribute('data-seat-id');
     await empty.tap();
     expect(await page.evaluate(s => window.__cm.state.assignments[s], id)).toBe('s12');
     await page.locator('#panel-assign .zoom-bar [aria-label="Zoom in"]').tap();
     expect(await page.evaluate(() => window.__cm.zoomOf('assign'))).toBeCloseTo(z0 * 1.2, 1);
-    await page.locator('#panel-assign .zoom-bar .zoom-pct').tap();
-    expect(await page.evaluate(() => window.__cm.zoomOf('assign'))).toBeCloseTo(z0, 1);
+    await page.locator('#panel-assign .zoom-bar .zoom-pct').tap();             // Fit by hand: the whole room
+    expect(await page.evaluate(() => window.__cm.zoomOf('assign'))).toBeLessThanOrEqual(z0);
   });
 
-  test('class sheet opens at the top; opening it folds Auto-Assign', async ({ page }) => {
+  test('the class sheet opens from the Auto-Assign line; opening it folds Auto-Assign', async ({ page }) => {
     await open(page);
     await chart(page);
     await page.locator('.tab-btn[data-panel=assign]').click();
-    await page.locator('#assignFloatPanel .assign-float-header').tap();
-    await page.locator('#classSidePanel .assign-float-header').tap();
+    await page.locator('#assignPeek').tap();
+    await page.locator('#assignFloatPanel .assign-peek-btns .btn-ghost').tap();
     await expect(page.locator('#assignFloatPanel')).toHaveClass(/collapsed/);
     await expect(page.locator('#classSidePanel .csp-row')).toHaveCount(14);
     const box = await page.locator('#classSidePanel').boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     await page.locator('#classSidePanel .assign-float-header').tap();
-    await expect.poll(async () => (await page.locator('#classSidePanel').boundingBox()).height).toBeLessThan(60);   // folded to its bar
+    await expect(page.locator('#classSidePanel')).toBeHidden();                   // closed: only the Auto-Assign line stays
   });
 
   test('toasts sit above the helper button', async ({ page }) => {

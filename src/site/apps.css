@@ -66,3 +66,43 @@
   .ac-seating { min-height: 1060px; }
   .ac-title p { display: none; }
 }
+
+/* ═══ Phones, plan batch P6 (hub and spoke): a grid of app tiles, two across, Seating full width as
+   the place to start. "Try it here" or a tap on a tile opens that app's demo full screen; ✕ (or the
+   phone's Back) returns to the tiles. On a computer none of this shows. ═══ */
+.ac-ph-try, .ac-ph-close { display: none; }
+@media (max-width: 760px) {
+  .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-bottom: 60px; }
+  .ac, .ac-seating { min-height: 0; padding: 14px; border-radius: 24px; cursor: pointer; }
+  .ac { --tk: 0; }
+  .ac-win { display: none; }
+  .ac-head { flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+  .ac-title { flex: 1 1 100%; order: 1; }
+  .ac-icon { order: 0; }
+  .ac-title h2, .ac-seating .ac-title h2 { font-size: 1.1rem; }
+  .ac-title .badge { display: inline-block; margin: 4px 0 0; }
+  .ac-title p { display: block; font-size: 0.84rem; }
+  .ac-open { order: 0; margin-left: auto; min-height: 44px; padding: 0 14px; }
+  .ac-ph-try {
+    display: flex; align-items: center; justify-content: center; order: 2; flex: 1 1 100%; min-height: 44px; border: 0; border-radius: 999px;
+    background: var(--app); color: var(--app-ink); font: inherit; font-weight: 900; cursor: pointer;
+  }
+  .ac-seating .ac-ph-try { flex-basis: auto; padding: 0 22px; }
+  .ac-seating .ac-title { flex-basis: calc(100% - 60px); order: 0; }
+  .ac-seating .ac-head { align-items: center; }
+
+  body.ph-demo-open { overflow: hidden; }
+  body.ph-demo-open .apps-grid { z-index: 100; }
+  .ac.ph-open {
+    position: fixed; inset: 0; z-index: 100; margin: 0; border-radius: 0; cursor: auto; transform: none !important; animation: none !important;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; box-shadow: none;
+  }
+  .ac.ph-open .ac-head { flex-wrap: nowrap; align-items: center; }
+  .ac.ph-open .ac-title { flex: 1 1 auto; order: 0; }
+  .ac.ph-open .ac-title p, .ac.ph-open .ac-title .badge, .ac.ph-open .ac-ph-try { display: none; }
+  .ac.ph-open .ac-ph-close {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 1.6rem; line-height: 1; cursor: pointer;
+  }
+  .ac.ph-open .ac-win { display: block; flex: 1; transform: none; border-radius: 16px; }
+}

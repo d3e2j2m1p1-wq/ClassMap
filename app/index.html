@@ -47,10 +47,10 @@
   <div class="header-spacer"></div>
 
   <div class="tab-bar">
-    <button class="tab-btn active" data-panel="roster" onclick="switchPanel('roster',this)">Roster</button>
-    <button class="tab-btn" data-panel="rules" onclick="switchPanel('rules',this)">Rules</button>
-    <button class="tab-btn" data-panel="layout" onclick="switchPanel('layout',this)">Layout</button>
-    <button class="tab-btn" data-panel="assign" onclick="switchPanel('assign',this)">Assign</button>
+    <button class="tab-btn active" data-panel="roster" onclick="switchPanel('roster',this)"><i data-ic="roster"></i><span>Roster</span></button>
+    <button class="tab-btn" data-panel="rules" onclick="switchPanel('rules',this)"><i data-ic="rules"></i><span>Rules</span></button>
+    <button class="tab-btn" data-panel="layout" onclick="switchPanel('layout',this)"><i data-ic="layout"></i><span>Layout</span></button>
+    <button class="tab-btn" data-panel="assign" onclick="switchPanel('assign',this)"><i data-ic="seat"></i><span>Assign</span></button>
   </div>
 
   <div class="header-actions">
@@ -68,6 +68,8 @@
         <button class="tm-item" onclick="openTools('groups');closeMoreMenu()"><span>👥 Group maker</span><small>groups for an activity</small></button>
         <button class="tm-item" onclick="openTools('timer');closeMoreMenu()"><span>⏱ Timer &amp; voice level</span><small>for the projector</small></button>
         <button class="tm-item" onclick="openTools('print');closeMoreMenu()"><span>🏷 Name tents &amp; desk labels</span><small>labels print in seat order</small></button>
+        <button class="tm-item phone-only" onclick="redo();closeMoreMenu()"><span>↷ Redo</span></button>
+        <button class="tm-item phone-only" onclick="printChart();closeMoreMenu()"><span>🖨 Print</span><small>the chart, or the substitute version</small></button>
         <button class="tm-item phone-only" onclick="openPresent();closeMoreMenu()"><span>▶ Present</span><small>full screen, names only</small></button>
         <button class="tm-item phone-only" onclick="toggleTheme();closeMoreMenu()"><span>◐ Light / dark</span></button>
         <button class="tm-item lang-btn" onclick="toggleLanguage();closeMoreMenu()" data-no-i18n><span>🌐 Español</span></button>
@@ -251,6 +253,12 @@
       <div class="assign-float-header" onclick="toggleAssignPanel()">
         <span class="assign-float-title"><i data-ic="bolt"></i>Auto-Assign</span>
         <span class="assign-float-chevron" id="assignChevron">▲</span>
+        <!-- phones: the folded sheet's one line (src/assign/panel.js fills it) -->
+        <span class="assign-peek-line" id="assignPeek" aria-live="polite"></span>
+        <span class="assign-peek-btns">
+          <button type="button" class="btn btn-ghost" onclick="event.stopPropagation();toggleClassPanel()" aria-label="Class: roster and rules" title="Class: roster and rules"><i data-ic="people"></i></button>
+          <button type="button" class="btn btn-primary" onclick="event.stopPropagation();autoAssign()"><i data-ic="bolt"></i>Auto-Assign</button>
+        </span>
       </div>
       <div class="assign-float-body">
         <div class="assign-float-inner">

@@ -110,6 +110,9 @@ button { font-family: inherit; }
 .mi-foot { display: flex; gap: 10px; justify-content: flex-end; }
 .mi-skip, .mi-done { min-height: 46px; padding: 0 20px; border-radius: 999px; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
 .mi-skip { border: 1px solid var(--line); background: transparent; color: var(--text); }
+/* phones fold the rest of the choices under "More choices" (see the phone block below) */
+.mi-more-btn { display: none; }
+.mi-more { display: contents; }
 .mi-done { border: none; background: var(--btn); color: #fff; font-weight: 900; padding: 0 24px; }
 
 /* ── Background: soft blobs that drift and change colour as you scroll ── */
@@ -151,4 +154,37 @@ button { font-family: inherit; }
   .sh-brand { gap: 6px; font-size: 1.1rem; }
   .sh-brand img { width: 28px; }
   .sh-apps { padding: 0 12px; gap: 6px; }
+}
+
+/* ═══ Phones (plan batch P6) ═══
+   Make it yours comes up from the bottom: language and theme first, the rest under "More choices",
+   Skip and Done always in view at the bottom. The top bar gets slimmer while you scroll down. The
+   back-to-top wren only shows while you scroll up, so it never sits on the cards. */
+@media (max-width: 760px) {
+  .mi-card {
+    left: 0; right: 0; bottom: 0; width: 100%; max-height: 88vh; max-height: 88dvh; padding: 8px 18px 0;
+    border-radius: 26px 26px 0 0; gap: 14px; animation: mi-rise 0.36s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .mi-card::before { content: ''; flex: none; align-self: center; width: 38px; height: 5px; border-radius: 3px; background: var(--line); }
+  .mi-head h2 { font-size: 1.3rem; }
+  .mi-x { width: 44px; height: 44px; margin: -6px -8px 0 0; }
+  .mi-themes button { min-height: 44px; padding: 8px 10px; }
+  .mi-seg button { min-height: 44px; }
+  .mi-more-btn {
+    display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-radius: 14px;
+    border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 800; cursor: pointer;
+  }
+  .mi-more { display: flex; flex-direction: column; gap: 14px; }
+  .mi-more:not([data-open="true"]) { display: none; }
+  .mi-foot {
+    position: sticky; bottom: 0; z-index: 1; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--card); border-top: 1px solid var(--line);
+  }
+  .mi-skip, .mi-done { flex: 1; }
+  @keyframes mi-rise { from { transform: translateY(100%); } }
+
+  .sh-nav { transition: padding 0.25s; }
+  .sh-nav.slim { padding-top: 6px; padding-bottom: 6px; }
+  .to-top { width: 52px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .to-top.show:not(.up) { opacity: 0; pointer-events: none; transform: translateY(20px); }
 }

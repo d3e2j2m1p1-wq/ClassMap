@@ -5,6 +5,7 @@
 //  Both stop for good once the teacher has sent something, or after "Not now" a few times.
 // ═══════════════════════════════════════════════
 import { esc } from '../core/state.js';
+import { isPhone } from '../site/phone/index.js';
 
 const KEY = 'cm-share';            // { sent, hint, dismissed }
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -16,10 +17,30 @@ export function markSent() { write({ sent: true }); closeShareCard(); }
 export function closeShareCard() {
   const c = document.getElementById('shareCard');
   if (c) { c.classList.add('out'); setTimeout(() => c.remove(), 250); }
+  document.getElementById('shareTip')?.remove();
+  document.querySelector('#moreDD > .hbtn')?.classList.remove('ph-dot');
+}
+
+// Phones: no card over the room. A dot on ⋯, and the same words at the top of the menu.
+function tip({ title, text, action, onAction, onDismiss }) {
+  const menu = document.querySelector('#moreDD .tm-inner');
+  if (!menu || document.getElementById('shareTip')) return false;
+  const el = document.createElement('div');
+  el.id = 'shareTip';
+  el.className = 'tm-share-tip';
+  el.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p>
+    <div><button type="button" class="btn btn-primary btn-sm" data-act="go">${esc(action)}</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-act="no">Not now</button></div>`;
+  el.querySelector('[data-act=go]').onclick = () => { closeShareCard(); window.closeMoreMenu?.(); onAction(); };
+  el.querySelector('[data-act=no]').onclick = () => { closeShareCard(); onDismiss?.(); };
+  menu.prepend(el);
+  document.querySelector('#moreDD > .hbtn')?.classList.add('ph-dot');
+  return true;
 }
 
 function card({ title, text, action, onAction, onDismiss }) {
   if (document.getElementById('shareCard') || document.getElementById('shareDialog')) return false;
+  if (isPhone() && document.getElementById('landing-page')?.classList.contains('hidden')) return tip({ title, text, action, onAction, onDismiss });
   const el = document.createElement('div');
   el.id = 'shareCard';
   el.className = 'share-card';
