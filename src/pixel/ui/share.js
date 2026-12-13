@@ -92,7 +92,7 @@ export function sendProjects(projects) {
   stop();
   const payload = { app: 'ClassMap Pixel', kind: KIND, v: 1, from: deviceName(), sentAt: Date.now(), projects };
   const what = projects.length === 1 ? `“${projects[0].name}”` : plural(projects.length, 'artwork', 'artworks');
-  const body = sheet(`Send ${projects.length === 1 ? 'artwork' : what}`, '<p class="px-share-wait">Getting a code…</p>');
+  const body = sheet(`Send ${projects.length === 1 ? 'artwork' : what}`, '<p class="px-share-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Getting a code…</span></p>');
   let expiresAt = 0;
   const showCode = (note = '') => {
     const link = receiveLink(session.code);
@@ -182,11 +182,11 @@ export function openReceive(prefill = '') {
   const go = () => {
     const code = cleanCode(input.value);
     if (code.length !== CODE_LEN) { status.innerHTML = `<p class="px-share-err">Codes have ${CODE_LEN} letters and numbers.</p>`; return; }
-    status.innerHTML = '<p class="px-share-wait">Connecting…</p>';
+    status.innerHTML = '<p class="px-share-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Connecting…</span></p>';
     session = startReceiving(code, {
       connected: (name, words) => {
         status.innerHTML = `<p>Connected to <b>${esc(name)}</b>.</p><p>Check that <b>both screens</b> show the same words:</p>
-          <div class="px-share-words">${esc(words)}</div><p class="px-share-wait">Waiting for them to tap Send…</p>`;
+          <div class="px-share-words">${esc(words)}</div><p class="px-share-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Waiting for them to tap Send…</span></p>`;
       },
       progress: f => { status.innerHTML = `<p>Receiving… ${Math.round(f * 100)}%</p><div class="px-progress"><i style="width:${Math.round(f * 100)}%"></i></div>`; },
       data: async payload => { session = null; close(); await addReceived(payload); },

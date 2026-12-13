@@ -4,12 +4,13 @@
 //  Episodes found in the file names ("S01E05", "Episode 7") also play from the episode list.
 // ═══════════════════════════════════════════════
 import React, { useCallback, useEffect, useState } from "react";
-import { FileUp, FolderOpen, Link2, Loader2, Play, Trash2, Cloud, CloudDownload } from "lucide-react";
+import { FileUp, FolderOpen, Link2, Play, Trash2, Cloud, CloudDownload } from "lucide-react";
 import type { TitleItem } from "@/types/media";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { fromComputer, fromDrive, attachToTitle, canFolder, driveReady, mb } from "@/lib/files/sources";
 import { listVideos, deleteVideo, isVideoLink, type VideoInfo } from "@/video/files";
 import { CloudBar, getOne, useSyncedReload } from "@/components/files/CloudBar";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v: VideoInfo) => void }) {
   const { notify } = useMiniNotification();
@@ -63,7 +64,7 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
           <p className="text-xs text-[var(--text-secondary)]">Video files you own, or a link to stream.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {busy && <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" aria-label="Adding" />}
+          {busy && <TwinOrbit size="sm" label="Adding" />}
           <button type="button" disabled={busy} onClick={() => void add("files")} className={btn}><FileUp className="h-3.5 w-3.5" /> Add videos</button>
           {canFolder() && <button type="button" disabled={busy} onClick={() => void add("folder")} className={btn}><FolderOpen className="h-3.5 w-3.5" /> Add a folder</button>}
           {driveReady() && <button type="button" disabled={busy} onClick={() => void add("drive")} className={btn}>From Google Drive</button>}
@@ -86,7 +87,7 @@ export function VideoFilesPanel({ item, onPlay }: { item: TitleItem; onPlay: (v:
               {v.here
                 ? <button type="button" onClick={() => onPlay(v)} aria-label={`Play ${label(v)}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vetro-orange text-white"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></button>
                 : <button type="button" onClick={() => void tap(v)} disabled={getting === v.id} aria-label={v.drive ? `Get ${label(v)} from Google Drive` : `${label(v)} is on another device`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                    {getting === v.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : v.drive ? <CloudDownload className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
+                    {getting === v.id ? <TwinOrbit size="sm" /> : v.drive ? <CloudDownload className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
                   </button>}
               <button type="button" onClick={() => void tap(v)} className="min-w-0 flex-1 text-left">
                 <span className={`block truncate text-sm font-semibold ${v.here ? "" : "text-[var(--text-secondary)]"}`}>{label(v)}</span>

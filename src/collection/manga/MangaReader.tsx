@@ -12,13 +12,14 @@
 // ═══════════════════════════════════════════════
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight, Rows3, BookOpen, Loader2, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Rows3, BookOpen, ArrowLeftRight } from "lucide-react";
 import { getFromDrive } from "@/lib/files/cloud";
 import { hasToken } from "../../library/gdrive.js";
 import { db } from "@/db/localDb";
 import { saveMangaChapterProgress } from "@/db/mangaRepository";
 import { getChapter, listChapters, openPages, chapterLabel, type ChapterInfo, type Pages } from "./files";
 import { fileChapterKey } from "./MangaFilesPanel";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 type Mode = "page" | "scroll";
 const pref = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -179,7 +180,7 @@ export function MangaReader() {
       </div>
 
       {error && <div className="flex h-full items-center justify-center p-6 text-center text-sm">{error}</div>}
-      {!error && !pages && <div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-cm-aqua" /></div>}
+      {!error && !pages && <div className="flex h-full items-center justify-center"><TwinOrbit /></div>}
 
       {pages && mode === "page" && (
         <div className="flex h-full w-full items-center justify-center">
@@ -324,7 +325,7 @@ function Strip({ pages, ratios, start, onPlace, onEnd, onBars, end }: {
           <div key={i} data-i={i} className="relative w-full" style={{ aspectRatio: `1 / ${ratio}` }}>
             {srcs[i]
               ? <img src={srcs[i]} alt={`Page ${i + 1}`} className="absolute inset-0 block h-full w-full select-none" draggable={false} />
-              : <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/30" /></div>}
+              : <div className="absolute inset-0 flex items-center justify-center"><TwinOrbit /></div>}
           </div>
         ))}
       </div>

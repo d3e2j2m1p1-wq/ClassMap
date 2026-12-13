@@ -63,6 +63,7 @@ import { MangaFilesPanel } from "@/manga/MangaFilesPanel";
 import { VideoPlayerModal } from "@/components/video/VideoPlayerModal";
 import { VideoFilesPanel } from "@/components/video/VideoFilesPanel";
 import { listVideos, videoURL } from "@/video/files";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 export default function TitleDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -245,7 +246,8 @@ export default function TitleDetailsPage() {
 
   if (item === undefined) {
     return (
-      <div className="py-20 text-center text-sm text-[var(--text-secondary)]">
+      <div role="status" className="flex flex-col items-center gap-2 py-20 text-center text-sm text-[var(--text-secondary)]">
+        <TwinOrbit />
         Loading title…
       </div>
     );

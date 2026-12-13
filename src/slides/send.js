@@ -26,7 +26,7 @@ function wrongApp(theirs, sending) {
 
 export function sendDeck(deck) {
   const body = el('div', { class: 'sl-send' });
-  body.innerHTML = `<p class="sl-send-busy"><span class="sl-spin" aria-hidden="true"></span>${esc(t('Getting a code…'))}</p>`;
+  body.innerHTML = `<p class="sl-send-busy"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span>${esc(t('Getting a code…'))}</p>`;
   let session = null, ov = null;
   const paint = html => { body.innerHTML = html; };
   (async () => {
@@ -66,7 +66,7 @@ export function receiveDeck(onOpen, code0 = '') {
   const out = $('.sl-recv-out', body);
   const go = code => {
     session?.cancel();
-    out.innerHTML = `<p class="sl-send-busy"><span class="sl-spin" aria-hidden="true"></span>${esc(t('Connecting…'))}</p>`;
+    out.innerHTML = `<p class="sl-send-busy"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span>${esc(t('Connecting…'))}</p>`;
     session = startReceiving(code, {
       connected: (name, words) => { out.innerHTML = `<p>${esc(t('Connected to {}.', name))} ${esc(t('Both screens should show:'))} <b class="sl-send-words">${esc(words)}</b></p><p>${esc(t('Waiting for them to tap Send…'))}</p><progress class="sl-send-bar" max="1" value="0"></progress>`; },
       progress: p => { const b = $('.sl-send-bar', out); if (b) b.value = p; },

@@ -200,7 +200,7 @@ export function startSendFlow(payload) {
   markSent();
   if (session) session.cancel();
   const what = describe(payload);
-  const box = dialog(`<h2 id="shTitle">Send ${esc(what.split(' · ')[0])}</h2><div class="sh-body"><p class="sh-wait">Getting a code…</p></div>`);
+  const box = dialog(`<h2 id="shTitle">Send ${esc(what.split(' · ')[0])}</h2><div class="sh-body"><p class="sh-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Getting a code…</span></p></div>`);
   const body = box.querySelector('.sh-body');
   let expiresAt = 0;
   const showCode = () => {
@@ -295,14 +295,14 @@ export function openReceive(prefill = '') {
   const go = () => {
     const code = cleanCode(input.value);
     if (code.length !== CODE_LEN) { body.innerHTML = `<p class="sh-err">Codes have ${CODE_LEN} letters and numbers.</p>`; return; }
-    body.innerHTML = '<p class="sh-wait">Connecting…</p>';
+    body.innerHTML = '<p class="sh-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Connecting…</span></p>';
     session = startReceiving(code, {
       connected: (name, words) => {
         body.innerHTML = `
           <p>Connected to <b>${esc(name)}</b>.</p>
           <p>Check that <b>both screens</b> show the same words:</p>
           <div class="sh-words">${esc(words)}</div>
-          <p class="sh-wait">Waiting for them to tap Send…</p>`;
+          <p class="sh-wait cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Waiting for them to tap Send…</span></p>`;
       },
       progress: f => { body.innerHTML = `<p>Receiving… ${Math.round(f * 100)}%</p><div class="sh-bar"><i style="width:${Math.round(f * 100)}%"></i></div>`; },
       data: async payload => {

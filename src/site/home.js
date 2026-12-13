@@ -136,6 +136,7 @@ if (row) {
   row.after(dots);
   const pos = c => c.offsetLeft - cards[0].offsetLeft;      // where a card starts in the row
   const at = () => {
+    if (row.scrollLeft >= row.scrollWidth - row.clientWidth - 2) return cards.length - 1;   // all the way along: the last card
     const x = row.scrollLeft + row.clientWidth * 0.3;
     let i = 0; cards.forEach((c, k) => { if (pos(c) <= x) i = k; });
     return i;

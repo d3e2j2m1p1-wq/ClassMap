@@ -3,11 +3,12 @@
 //  can get them), and getting the ones that are on another device (lib/files/cloud.ts).
 // ═══════════════════════════════════════════════
 import React, { useEffect, useState } from "react";
-import { Cloud, CloudDownload, Loader2 } from "lucide-react";
+import { Cloud, CloudDownload } from "lucide-react";
 import { useVetroAuth } from "@/components/providers/AuthProvider";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { getFromDrive, keepOn, setKeep, type CloudKind } from "@/lib/files/cloud";
 import { mb } from "@/lib/files/sources";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 interface Item { id: string; here: boolean; drive?: { ids: string[] }; size?: number; kind?: string }
 
@@ -79,7 +80,7 @@ export function CloudBar({ kind, ownerId, items, what, onDone }: { kind: CloudKi
           {inDrive.length > 0 && (
             <button type="button" onClick={() => void getAll()} disabled={!!getting}
               className="inline-flex items-center gap-1.5 rounded-full bg-vetro-orange px-3 py-1.5 font-semibold text-white disabled:opacity-70">
-              {getting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CloudDownload className="h-3.5 w-3.5" />}
+              {getting ? <TwinOrbit size="sm" /> : <CloudDownload className="h-3.5 w-3.5" />}
               {getting ? `Getting ${getting}…` : `Get ${inDrive.length === 1 ? "it" : `all ${inDrive.length}`}`}
             </button>
           )}

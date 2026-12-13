@@ -9,13 +9,13 @@ import {
   Calendar as CalendarIcon,
   Radio,
   Library,
-  Loader2,
   Clock
 } from "lucide-react";
 import { db } from "@/db/localDb";
 import type { CalendarReleaseItem } from "@/types/media";
 import { MotionTokens } from "@/theme/motion";
 import { GlassSurface } from "@/components/ui/GlassSurface";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 type CalendarViewMode = "month" | "week";
 type FeedMode = "collection" | "radar";
@@ -364,7 +364,7 @@ export default function CalendarPage() {
           </h3>
           {loading && (
             <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-vetro-orange" />
+              <TwinOrbit size="sm" />
               Loading schedule…
             </span>
           )}

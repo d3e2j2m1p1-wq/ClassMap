@@ -58,6 +58,7 @@ import '@fontsource/amatic-sc/latin-700.css';
 import '@fontsource/comic-neue/latin-400.css';
 import '@fontsource/comic-neue/latin-700.css';
 import '@fontsource/lobster/latin-400.css';
+import { bootDone } from '../site/orbit.js';
 import '../styles/theme-switch.css';
 import './slides.css';
 
@@ -122,6 +123,7 @@ if (solo) {
   else if (solo[1] === 'ask') import('./audience.js').then(A => A.askPage(box, solo[2]));   // Slides 15: a student asks and reacts
   else phoneClicker(box, solo[2]);
 } else start();
+bootDone();            // the first screen is up: take down the loader
 function start() {
 initGallery(gallery, (id, opts) => openRoute(id, opts));
 initEditor(editor, () => showGallery(true));

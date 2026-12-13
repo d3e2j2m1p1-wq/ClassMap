@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Eye, EyeOff, ExternalLink, CheckCircle2, Loader2, Sparkles } from "lucide-react";
+import { Eye, EyeOff, ExternalLink, CheckCircle2, Sparkles } from "lucide-react";
 import { SpringBottomSheet } from "@/components/ui/SpringModal";
 import {
   AI_PROVIDER_META,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai/aiConnect";
 import type { AiProviderId } from "@/types/media";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 const PROVIDERS: AiProviderId[] = ["openrouter", "gemini", "openai", "anthropic"];
 
@@ -192,7 +193,7 @@ export function AiConnectSheet({
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-black/5 dark:bg-white/10 px-4 py-2.5 text-xs font-semibold disabled:opacity-45"
           >
             {testing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-vetro-orange" />
+              <TwinOrbit size="sm" />
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5 text-vetro-orange" />
             )}

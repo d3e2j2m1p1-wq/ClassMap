@@ -413,7 +413,7 @@ export async function editVideo({ sources, edit = null, addSource = null, title 
     busy = true; stop();
     body.classList.add('busy');
     outBox.hidden = false;
-    outBox.innerHTML = `<p class="sl-share-busy"><span class="sl-spin" aria-hidden="true"></span><span class="sl-ve-pct">${esc(t('Making the video… it plays through once.'))}</span></p>`;
+    outBox.innerHTML = `<p class="sl-share-busy"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span class="sl-ve-pct">${esc(t('Making the video… it plays through once.'))}</span></p>`;
     try {
       const r = await renderEdit(srcs, { clips }, { onProgress: f => { const p = $('.sl-ve-pct', body); if (p) p.textContent = t('Making the video… {}%', Math.round(f * 100)); } });
       return r;

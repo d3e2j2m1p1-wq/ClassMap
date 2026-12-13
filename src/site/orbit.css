@@ -1,0 +1,71 @@
+/* ═══════════════════════════════════════════════
+   The ClassMap loader: "Twin Orbit", two dots circling a centre dot, half a turn apart.
+   Adapted from Twin Orbit by Loading UI (loading-ui.com, github.com/turbostarter/loading-ui),
+   MIT licence (the notice is in src/site/orbit.js). Plain CSS so every app can use it; Library's
+   React version (src/collection/components/ui/twin-orbit.tsx) uses these same classes.
+
+   ClassMap's colours: a teal centre, coral and gold orbiting. Each colour theme has its own three.
+   Calm motion and reduced motion: the dots stay still and the centre pulses gently.
+
+     <span class="cm-orbit" aria-hidden="true"></span>        next to words that say what's happening
+     cm-orbit-sm (16 px: a button, a line of text) · plain (20 px) · cm-orbit-lg (66 px: an app starting)
+   ═══════════════════════════════════════════════ */
+.cm-orbit {
+  --orbit-size: 5px;          /* about 20 px across with its orbit (the orbit reaches 4.1 dots across) */
+  --orbit-duration: 1s;
+  --orbit-core: #0E8A9E;      /* teal */
+  --orbit-a: #F25F6B;         /* coral */
+  --orbit-b: #F5B544;         /* gold */
+  position: relative; display: inline-block; flex: none; vertical-align: middle;
+  width: var(--orbit-size); height: var(--orbit-size); border-radius: 50%; background: var(--orbit-core);
+  /* the orbit reaches 1.55 dots out on every side: keep room for it */
+  margin: calc(var(--orbit-size) * 1.55);
+}
+.cm-orbit::before, .cm-orbit::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  transform: rotate(0deg) translate(155%);
+  animation: cm-orbit-turn var(--orbit-duration) ease infinite;
+}
+.cm-orbit::before { background: var(--orbit-a); }
+.cm-orbit::after { background: var(--orbit-b); animation-delay: calc(var(--orbit-duration) / -2); }   /* half a turn ahead from the start */
+@keyframes cm-orbit-turn { 100% { transform: rotate(360deg) translate(155%); } }
+
+.cm-orbit-sm { --orbit-size: 4px; }                                   /* ~16 px: in a button, a line of text */
+.cm-orbit-lg { --orbit-size: 16px; --orbit-duration: 1.15s; }        /* ~66 px: an app starting */
+
+/* the colour themes */
+[data-theme="studio"] .cm-orbit { --orbit-core: #0A6FE0; --orbit-a: #6FA8EE; --orbit-b: #A7A7AC; }
+[data-theme="dusk"] .cm-orbit { --orbit-core: #A94F97; --orbit-a: #D7A0C8; --orbit-b: #8C6F8D; }
+[data-theme="grove"] .cm-orbit { --orbit-core: #5E7350; --orbit-a: #AE5B3C; --orbit-b: #C9A777; }
+
+/* calm: no circling; the two dots sit on either side and the centre breathes */
+html[data-calm] .cm-orbit::before, html[data-calm] .cm-orbit::after { animation: none; }
+html[data-calm] .cm-orbit::after { transform: rotate(180deg) translate(155%); }
+html[data-calm] .cm-orbit { animation: cm-orbit-breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-orbit::before, .cm-orbit::after { animation: none; }
+  .cm-orbit::after { transform: rotate(180deg) translate(155%); }
+  .cm-orbit { animation: cm-orbit-breathe 1.6s ease-in-out infinite; }
+}
+@keyframes cm-orbit-breathe { 50% { opacity: 0.45; } }
+
+/* words beside it, for screen readers only */
+.cm-orbit-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* a line of "waiting" text with the loader in front: [∘ Getting a code…] */
+.cm-wait { display: flex; align-items: center; gap: 4px; }
+
+/* ── an app starting: a quiet screen with the loader in the middle ──
+   It only fades in after 0.35 s, so a quick start never shows it, and it lets taps through. Each
+   app takes it down when it's ready (bootDone() in src/site/orbit.js). */
+.cm-boot {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; pointer-events: none;
+  background: var(--cm-boot-bg, #FFF8EC); opacity: 0; animation: cm-boot-in 0.25s 0.35s ease both;
+}
+@media (prefers-color-scheme: dark) { .cm-boot { --cm-boot-bg: #062A31; } }
+html[data-look="light"] .cm-boot { --cm-boot-bg: #FFF8EC; }
+html[data-look="dark"] .cm-boot { --cm-boot-bg: #062A31; }
+.cm-boot.cm-boot-out { animation: cm-boot-out 0.2s ease both; }
+@keyframes cm-boot-in { to { opacity: 1; } }
+@keyframes cm-boot-out { from { opacity: 1; } to { opacity: 0; } }
+html[data-calm] .cm-boot { animation-duration: 0.01s; }

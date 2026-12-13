@@ -38,8 +38,12 @@ if (/^#book=/.test(location.hash)) history.replaceState(null, '', location.pathn
 // (a bare /library/ only: #/ is the Collection itself)
 try { if (location.hash.length <= 1 && localStorage.getItem('cm-lib-last') !== '/') history.replaceState(null, '', location.pathname + '#/books'); } catch (e) {}
 </script>
+<link rel="stylesheet" href="/src/site/orbit.css"><!-- the loader: styled from the first frame, before the app's code -->
 </head>
 <body>
+<!-- starting: the ClassMap loader, only if starting takes a moment (src/site/orbit.css; taken down by bootDone()) -->
+<div id="cmBoot" class="cm-boot" role="status" data-no-i18n style="position:fixed;inset:0;opacity:0;pointer-events:none"><span class="cm-orbit cm-orbit-lg" aria-hidden="true"></span><span class="cm-orbit-sr">Loading</span></div>
+<script>try { if (localStorage.getItem('cm-lang') === 'es') document.querySelector('#cmBoot .cm-orbit-sr').textContent = 'Cargando'; } catch (e) {}</script>
 <div id="vetro-root"></div>
 <noscript><p style="padding:24px;font-family:system-ui">ClassMap Library needs JavaScript to run.</p></noscript>
 <script type="module" src="/src/collection/main.tsx"></script>

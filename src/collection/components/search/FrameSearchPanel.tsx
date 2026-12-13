@@ -1,11 +1,12 @@
 
 import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, Link2, Loader2, Film, Sparkles, Check } from "lucide-react";
+import { Upload, Link2, Film, Sparkles, Check } from "lucide-react";
 import type { SearchResultItem, TitleItem, TraceMoeMatch } from "@/types/media";
 import { findDuplicateInCollection } from "@/lib/search/duplicateRule";
 import { MotionTokens } from "@/theme/motion";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 interface FrameSearchPanelProps {
   collection: TitleItem[];
@@ -192,7 +193,7 @@ export function FrameSearchPanel({
 
       {loading && (
         <div className="flex items-center justify-center gap-2.5 py-8 text-sm text-[var(--text-secondary)]">
-          <Loader2 className="h-5 w-5 animate-spin text-vetro-orange" />
+          <TwinOrbit />
           <span>Matching scene against trace.moe…</span>
         </div>
       )}

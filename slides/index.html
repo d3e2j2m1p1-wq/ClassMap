@@ -25,8 +25,12 @@
 <link rel="icon" href="/icons/favicon-96.png" sizes="96x96">
 <link rel="icon" href="/icons/icon-192.png" sizes="192x192">
 <script>try { if (localStorage.getItem('classmap_theme') !== 'dark') document.documentElement.className = 'pre-light'; } catch (e) {}</script>
+<link rel="stylesheet" href="/src/site/orbit.css"><!-- the loader: styled from the first frame, before the app's code -->
 </head>
 <body class="sl-body">
+<!-- starting: the ClassMap loader, only if starting takes a moment (src/site/orbit.css; taken down by bootDone()) -->
+<div id="cmBoot" class="cm-boot" role="status" data-no-i18n style="position:fixed;inset:0;opacity:0;pointer-events:none"><span class="cm-orbit cm-orbit-lg" aria-hidden="true"></span><span class="cm-orbit-sr">Loading</span></div>
+<script>try { if (localStorage.getItem('cm-lang') === 'es') document.querySelector('#cmBoot .cm-orbit-sr').textContent = 'Cargando'; } catch (e) {}</script>
 
 <header class="sl-top">
   <a class="sl-brand" href="/" aria-label="ClassMap home"><img src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em>Slides</em></a>

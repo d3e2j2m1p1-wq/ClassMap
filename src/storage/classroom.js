@@ -80,10 +80,10 @@ export async function openClassroomImport() {
     <div class="ar-head"><div><h2>Import from Google Classroom</h2>
       <p>Your Classroom class lists come straight into this browser: class names and student names only. Nothing is sent to ClassMap, and nothing changes in Classroom.</p></div>
       <button type="button" class="ar-x" aria-label="Close">✕</button></div>
-    <div class="gc-body"><p class="gc-status">Connecting to Google…</p></div>`);
+    <div class="gc-body"><p class="gc-status cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Connecting to Google…</span></p></div>`);
   try {
     await signIn();
-    d.body.innerHTML = '<p class="gc-status">Loading your classes…</p>';
+    d.body.innerHTML = '<p class="gc-status cm-wait" role="status"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Loading your classes…</span></p>';
     const courses = await listCourses();
     if (!courses.length) { d.body.innerHTML = '<p class="gc-status">No active classes found where you’re a teacher.</p>'; return; }
     const rosters = {};

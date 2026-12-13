@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Loader2, Plus, Sparkles, BookOpen } from "lucide-react";
+import { Check, Plus, Sparkles, BookOpen } from "lucide-react";
 import { SpringBottomSheet } from "@/components/ui/SpringModal";
 import {
   MEDIA_TYPE_LABELS,
@@ -15,6 +15,7 @@ import { MotionTokens } from "@/theme/motion";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { AttachFiles, emptyPicked } from "@/components/files/AttachFiles";
 import { attachToTitle, kindFor, nothing } from "@/lib/files/sources";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 interface SearchPreviewSheetProps {
   item: SearchResultItem | null;
@@ -201,7 +202,7 @@ export function SearchPreviewSheet({
                 }}
                 className="relative overflow-hidden flex w-full items-center justify-center gap-2 rounded-full bg-vetro-orange py-3 text-sm font-semibold text-white shadow-sm vetro-pill-glint"
               >
-                {addPhase === "saving" ? <Loader2 className="h-5 w-5 animate-spin" /> : <><BookOpen className="h-4 w-4" /><span>Add to Books</span></>}
+                {addPhase === "saving" ? <TwinOrbit /> : <><BookOpen className="h-4 w-4" /><span>Add to Books</span></>}
               </motion.button>
             ) : (
               <motion.button
@@ -230,7 +231,7 @@ export function SearchPreviewSheet({
                   </>
                 )}
                 {addPhase === "saving" && (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <TwinOrbit />
                 )}
                 {(addPhase === "wave" || addPhase === "added") && (
                   <motion.span

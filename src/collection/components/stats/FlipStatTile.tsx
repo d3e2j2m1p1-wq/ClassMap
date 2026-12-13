@@ -2,10 +2,11 @@
 import { pageOn } from "@/features";
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { RotateCw, Sparkles, Loader2 } from "lucide-react";
+import { RotateCw, Sparkles } from "lucide-react";
 import { db } from "@/db/localDb";
 import { loadAiConfig, requestAiInsight } from "@/lib/ai/aiConnect";
 import { MotionTokens } from "@/theme/motion";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 interface FlipStatTileProps {
   cardId: string;
@@ -124,7 +125,7 @@ export function FlipStatTile({
           <div className="rounded-ios-sm bg-white/10 p-3 text-xs leading-relaxed text-white">
             {loadingAi ? (
               <span className="inline-flex items-center gap-2 text-white/75">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-vetro-orange" />
+                <TwinOrbit size="sm" />
                 Generating AI commentary…
               </span>
             ) : (

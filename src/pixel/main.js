@@ -58,6 +58,7 @@ import { gzip } from './core/format.js';
 import { createSprite, MAX_SIDE } from './core/sprite.js';
 import { BUILT_IN } from './core/palettes.js';
 import { lospecSlug } from './core/colorops.js';
+import { bootDone } from '../site/orbit.js';
 import { fetchLospec } from './ui/paltools.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import { mountAppBar } from '../site/appbar.js';
@@ -454,6 +455,7 @@ async function newFromLink(q) {
 persist();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+bootDone();            // the first screen is up: take down the loader
 
 // tests reach the editor through this
 if (import.meta.env.DEV) window.__px = { state, view, actions, openArt, showGallery, saveNow, setActive, addReference, discardMove, anim, color: colorEd, paint: () => paintMod };

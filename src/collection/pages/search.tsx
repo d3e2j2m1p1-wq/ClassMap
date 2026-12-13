@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import {
   Search as SearchIcon,
   X,
-  Loader2,
   Check,
   Sparkles,
   Camera,
@@ -24,6 +23,7 @@ import { MotionTokens } from "@/theme/motion";
 import { GlassSurface } from "@/components/ui/GlassSurface";
 import { SearchPreviewSheet } from "@/components/search/SearchPreviewSheet";
 import { FrameSearchPanel } from "@/components/search/FrameSearchPanel";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 type SearchTab = SearchDirection | "FRAME";
 
@@ -208,7 +208,7 @@ export default function SearchPage() {
 
           {loading && (
             <div className="flex items-center justify-center gap-2.5 py-12 text-sm text-[var(--text-secondary)]">
-              <Loader2 className="h-5 w-5 animate-spin text-vetro-orange" />
+              <TwinOrbit />
               <span>Querying sources in parallel…</span>
             </div>
           )}

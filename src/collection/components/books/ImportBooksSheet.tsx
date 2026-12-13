@@ -1,12 +1,13 @@
 
 import React, { useRef, useState } from "react";
-import { FolderOpen, Server, Loader2, Check, Music } from "lucide-react";
+import { FolderOpen, Server, Check, Music } from "lucide-react";
 import { SpringBottomSheet } from "@/components/ui/SpringModal";
 import {
   createRemoteAudiobook,
   importLocalAudioFiles
 } from "@/db/audiobookRepository";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 interface RemoteBookResult {
   remoteId: string;
@@ -206,7 +207,7 @@ export function ImportBooksSheet({
                 onClick={() => folderInputRef.current?.click()}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-vetro-orange py-3 text-xs font-semibold text-white shadow-sm disabled:opacity-50"
               >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />}
+                {busy ? <TwinOrbit size="sm" /> : <FolderOpen className="h-4 w-4" />}
                 Pick Folder
               </button>
               <button

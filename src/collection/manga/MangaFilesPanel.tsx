@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookOpen, Check, FolderOpen, FileUp, Trash2, Loader2, Cloud, CloudDownload } from "lucide-react";
+import { BookOpen, Check, FolderOpen, FileUp, Trash2, Cloud, CloudDownload } from "lucide-react";
 import { db } from "@/db/localDb";
 import { setMangaChapterReadExplicit } from "@/db/mangaRepository";
 import type { TitleItem } from "@/types/media";
@@ -16,6 +16,7 @@ import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { listChapters, deleteChapter, chapterLabel, type ChapterInfo } from "./files";
 import { fromComputer, fromDrive, attachToTitle, canFolder, driveReady } from "@/lib/files/sources";
 import { CloudBar, getOne, useSyncedReload } from "@/components/files/CloudBar";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 export const fileChapterKey = (id: string) => `file:${id}`;
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -66,7 +67,7 @@ export function MangaFilesPanel({ item }: { item: TitleItem }) {
           <p className="text-xs text-[var(--text-secondary)]">CBZ, PDF or a folder of pictures, one chapter each.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {busy && <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" aria-label="Adding" />}
+          {busy && <TwinOrbit size="sm" label="Adding" />}
           <button type="button" disabled={busy} onClick={() => void add("files")} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:text-vetro-orange">
             <FileUp className="h-3.5 w-3.5" /> Add files
           </button>
@@ -114,7 +115,7 @@ export function MangaFilesPanel({ item }: { item: TitleItem }) {
                   <button type="button" onClick={() => void fetchAndRead(c)} disabled={getting === c.id} className="min-w-0 flex-1 text-left" aria-label={`${chapterLabel(c.name)}: ${c.drive ? "get from Google Drive and read" : "on another device"}`}>
                     <span className="block truncate text-sm font-semibold text-[var(--text-secondary)]">{chapterLabel(c.name)}</span>
                     <span className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
-                      {getting === c.id ? <Loader2 className="h-3 w-3 animate-spin" /> : c.drive ? <CloudDownload className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
+                      {getting === c.id ? <TwinOrbit size="sm" /> : c.drive ? <CloudDownload className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
                       {getting === c.id ? "Getting it from Google Drive…" : c.drive ? `In Google Drive · ${mb(c.size)} · tap to get it` : "On another device"}
                     </span>
                   </button>

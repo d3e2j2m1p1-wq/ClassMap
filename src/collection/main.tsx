@@ -33,6 +33,7 @@ import SecretPage from "./pages/secret";
 import ClassShelfPage from "./pages/class";
 import { getLang } from "../library/i18n.js";
 import { startSpanish } from "./translate.js";
+import { bootDone } from "../site/orbit.js";
 
 const routes: Route[] = [
   { path: "/", component: HomePage },
@@ -88,3 +89,5 @@ window.addEventListener("hashchange", () => {
 if (getLang() === "es") { document.documentElement.lang = "es"; startSpanish(); }
 
 createRoot(document.getElementById("vetro-root")!).render(<App />);
+// once React has drawn the first screen, take down the loader
+requestAnimationFrame(() => requestAnimationFrame(bootDone));

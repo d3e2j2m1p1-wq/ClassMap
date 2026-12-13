@@ -6,8 +6,7 @@ import {
   Share2,
   SlidersHorizontal,
   MessageCircle,
-  User,
-  Loader2
+  User
 } from "lucide-react";
 import { SpringBottomSheet } from "@/components/ui/SpringModal";
 import {
@@ -21,6 +20,7 @@ import { renderShareCardToCanvas } from "@/lib/share/renderShareCard";
 import { useVetroTheme } from "@/components/providers/ThemeProvider";
 import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { MotionTokens } from "@/theme/motion";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 const NICK_STORAGE_KEY = "vetro_share_nickname";
 
@@ -188,7 +188,7 @@ export function ShareCardModal({
         <div className="relative flex justify-center rounded-[22px] bg-black/10 dark:bg-white/5 p-2.5 overflow-hidden">
           {rendering && (
             <div className="absolute right-4 top-4 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <TwinOrbit size="sm" />
             </div>
           )}
           <motion.canvas

@@ -52,6 +52,7 @@ import { initPrint, openPresent, printChart, saveChartPicture } from './editor/p
 import { initIcons } from './ui/icons.js';
 import { renderTimeline, chartToSlides } from './landing/charts.js';
 import { initPhoneHome } from './landing/phoneHome.js';
+import { bootDone } from './site/orbit.js';
 import { forgetRecent } from './site/catalog.js';
 import { initThemes } from './ui/themes.js';
 import { initUndo, redo, undo } from './editor/undo.js';
@@ -279,6 +280,7 @@ try {
   window.__classmapStarted = true;
   // started late (a slow phone, a busy computer): the "didn't start" screen may already be up. Take it down.
   const bootFail = document.getElementById('bootFail'); if (bootFail) bootFail.style.display = 'none';
+  bootDone();             // and the loader
 })();
 
 // ── PWA: Register real service worker ──

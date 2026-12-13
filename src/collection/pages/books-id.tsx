@@ -32,6 +32,7 @@ import { useMiniNotification } from "@/components/ui/MiniNotificationPill";
 import { GlassSurface } from "@/components/ui/GlassSurface";
 import { SpringBottomSheet, SpringPopupDialog } from "@/components/ui/SpringModal";
 import { BookBox3D } from "@/components/books/BookShelf3D";
+import { TwinOrbit } from "@/components/ui/twin-orbit";
 
 export default function BookDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -66,7 +67,8 @@ export default function BookDetailsPage() {
 
   if (book === undefined) {
     return (
-      <div className="py-20 text-center text-sm text-[var(--text-secondary)]">
+      <div role="status" className="flex flex-col items-center gap-2 py-20 text-center text-sm text-[var(--text-secondary)]">
+        <TwinOrbit />
         Loading audiobook…
       </div>
     );

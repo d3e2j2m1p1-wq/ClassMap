@@ -26,7 +26,7 @@ function wrongApp(theirs, sending) {
     ? t('The other device is receiving in {}. Ask them to {}.', t(them.name), t(APPS.library.where))
     : t('This was sent from {}, so it has to be received there. On this device, {}.', t(them.name), t(them.where));
 }
-const spin = msg => `<p class="lb-send-busy"><span class="lb-spin" aria-hidden="true"></span>${esc(msg)}</p>`;
+const spin = msg => `<p class="lb-send-busy"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span>${esc(msg)}</p>`;
 
 export function sendLibrary() {
   const body = el('div', { class: 'lb-send' }, spin(t('Getting a code…')));

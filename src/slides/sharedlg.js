@@ -46,7 +46,7 @@ export function shareDialog(deck, opts = {}) {
   const out = $('.sl-share-out', body);
   let busy = false;
 
-  const working = msg => { out.hidden = false; out.innerHTML = `<p class="sl-share-busy"><span class="sl-spin" aria-hidden="true"></span>${esc(msg)}</p>`; };
+  const working = msg => { out.hidden = false; out.innerHTML = `<p class="sl-share-busy"><span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span>${esc(msg)}</p>`; };
   // a finished file (or several): Download, and Share where the device can
   const finished = (files, { label, copy } = {}) => {
     out.hidden = false;
