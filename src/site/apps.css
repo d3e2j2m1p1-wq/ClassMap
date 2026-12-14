@@ -106,3 +106,7 @@
   }
   .ac.ph-open .ac-win { display: block; flex: 1; transform: none; border-radius: 16px; }
 }
+
+/* Seating spans the top; when the rest leave one card alone in the last row (Library, now that Pixel
+   is retiring), it spans the row too instead of sitting at half width. */
+.apps-grid > .ac:last-child:nth-child(even) { grid-column: 1 / -1; }

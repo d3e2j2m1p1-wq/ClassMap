@@ -25,6 +25,14 @@
 import { seatingSVG } from './seatingdraw.js';
 
 export const CATALOG_APPS = ['seating', 'notes', 'slides', 'library', 'pixel'];
+// Pixel is retiring (Dec 2026): it's offered only on a device that already has Pixel art, so that art
+// can still go into Slides, Notes and Library; nobody new is pointed to it.
+export const RETIRED = ['pixel'];
+export async function shownApps(apps) {
+  const out = [];
+  for (const a of apps) if (!RETIRED.includes(a) || (await listItems(a)).length) out.push(a);
+  return out;
+}
 
 // ── Notes: ClassMap Notes keeps a readable copy of each page here, refreshed as it's edited
 //    (classmap/… in the Notes fork). The same database shape on both sides, so either may make it.

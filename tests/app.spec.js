@@ -886,9 +886,13 @@ test('room check: door, "no seats" area, behind the board; Move fixes them; walk
   await page.locator('#rcWalk').click();
   await expect(page.locator('#layoutCanvas .walk-overlay')).toHaveCount(1);
   // room width in feet changes the scale
-  await page.locator('#rcFeetW').fill('52');
-  await page.locator('#rcFeetW').dispatchEvent('change');
-  await expect.poll(() => page.evaluate(() => window.__cm.pxPerFt())).toBe(13);
+  // (the panel redraws while it's open: on a fast computer the box can be replaced between typing and
+  // the change, so try until the new width takes)
+  await expect(async () => {
+    await page.locator('#rcFeetW').fill('52');
+    await page.locator('#rcFeetW').dispatchEvent('change');
+    expect(await page.evaluate(() => window.__cm.pxPerFt())).toBe(13);
+  }).toPass({ timeout: 15000 });
   expect(errors).toEqual([]);
 });
 

@@ -45,13 +45,13 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   const row = page.locator('.pn-apps');
   await row.scrollIntoViewIfNeeded();
   const cards = row.locator(':scope > .pn');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(4);
   const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);                     // side by side
   expect(b.x).toBeGreaterThan(a.x + a.width - 2);
   expect(a.width).toBeLessThan(390);
   const dots = page.locator('.pn-dots button');
-  await expect(dots).toHaveCount(5);
+  await expect(dots).toHaveCount(4);
   await expect(dots.first()).toHaveAttribute('aria-current', 'true');
   expect(await smallTargets(page, '.pn-dots')).toEqual([]);
   // a swipe moves one card along and snaps
@@ -61,13 +61,13 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   await expect.poll(() => row.evaluate(el => Math.round(el.scrollLeft))).toBeGreaterThan(200);
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
   // the dots take you to a card
-  await dots.nth(4).tap();
-  await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
-  expect(await inView(cards.nth(4).locator('.pn-big'))).toBe(true);
+  await dots.nth(3).tap();
+  await expect(dots.nth(3)).toHaveAttribute('aria-current', 'true');
+  expect(await inView(cards.nth(3).locator('.pn-big'))).toBe(true);
   // each card: its picture, its headline, one line, Try it and Open
-  const pixel = cards.nth(4);
-  await expect(pixel.locator('.ticks li').filter({ visible: true })).toHaveCount(1);
-  await expect(pixel.locator('.sb-main')).toBeVisible();
+  const last = cards.nth(3);            // the last card (Library)
+  await expect(last.locator('.ticks li').filter({ visible: true })).toHaveCount(1);
+  await expect(last.locator('.sb-main')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(844 * 6.5);
   expect(await noSideways(page)).toBe(true);
   expect(errors).toEqual([]);

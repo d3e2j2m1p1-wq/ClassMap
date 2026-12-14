@@ -145,7 +145,7 @@ export function hydrate(root) {
     if (u) {
       img.src = u;
       img.addEventListener('load', () => { const s = img.closest('.sl-slide'); if (s) fitText(s); }, { once: true });
-    }
+    } else img.dataset.missing = '1';      // its file isn't on this device: nothing to wait for
   });
 }
 

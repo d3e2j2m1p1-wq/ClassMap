@@ -12,7 +12,7 @@
 //  Its own words in English and Spanish; lists and people in the teacher's own words (terms.js).
 // ═══════════════════════════════════════════════
 import './grab.css';
-import { CATALOG_APPS, USES, listItems, itemThumb, toParcel, setChartLabels } from './catalog.js';
+import { CATALOG_APPS, USES, listItems, itemThumb, toParcel, setChartLabels, shownApps } from './catalog.js';
 import { currentLang } from './appbar.js';
 import { termsEn, termsEs } from './terms.js';
 
@@ -54,7 +54,8 @@ const ICON = {
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg>',
 };
 
-export function grabFrom({ apps = CATALOG_APPS, exclude = null, drawDeck = null, uses: usesFor = null, kinds = null } = {}) {
+export async function grabFrom({ apps = CATALOG_APPS, exclude = null, drawDeck = null, uses: usesFor = null, kinds = null } = {}) {
+  apps = await shownApps(apps);       // a retiring app (Pixel) only where this device has something from it
   const L = currentLang(), w = W[L];
   const say = (k, ...a) => { let i = 0; return (w[k] ?? k).replace(/\{\}/g, () => String(a[i++] ?? '')); };
   const words = s => (L === 'es' ? termsEs(s) : termsEn(s));     // "class", "student" → the teacher's own words

@@ -56,7 +56,7 @@ export async function stage(deck, indexes = null) {
 // Wait until the pictures have arrived from storage and decoded, and the fonts are in
 async function settle(root) {
   const t0 = Date.now();
-  while (Date.now() - t0 < 4000 && [...root.querySelectorAll('img[data-asset]')].some(i => i.dataset.asset && !i.getAttribute('src'))) await sleep(40);
+  while (Date.now() - t0 < 4000 && [...root.querySelectorAll('img[data-asset]')].some(i => i.dataset.asset && !i.getAttribute('src') && !i.dataset.missing)) await sleep(40);
   await Promise.all([...root.querySelectorAll('img')].map(i => (i.complete ? (i.decode?.() || Promise.resolve()) : new Promise(r => { i.onload = i.onerror = r; })).catch(() => {})));
   await document.fonts.ready;
   await frame(); await sleep(60);      // classroom blocks fill in after their data loads

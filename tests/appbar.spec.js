@@ -8,7 +8,7 @@ const APPS = [
   { id: 'library', url: '/library/', bar: '.cm-bar', head: 'header[aria-label="ClassMap Library"]', lang: true },
   { id: 'pixel', url: '/pixel/', bar: '.px-appbar', head: '.px-top', lang: true, noDrive: true },
 ];
-const NAMES = ['Seating charts', 'Notes', 'Slides', 'Library', 'Pixel'];
+const NAMES = ['Seating charts', 'Notes', 'Slides', 'Library'];   // Pixel is retiring: no longer listed
 const overlap = (a, b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
 
 async function open(page, url) {
@@ -30,7 +30,7 @@ for (const a of APPS) {
     await open(page, a.url);
     const bar = page.locator(a.bar);
     await expect(bar.locator('.cm-bar-apps a')).toHaveText(NAMES, { timeout: 15000 });
-    await expect(bar.locator('.cm-bar-apps a[aria-current="page"]')).toHaveCount(1);
+    await expect(bar.locator('.cm-bar-apps a[aria-current="page"]')).toHaveCount(a.id === 'pixel' ? 0 : 1);   // Pixel is retiring: not in the list, even in Pixel
     await expect(bar.locator('.cm-bar-lang')).toHaveCount(a.lang ? 1 : 0);
     await expect(bar.locator('.cm-bar-lang')).toHaveText('EN');
     const lb = await bar.locator('.cm-bar-lang').boundingBox();
@@ -67,7 +67,7 @@ test('the language switch is the same in every app and they all follow it', asyn
   await open(page, '/slides/');
   await page.locator('.sl-appbar .cm-bar-lang').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.locator('.sl-appbar .cm-bar-apps a')).toHaveText(['Mapas de asientos', 'Notas', 'Diapositivas', 'Biblioteca', 'Pixel']);
+  await expect(page.locator('.sl-appbar .cm-bar-apps a')).toHaveText(['Mapas de asientos', 'Notas', 'Diapositivas', 'Biblioteca']);
   await expect(page.locator('.sl-appbar .cm-bar-lang')).toHaveText('ES');
   // Seating picks it up and switches back on the spot, without a reload
   await page.goto('/app/');

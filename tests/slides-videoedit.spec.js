@@ -44,6 +44,10 @@ async function openEditor(page) {
   await page.click('[data-a="obj-edit"]');
   await expect(page.locator('.sl-ve-clip').first()).toBeVisible({ timeout: 15000 });
 }
+// The test clip is recorded live, so a busy computer can make it a little short of 4 s (3.9 on one).
+// Lengths are checked against the clip's real length, read from the editor's "0:00.0 / 0:04.0".
+const total = async page => { const m = (await page.locator('.sl-ve-time').textContent()).match(/\/\s*(\d+):(\d+(?:\.\d+)?)/); return m ? +m[1] * 60 + +m[2] : NaN; };
+const lengthIs = (page, want) => expect.poll(async () => Math.abs((await total(page)) - want) < 0.16, { timeout: 5000 }).toBe(true);
 const at = async (page, f) => { const r = await page.locator('.sl-ve-track').boundingBox(); await page.mouse.click(r.x + r.width * f, r.y + 6); };
 // what the saved video is: its length, whether it has sound, and the colour at some moments
 const madeVideo = (page, id, times = []) => page.evaluate(async ({ id, times }) => {
@@ -90,14 +94,16 @@ test('split, take out the middle, words over a clip: the new video is made, with
   const errors = watch(page);
   const { id, asset } = await videoDeck(page);
   await openEditor(page);
-  await expect(page.locator('.sl-ve-time')).toContainText('/ 0:04');
+  await expect.poll(() => total(page)).toBeGreaterThan(3.7);                      // about 4 s
+  const full = await total(page);
+  expect(full).toBeLessThan(4.25);
   await at(page, 0.33); await page.keyboard.press('s');
   await at(page, 0.66); await page.keyboard.press('s');
   await expect(page.locator('.sl-ve-clip')).toHaveCount(3);
   await page.locator('.sl-ve-clip').nth(1).click();
   await page.keyboard.press('Delete');
   await expect(page.locator('.sl-ve-clip')).toHaveCount(2);
-  await expect(page.locator('.sl-ve-time')).toContainText('/ 0:02.7');
+  await lengthIs(page, full * 2 / 3);                                             // the middle third is gone
   // undo and redo inside the editor
   await page.click('[data-v="undo"]');
   await expect(page.locator('.sl-ve-clip')).toHaveCount(3);
@@ -121,7 +127,7 @@ test('split, take out the middle, words over a clip: the new video is made, with
   // Edit again: the same two clips, from the original
   await openEditor(page);
   await expect(page.locator('.sl-ve-clip')).toHaveCount(2);
-  await expect(page.locator('.sl-ve-time')).toContainText('/ 0:02.7');
+  await lengthIs(page, full * 2 / 3);
   await page.getByRole('button', { name: 'Cancel' }).click();
   expect(errors).toEqual([]);
 });

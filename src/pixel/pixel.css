@@ -743,3 +743,13 @@ body.px-body { --ph-accent: var(--teal); }
 }
 html[data-calm] .px-pop.px-opts-pop { animation: none; }
 @media (prefers-reduced-motion: reduce) { .px-pop.px-opts-pop { animation: none; } }
+
+/* Pixel is retiring (Dec 2026): the notice at the top of the gallery */
+.px-sunset {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 0 0 18px; padding: 16px 18px;
+  border: 2px solid #F25F6B; border-left-width: 6px; border-radius: 16px; background: #FFF4EF; color: #2B1D1A;
+}
+.px-sunset > div { flex: 1 1 320px; min-width: 0; }
+.px-sunset h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.px-sunset p { margin: 0; line-height: 1.45; }
+.px-sunset .px-btn { min-height: 44px; }

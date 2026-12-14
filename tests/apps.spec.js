@@ -16,7 +16,7 @@ async function open(page, { lang = 'en', tutorial = false } = {}) {
     if (!tutorial) sessionStorage.setItem('cm-seat-tutor', '1');
   }, [lang, tutorial]);
   await page.goto('/apps/');
-  await expect(page.locator('.ac')).toHaveCount(5);
+  await expect(page.locator('.ac')).toHaveCount(4);
 }
 const wakeByTap = async (page, id) => {
   await page.locator(`#${id}`).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -30,11 +30,11 @@ test('apps page loads with no errors: five cards, Seating awake, the rest asleep
   await expect(page.locator('.sh-apps')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#seating .ds-seat')).toHaveCount(16);
   expect(await page.locator('#seating .demo-host').evaluate(el => el.inert)).toBe(false);
-  for (const id of ['notes', 'slides', 'library', 'pixel']) {
+  for (const id of ['notes', 'slides', 'library']) {
     expect(await page.locator(`#${id} .demo-host`).evaluate(el => el.inert)).toBe(true);
     await expect(page.locator(`#${id} .ac-wake`)).toBeVisible();
   }
-  for (const [id, href] of [['seating', '../app/'], ['notes', '../notes/'], ['slides', '../slides/'], ['library', '../library/#/books'], ['pixel', '../pixel/']]) {
+  for (const [id, href] of [['seating', '../app/'], ['notes', '../notes/'], ['slides', '../slides/'], ['library', '../library/#/books']]) {
     await expect(page.locator(`#${id} .ac-open`)).toHaveAttribute('href', href);
   }
   expect(errors).toEqual([]);
@@ -161,24 +161,6 @@ test('Library: check a book out to a reader, then return it', async ({ page }) =
   await expect(l.locator('.dl-dialog')).toHaveCount(0);
 });
 
-test('Pixel: pencil, fill and the colour picker', async ({ page }) => {
-  await open(page);
-  await wakeByTap(page, 'pixel');
-  const p = page.locator('#pixel');
-  const cell = p.locator('[data-cell="0"]');
-  await p.locator('[data-color="#1c8c5e"]').click();
-  await cell.click();
-  await expect.poll(() => cell.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(28, 140, 94)');
-  await p.locator('[data-tool="fill"]').click();
-  await p.locator('[data-color="#6e4fc0"]').click();
-  await p.locator('[data-tool="fill"]').click();
-  await p.locator('[data-cell="17"]').click();                  // the empty corner around the heart
-  await expect.poll(() => p.locator('[data-cell="17"]').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(110, 79, 192)');
-  await p.locator('[data-tool="picker"]').click();
-  await p.locator('[data-cell="0"]').click();
-  await expect(p.locator('.dp-fg span')).toHaveText('#1C8C5E');
-});
-
 test('apps/#library opens with Library awake (the home page "Try it" links)', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/apps/#library');
@@ -204,9 +186,16 @@ test('phone: no sideways scrolling, and Try it here opens a window full screen',
     await page.waitForTimeout(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
-  await page.locator('#pixel .ac-ph-try').tap();                    // on phones the apps are tiles (phone-site.spec.js)
-  await expect(page.locator('#pixel')).toHaveClass(/live/);
-  await expect(page.locator('#pixel')).toHaveClass(/ph-open/);
+  await page.locator('#library .ac-ph-try').tap();                  // on phones the apps are tiles (phone-site.spec.js)
+  await expect(page.locator('#library')).toHaveClass(/live/);
+  await expect(page.locator('#library')).toHaveClass(/ph-open/);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test('Pixel is retiring: it isn\'t on the Apps page', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#pixel')).toHaveCount(0);
+  await expect(page.locator('.ac')).toHaveCount(4);
+  await expect(page.locator('a[href*="pixel/"]')).toHaveCount(0);
 });

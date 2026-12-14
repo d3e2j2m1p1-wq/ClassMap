@@ -56,6 +56,7 @@ async function unnamed(page) {
 }
 
 test('deck check: finds missing alt text, titles, crowded and empty slides, repeats, vague links, header rows — and fixes some in a tap', async ({ page }) => {
+  test.setTimeout(90000);        // the check runs again after every fix, drawing every slide each time
   const errors = watch(page);
   await openDeck(page, 'Plants', () => [
     { h: 'Roots', li: ['They hold the plant'], extra: [{ type: 'image', alt: '', size: 'm' }] },
@@ -70,7 +71,8 @@ test('deck check: finds missing alt text, titles, crowded and empty slides, repe
   await page.click('.sl-deck-more');
   await page.getByRole('menuitem', { name: 'Deck check…' }).click();
   const dlg = page.locator('.sl-check-dialog');
-  await expect(dlg.locator('.sl-check-group')).toHaveCount(8);
+  // the check draws every slide off screen first, and waits up to 4 s for a picture that has no file here
+  await expect(dlg.locator('.sl-check-group')).toHaveCount(8, { timeout: 20000 });
   for (const h of ['Pictures without alt text', 'Text runs off the slide', 'Slides without a title', 'A lot of text', 'Empty slides', 'Two slides with the same title', 'Links that don’t say where they go', 'Tables without a header row']) await expect(dlg).toContainText(h);
   await expect(dlg).toContainText('Same title as slide 2: “Roots”');
   await expect(dlg).toContainText('A link says “click here”');

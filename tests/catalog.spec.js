@@ -280,7 +280,7 @@ test('recent: what was opened in any app, newest first, one tap to open it again
   await expect(page.locator('.sl-appbar .cm-bar-recent')).toBeHidden();
   await page.locator('.sl-appbar .cm-bar-menu-btn').click();
   await expect(page.locator('.cm-bar-pop .cm-bar-ritem').first()).toBeVisible();
-  await expect(page.locator('.cm-bar-pop a[data-app]')).toHaveCount(5);
+  await expect(page.locator('.cm-bar-pop a[data-app]')).toHaveCount(4);          // Pixel is retiring: four apps in the menu
   await page.keyboard.press('Escape');
 
   // Clear the list

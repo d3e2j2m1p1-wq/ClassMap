@@ -11,11 +11,10 @@ import { mountSeating } from './demos/seating.js';
 import { mountNotes } from './demos/notes.js';
 import { mountSlides } from './demos/slides.js';
 import { mountLibrary } from './demos/library.js';
-import { mountPixel } from './demos/pixel.js';
 
 startShell();
 
-const MOUNT = { seating: h => mountSeating(h, { tutorial: true }), notes: mountNotes, slides: mountSlides, library: mountLibrary, pixel: mountPixel };
+const MOUNT = { seating: h => mountSeating(h, { tutorial: true }), notes: mountNotes, slides: mountSlides, library: mountLibrary };
 // On a phone the page is a grid of app tiles and a demo only starts when its tile is opened (below);
 // on a computer every window is running from the start.
 const phoneQ = matchMedia('(max-width: 760px)');

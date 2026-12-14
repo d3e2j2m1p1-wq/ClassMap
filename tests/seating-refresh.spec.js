@@ -24,7 +24,7 @@ test('home header: one slim band like the other apps, no flowers, Seating in the
   expect(box.height).toBeLessThanOrEqual(62);
   await expect(page.locator('.landing-sprig, .landing-sprig-wrap')).toHaveCount(0);
   await expect(page.locator('.landing-subtitle')).toHaveText('Seating');
-  await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Slides', 'Library', 'Pixel']);
+  await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Slides', 'Library']);
   await expect(page.locator('#cmBar .cm-bar-apps a[aria-current]')).toHaveText('Seating charts');
   // Send at the top opens Send or receive; the sidebar has no send card or code box any more
   await page.locator('.landing-header .hdr-send').click();

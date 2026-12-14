@@ -26,7 +26,7 @@ const APPS = [
   { id: 'notes', href: '/notes/', en: 'Notes', es: 'Notas' },
   { id: 'slides', href: '/slides/', en: 'Slides', es: 'Diapositivas' },
   { id: 'library', href: '/library/', en: 'Library', es: 'Biblioteca' },
-  { id: 'pixel', href: '/pixel/', en: 'Pixel', es: 'Pixel' },
+  // Pixel is retiring (Dec 2026): it's no longer listed. /pixel/ still works for art already made.
 ];
 const S = {
   en: { apps: 'ClassMap apps', menu: 'Apps', code: 'EN', other: 'Español', otherTitle: 'Language: English · Cambiar a español', home: 'ClassMap website',
@@ -37,7 +37,8 @@ const S = {
 const ICON_GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>';
 const ICON_CLOCK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4.5V12l3 2"/></svg>';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const APP_NAME = Object.fromEntries(APPS.map(a => [a.id, a]));
+// names for Recent too, including a retiring app's (art made in Pixel still says "Pixel")
+const APP_NAME = { ...Object.fromEntries(APPS.map(a => [a.id, a])), pixel: { en: 'Pixel', es: 'Pixel' } };
 // one line of Recent: the app, then the name
 const recentLink = (r, L, s) => `<a role="menuitem" class="cm-bar-ritem" href="${esc(recentHref(r))}" data-rapp="${esc(r.app)}"><small>${esc(APP_NAME[r.app]?.[L] || '')}</small><span>${esc(r.title || s.untitled)}</span></a>`;
 const ICON_APPS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>';

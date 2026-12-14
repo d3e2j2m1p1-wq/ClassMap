@@ -7,7 +7,7 @@
 export const ES = {
   // header + footer
   apps: 'Apps', guides: 'Guías', prefsBtn: 'Hazlo tuyo: idioma, tema y apariencia', home: 'Inicio de ClassMap',
-  footAbout: 'ClassMap es un conjunto de herramientas gratis para todos: mapas de asientos, notas y pizarra, diapositivas, una biblioteca y pixel art.',
+  footAbout: 'ClassMap es un conjunto de herramientas gratis para todos: mapas de asientos, notas y pizarra, diapositivas y una biblioteca.',
   footPrivacy: 'Tu trabajo se queda en este dispositivo. La sincronización es opcional y solo va a tu propio Google Drive.',
   footApps: 'Apps', footGuides: 'Guías', footMore: 'Más',
   fSeat: 'Mapas de asientos', fNotes: 'Notas', fSlides: 'Diapositivas', fLibrary: 'Biblioteca', fPixel: 'Pixel',
@@ -17,7 +17,7 @@ export const ES = {
   // hero
   eyebrow: 'Gratis · Privado · Sin conexión',
   h1: 'Herramientas gratis que <span class="h1-hi">se quedan en tu dispositivo.</span>',
-  lede: 'Mapas de asientos, notas, diapositivas, una biblioteca y pixel art. Sin cuenta, y tu trabajo nunca sale de este dispositivo.',
+  lede: 'Mapas de asientos, notas, diapositivas y una biblioteca. Sin cuenta, y tu trabajo nunca sale de este dispositivo.',
   cta1: 'Hacer un mapa de asientos', cta2: 'Ver qué hay dentro',
 
   // panels

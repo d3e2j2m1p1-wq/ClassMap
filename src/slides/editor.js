@@ -301,6 +301,7 @@ const COLOR_NAMES = { default: 'Default colour', ink: 'Main text colour', teal: 
 // ── Opening and closing a deck ──
 const AT = id => 'slides:at:' + id;
 export function openDeck(d, at = null) {
+  checkPixelArt();          // Pixel art made since Slides started is offered too
   deck = d;
   if (at == null) { try { at = Number(sessionStorage.getItem(AT(d.id))) || 0; } catch { at = 0; } }
   cur = Math.max(0, Math.min(at, deck.slides.length - 1));
@@ -1948,8 +1949,13 @@ const INSERT = [
   ['Interactive', [['button', 'Button'], ['embed', 'Embed'], ['toggle', 'Toggle'], ['tabs', 'Tabs'], ['card', 'Box']]],
   ['More', [['sources', 'Sources'], ['text', 'Text']]],
 ];
-const insertItems = () => INSERT.flatMap(([g, items]) => items.map(([v, l]) => ({ label: t(l), value: v, group: t(g), keys: v + ' ' + l, hidden: v === 'camera' && !isTouch() })));
+// Pixel is retiring (Dec 2026): "Pixel art" is offered only on a device that already has some
+let hasPixelArt = false;
+const checkPixelArt = () => import('../site/catalog.js').then(c => c.shownApps(['pixel'])).then(a => { hasPixelArt = a.length > 0; }).catch(() => {});
+checkPixelArt();
+const insertItems = () => INSERT.flatMap(([g, items]) => items.map(([v, l]) => ({ label: t(l), value: v, group: t(g), keys: v + ' ' + l, hidden: (v === 'camera' && !isTouch()) || (v === 'pixel' && !hasPixelArt) })));
 async function insertMenu(anchor, opts = {}) {
+  checkPixelArt();          // for next time (the menu opens at once, so typing straight away isn't lost)
   const v = await palette(anchor, insertItems(), { placeholder: t('Type to search') });
   if (v) runInsert(v, opts);
 }

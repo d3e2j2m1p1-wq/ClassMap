@@ -10,21 +10,21 @@ function watch(page) {
 // most tests skip the first-visit card so it doesn't sit over the page
 const seen = page => page.addInitScript(() => { try { localStorage.setItem('cm-welcome-seen', '1'); } catch { /* none */ } });
 
-test('home page loads with no errors: hero, Apps button, eight panels and five frozen demos', async ({ page }) => {
+test('home page loads with no errors: hero, Apps button, seven panels and four frozen demos', async ({ page }) => {
   const errors = watch(page);
   await seen(page);
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('stay on your device');
   await expect(page.locator('.sh-apps')).toHaveAttribute('href', 'apps/');
-  await expect(page.locator('.pn')).toHaveCount(8);
-  await expect(page.locator('.shot-host.dm')).toHaveCount(5);
+  await expect(page.locator('.pn')).toHaveCount(7);
+  await expect(page.locator('.shot-host.dm')).toHaveCount(4);
   // the pictures are copies of the demos, not working apps
   for (const host of await page.locator('.shot-host').all()) {
     expect(await host.evaluate(el => el.inert)).toBe(true);
   }
   await expect(page.locator('.shot-host[data-demo="seating"] .ds-seat')).toHaveCount(16);
   // every app has its panel, a way to try it and a way to open it
-  for (const [id, href] of [['seating', 'app/'], ['notes', 'notes/'], ['slides', 'slides/'], ['library', 'library/#/books'], ['pixel', 'pixel/']]) {
+  for (const [id, href] of [['seating', 'app/'], ['notes', 'notes/'], ['slides', 'slides/'], ['library', 'library/#/books']]) {
     await expect(page.locator(`#${id} a[href="apps/#${id}"]`)).toBeVisible();
     await expect(page.locator(`#${id} a[href="${href}"]`)).toBeVisible();
   }

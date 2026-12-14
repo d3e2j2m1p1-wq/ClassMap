@@ -11,7 +11,7 @@ import { readAseprite } from './core/aseprite.js';
 import { pxToSprite } from './core/px.js';
 import { ICONS } from './ui/icons.js';
 import { sendTo, artBlob } from '../site/catalog.js';
-import { t } from './i18n.js';
+import { t, lang } from './i18n.js';
 import { openDialog, confirmBox, promptBox, toast, popover, esc, seg, bindControls } from './ui/dialogs.js';
 import { thumbnail, download, openExport } from './ui/export.js';
 import { loadLibrary, saveLibrary } from './ui/palette.js';
@@ -28,6 +28,13 @@ const DAY = 864e5;
 export function initGallery(el, onOpen) {
   root = el; openArt = onOpen;
   root.innerHTML = `
+    <section class="px-sunset" aria-labelledby="pxSunsetTitle">
+      <div>
+        <h2 id="pxSunsetTitle">Pixel is leaving ClassMap</h2>
+        <p>It still works for now, but it won’t get updates, and it will be taken down in a few months. Download your art to keep it: every picture in one zip, big and at its original size.</p>
+      </div>
+      <button type="button" class="px-btn px-btn-primary px-dl-all">${ICONS.download}<span>Download all my art</span></button>
+    </section>
     <div class="px-gal-head">
       <div>
         <h1>Your artwork</h1>
@@ -56,6 +63,7 @@ export function initGallery(el, onOpen) {
   sort.addEventListener('change', () => { try { localStorage.setItem(sortKey, sort.value); } catch { /* */ } render(); });
   root.querySelector('.px-new').addEventListener('click', newArtwork);
   root.querySelector('.px-backup').addEventListener('click', backupAll);
+  root.querySelector('.px-dl-all').addEventListener('click', downloadAllArt);
   root.querySelector('.px-share-btn').addEventListener('click', openShare);
   const file = root.querySelector('.px-restore-file');
   root.querySelector('.px-restore').addEventListener('click', () => file.click());
@@ -163,7 +171,7 @@ async function infoSheet(sp) {
   const versions = await listVersions(sp.id).catch(() => []);
   let layers = 0; walk(sp.layers, n => { if (n.kind !== 'group') layers++; });
   const paint = sp.kind === 'paint';
-  const when = t => new Date(t).toLocaleString();
+  const when = t => new Date(t).toLocaleString(lang === 'es' ? 'es' : 'en-US');   // the app's language, not the browser's
   const kb = b => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
   const body = document.createElement('div');
   body.className = 'px-col-dialog';
@@ -379,4 +387,71 @@ export async function restore(file) {
   }
   toast(`Restored ${newer.length} artwork${newer.length === 1 ? '' : 's'}`);
   render();
+}
+
+
+// ── Pixel is retiring (Dec 2026): every artwork as ordinary pictures, in one zip ──
+// Big (whole-number enlargement, pixels kept sharp) plus the original size; animations as GIFs.
+// Paint pictures are already full size: one copy. Everything is made here, on this device.
+async function bigArt(sp, k) {
+  const [{ finalFrame }, { encodeGIF }] = await Promise.all([import('./core/compose.js'), import('./core/gif.js')]);
+  const W = sp.width, H = sp.height, BW = W * k, BH = H * k;
+  const scale = px => {
+    const out = new Uint8ClampedArray(BW * BH * 4);
+    for (let y = 0; y < BH; y++) {
+      const row = ((y / k) | 0) * W;
+      for (let x = 0; x < BW; x++) {
+        const s = (row + ((x / k) | 0)) * 4, d = (y * BW + x) * 4;
+        out[d] = px[s]; out[d + 1] = px[s + 1]; out[d + 2] = px[s + 2]; out[d + 3] = px[s + 3];
+      }
+    }
+    return out;
+  };
+  if (sp.frames.length > 1) {
+    const frames = sp.frames.map(f => ({ pixels: scale(finalFrame(sp, f.id)), delayMs: f.durationMs || 100 }));
+    return new Blob([encodeGIF(frames, BW, BH)], { type: 'image/gif' });
+  }
+  const c = document.createElement('canvas');
+  c.width = BW; c.height = BH;
+  c.getContext('2d').putImageData(new ImageData(scale(finalFrame(sp, sp.frames[0].id)), BW, BH), 0, 0);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+export async function downloadAllArt() {
+  const btn = root?.querySelector('.px-dl-all');
+  const arts = await listArtwork().catch(() => []);
+  // the words on screen are English: Pixel's translator turns them into Spanish (t() only for file names)
+  if (!arts.length) { toast('There’s no art on this device.'); return; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>Getting your art ready…</span>'; }
+  let failed = 0;
+  try {
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    const used = new Set();
+    const fileName = (name, ext) => {
+      const base = String(name || t('Untitled')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'art';
+      let f = base + ext;
+      for (let i = 2; used.has(f.toLowerCase()); i++) f = `${base} (${i})${ext}`;
+      used.add(f.toLowerCase());
+      return f;
+    };
+    for (const a of arts) {
+      try {
+        const sp = await loadArtwork(a.id);
+        const { blob } = await artBlob(a.id);
+        const file = fileName(a.name, blob.type === 'image/gif' ? '.gif' : '.png');
+        if (sp.kind === 'paint') { zip.file(file, blob); continue; }
+        const k = Math.max(1, Math.round(640 / Math.max(sp.width, sp.height)));
+        zip.file(file, k > 1 ? await bigArt(sp, k) : blob);
+        zip.file(`${t('Original size')}/${file}`, blob);
+      } catch { failed++; }
+    }
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    download(await zip.generateAsync({ type: 'blob' }), `classmap-pixel-art-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`);
+    toast(failed ? 'Some pictures couldn’t be added.' : 'Your art is downloaded.');
+  } catch (err) {
+    toast('Couldn’t make the zip.' + (err?.message ? ' ' + err.message : ''));
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = `${ICONS.download}<span>Download all my art</span>`; }
+  }
 }

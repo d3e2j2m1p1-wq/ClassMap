@@ -65,6 +65,7 @@ test('pixel: artwork goes to another device, locked, with matching check words, 
 });
 
 test('pixel: send from the editor; sending again only updates when newer; the link opens Receive', async ({ browser }) => {
+  test.setTimeout(60000);        // two devices and two connections through the relay
   const A = await pixelDevice(browser, ['Mushroom']), B = await pixelDevice(browser);
   await A.page.locator('.px-card-open').first().click();
   await expect(A.page.locator('#editor')).toBeVisible();
@@ -89,6 +90,7 @@ test('pixel: send from the editor; sending again only updates when newer; the li
   const again = await getCode(A.page);
   await B.page.click('.px-back');
   await receive(B.page, again);
+  await expect(A.page.locator('.px-share-words')).toBeVisible();     // connected: Send is ready
   await A.page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(B.page.locator('.px-toast')).toContainText('already have this artwork');
   expect([...A.errors, ...B.errors]).toEqual([]);
