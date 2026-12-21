@@ -54,6 +54,7 @@ export default defineConfig({
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
         library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/
         grab: resolve(__dirname, 'grab/index.html'),          // From ClassMap, for Notes → /grab/
+        newnotes: resolve(__dirname, 'new-notes/index.html'), // the new Notes, being built (not listed) → /new-notes/
         collection: resolve(__dirname, 'library/collection/index.html'), // the old My collection address: forwards to /library/
         ...guides,                                            // each guide       →  /guides/<name>/
         ...spanish,                                           // Spanish pages    →  /es/guias/…, /es/privacidad/, /es/contacto/

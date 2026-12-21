@@ -1,0 +1,62 @@
+// The new ClassMap Notes in Spanish: English phrase → Spanish. Every phrase on screen is here
+// (tests/notes-n0.spec.js checks that none is missing).
+export default {
+  // the header
+  'ClassMap home': 'Inicio de ClassMap',
+  'Notes': 'Notas',
+  'Light / dark — tap, or drag the lens': 'Claro / oscuro: toca o arrastra la lupa',
+  'Dark mode': 'Modo oscuro',
+  'Offline': 'Sin conexión',
+  'No internet. Everything still works and is saved on this device.': 'Sin internet. Todo sigue funcionando y se guarda en este dispositivo.',
+
+  // home
+  'ClassMap Notes (preview)': 'ClassMap Notes (vista previa)',
+  'Preview': 'Vista previa',
+  'This is the new Notes, still being built. Your notes are still in Notes as usual.': 'Estas son las nuevas Notas, todavía en construcción. Tus notas siguen en Notas como siempre.',
+  'Open Notes': 'Abrir Notas',
+  'Add a test note': 'Agregar una nota de prueba',
+  'Test note {}': 'Nota de prueba {}',
+  'Nothing here yet': 'Todavía no hay nada',
+  'Lists, pages and boards come next. What you make stays on this device and works with no internet.': 'Las listas, las páginas y las pizarras vienen después. Lo que hagas se queda en este dispositivo y funciona sin internet.',
+  'Page': 'Página',
+  'List': 'Lista',
+  'Board': 'Pizarra',
+  'Untitled': 'Sin título',
+  'Untitled page': 'Página sin título',
+  'Untitled list': 'Lista sin título',
+  'Untitled board': 'Pizarra sin título',
+  'Move to the trash': 'Mover a la papelera',
+  'Move “{}” to the trash': 'Mover «{}» a la papelera',
+  'Moved to the trash': 'Se movió a la papelera',
+  '{} thing': '{} cosa',
+  '{} things': '{} cosas',
+
+  // the trash
+  'Trash': 'Papelera',
+  'Trash — ClassMap Notes': 'Papelera — ClassMap Notes',
+  'Back to Notes': 'Volver a Notas',
+  'Empty trash': 'Vaciar la papelera',
+  'Things you delete stay here for {} day, then they’re gone for good.': 'Lo que borras se queda aquí {} día y después desaparece para siempre.',
+  'Things you delete stay here for {} days, then they’re gone for good.': 'Lo que borras se queda aquí {} días y después desaparece para siempre.',
+  'Gone later today': 'Desaparece hoy',
+  'Gone tomorrow': 'Desaparece mañana',
+  'Gone in {} day': 'Desaparece en {} día',
+  'Gone in {} days': 'Desaparece en {} días',
+  'Restore': 'Recuperar',
+  'Restored': 'Recuperada',
+  'Delete now': 'Borrar ya',
+  'Delete “{}” now?': '¿Borrar «{}» ya?',
+  'It will be gone for good. This can’t be undone.': 'Desaparecerá para siempre. No se puede deshacer.',
+  'Deleted': 'Borrada',
+  'Empty the trash?': '¿Vaciar la papelera?',
+  '{} thing will be gone for good. This can’t be undone.': '{} cosa desaparecerá para siempre. No se puede deshacer.',
+  '{} things will be gone for good. This can’t be undone.': '{} cosas desaparecerán para siempre. No se puede deshacer.',
+  'The trash is empty.': 'La papelera está vacía.',
+
+  // dialogs and problems
+  'Close': 'Cerrar',
+  'Cancel': 'Cancelar',
+  'This browser is blocking storage': 'Este navegador está bloqueando el almacenamiento',
+  'Notes can’t be saved here. A private window, or a setting that blocks site data, can cause this.': 'Aquí no se pueden guardar notas. Puede pasar en una ventana privada o con un ajuste que bloquea los datos de los sitios.',
+  'Couldn’t save: this browser is blocking storage': 'No se pudo guardar: este navegador está bloqueando el almacenamiento',
+};

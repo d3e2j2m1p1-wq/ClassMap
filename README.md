@@ -24,6 +24,7 @@ npm run preview             # serve dist/ locally to check the build
 | `/app/` | `app/index.html` | the app |
 | `/guides/` | `guides/index.html` | seating chart guides (one folder per guide) |
 | `/privacy/` | `privacy/index.html` | privacy policy |
+| `/new-notes/` | `new-notes/index.html` | the new Notes, being built (not listed; takes over `/notes` later). Code in `src/notes/`, notes in `NOTES-N0.md` |
 
 `public/` (copied as-is): `manifest.json` (installable app, opens `/app/`), `icons/`, `sw.js`.
 
@@ -91,6 +92,7 @@ src/
                             roster, rules, name list viewer, welcome.js (first run, sample class,
                             backup reminder, error banner)
   ui/theme.js               light/dark toggle
+  notes/                    the new Notes (/new-notes/): store.js keeps every note as a Yjs document in IndexedDB
   styles/                   CSS, loaded in the order listed in main.js
 public/sw.js                service worker (offline support)
 tests/app.spec.js           browser tests
