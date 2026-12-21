@@ -21,6 +21,12 @@ async function open(page, { lang = 'en', init = {}, url = '/new-notes/' } = {}) 
   await page.waitForFunction(() => window.__notes);
   return errors;
 }
+// from N1 the home screen has cards; each card's ⋯ has Move to the trash
+async function trashFromHome(page, name, tap = false) {
+  const more = page.locator('.nt-card', { hasText: name }).locator('.nt-card-more');
+  await (tap ? more.tap() : more.click());
+  await page.locator('.nt-menu-item', { hasText: 'Move to the trash' }).click();
+}
 const make = (page, title, kind = 'page') => page.evaluate(([title, kind]) => window.__notes.createNote({ title, kind }).then(n => n.id), [title, kind]);
 
 test('the empty app: the shared bar with Notes marked, the preview notice, nothing yet, the trash, kept out of search', async ({ page }) => {
@@ -86,18 +92,16 @@ test('every note is a Yjs document on the device: changes are saved, survive a r
   await expect.poll(() => other.evaluate(() => window.__h.doc.getArray('items').toArray())).toEqual(['Milk', 'Eggs', 'Bread', 'Apples']);
   // and a note added in one tab shows up in the other's list
   await page.evaluate(() => window.__notes.createNote({ title: 'From the first tab' }));
-  await expect(other.locator('.nt-row b', { hasText: 'From the first tab' })).toBeVisible();
+  await expect(other.locator('.nt-card b', { hasText: 'From the first tab' })).toBeVisible();
 });
 
 test('the trash: move a note there, see how long it has, restore it, delete it now, empty the trash (both ask first)', async ({ page }) => {
   const errors = await open(page);
-  await page.locator('.nt-add-test').click();
-  await page.locator('.nt-add-test').click();
-  await page.locator('.nt-add-test').click();
-  await expect(page.locator('.nt-row')).toHaveCount(3);
-  await page.locator('.nt-row', { hasText: 'Test note 2' }).locator('.nt-to-trash').click();
-  await expect(page.locator('.nt-toast')).toHaveText('Moved to the trash');
-  await expect(page.locator('.nt-row')).toHaveCount(2);
+  for (const n of ['Test note 1', 'Test note 2', 'Test note 3']) await make(page, n, 'list');
+  await expect(page.locator('.nt-card')).toHaveCount(3);
+  await trashFromHome(page, 'Test note 2');
+  await expect(page.locator('.nt-toast-text')).toHaveText('“Test note 2” is in the trash');
+  await expect(page.locator('.nt-card')).toHaveCount(2);
   await expect(page.locator('.nt-trash-link .nt-count')).toHaveText('1');
 
   await page.locator('.nt-trash-link').click();
@@ -109,7 +113,7 @@ test('the trash: move a note there, see how long it has, restore it, delete it n
   await expect(page.locator('.nt-empty-trash')).toBeDisabled();
 
   await page.locator('.nt-back').click();
-  for (const n of ['Test note 1', 'Test note 2']) await page.locator('.nt-row', { hasText: n }).locator('.nt-to-trash').click();
+  for (const n of ['Test note 1', 'Test note 2']) { await trashFromHome(page, n); await expect(page.locator('.nt-card', { hasText: n })).toHaveCount(0); }
   await page.locator('.nt-trash-link').click();
   await expect(page.locator('.nt-row')).toHaveCount(2);
   // Delete now: Cancel keeps it
@@ -171,9 +175,11 @@ test('Spanish: every word on screen, with nothing missing', async ({ page }) => 
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.locator('.nt-empty h1')).toHaveText('Todavía no hay nada');
   await expect(page.locator('.cm-bar-apps [aria-current="page"]')).toHaveText('Notas');
-  await page.locator('.nt-add-test').click();
-  await expect(page.locator('.nt-row b')).toHaveText('Nota de prueba 1');
-  await page.locator('.nt-to-trash').click();
+  await make(page, 'Nota de prueba 1', 'list');
+  await expect(page.locator('.nt-card b')).toHaveText('Nota de prueba 1');
+  await page.locator('.nt-card-more').click();
+  await page.locator('.nt-menu-item', { hasText: 'Mover a la papelera' }).click();
+  await expect(page.locator('.nt-toast-text')).toHaveText('«Nota de prueba 1» está en la papelera');
   await page.locator('.nt-trash-link').click();
   await expect(page.locator('.nt-h1')).toHaveText('Papelera');
   await expect(page.locator('.nt-left')).toHaveText('Desaparece en 7 días');
@@ -212,10 +218,10 @@ test.describe('on a phone', () => {
     await expect(page.locator('.cm-bar-apps')).toBeHidden();
     expect(await noSideways(page)).toBe(true);
     expect(await smallTargets(page, '#notes')).toEqual([]);
-    for (let i = 0; i < 2; i++) await page.locator('.nt-add-test').tap();
-    await page.evaluate(() => window.__notes.createNote({ title: 'A sub plan with a very long name that has to fit on a phone screen somehow' }));
-    await expect(page.locator('.nt-row')).toHaveCount(3);
-    for (let i = 3; i > 0; i--) { await page.locator('.nt-to-trash').first().tap(); await expect(page.locator('.nt-row')).toHaveCount(i - 1); }
+    for (const n of ['Test note 1', 'Test note 2']) await make(page, n, 'list');
+    await page.evaluate(() => window.__notes.createNote({ kind: 'list', title: 'A sub plan with a very long name that has to fit on a phone screen somehow' }));
+    await expect(page.locator('.nt-card')).toHaveCount(3);
+    for (let i = 3; i > 0; i--) { await trashFromHome(page, (await page.locator('.nt-card b').first().textContent()), true); await expect(page.locator('.nt-card')).toHaveCount(i - 1); }
     await page.locator('.nt-trash-link').tap();
     await expect(page.locator('.nt-row')).toHaveCount(3);
     expect(await noSideways(page)).toBe(true);
@@ -249,10 +255,16 @@ for (const [where, use] of [['a laptop', {}], ['a phone', PHONE]]) {
       await page.reload();
       await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');
       await expect(page.locator('.nt-offline')).toBeVisible();
-      await page.locator('.nt-add-test').click();
-      await expect(page.locator('.nt-row b')).toHaveText('Test note 1');
+      await page.locator('.nt-bar-input').fill('Groceries');
+      await page.locator('.nt-bar-input').press('Enter');
+      await expect(page.locator('.nt-list-screen')).toBeVisible();
+      await page.locator('.nt-bar-input').fill('Milk');
+      await page.locator('.nt-bar-input').press('Enter');
+      await expect(page.locator('.nt-check')).toHaveText('Milk');
       await page.reload();
-      await expect(page.locator('.nt-row b')).toHaveText('Test note 1');
+      await expect(page.locator('.nt-check')).toHaveText('Milk');
+      await page.goto(BUILT + '/new-notes/');
+      await expect(page.locator('.nt-card b')).toHaveText('Groceries');
       await context.setOffline(false);
       await expect(page.locator('.nt-offline')).toBeHidden();
       expect(errors).toEqual([]);

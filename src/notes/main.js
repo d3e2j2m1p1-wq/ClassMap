@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════
-//  The new ClassMap Notes — start-up (N0, the groundwork). Built at the hidden address /new-notes/
+//  The new ClassMap Notes — start-up (N0 the groundwork, N1 home and lists). Built at the hidden address /new-notes/
 //  while ClassMap Notes (the AFFiNE fork) keeps serving /notes; it takes over /notes in N8.
 //  The shared app bar, ClassMap's language, light and dark, the colour themes from the website's
 //  "Make it yours", the phone layout, notes saved on this device as Yjs documents (store.js),
@@ -22,7 +22,7 @@ import { mountAppBar } from '../site/appbar.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import * as store from './store.js';
 import { openDB, changes, purgeTrash, flushAll, persist } from './store.js';
-import { initViews, wireViews, render } from './views.js';
+import { initViews, route, refresh } from './views.js';
 import { keepOffline } from './offline.js';
 import * as days from './days.js';
 
@@ -52,8 +52,7 @@ async function start() {
   let storage = true;
   try { await openDB(); } catch { storage = false; }
   initViews($('#notes'), { storage });
-  wireViews();
-  await render();
+  await route();
   bootDone();        // the first screen is up: take down the loader
   if (!storage) return;
 
@@ -65,8 +64,8 @@ async function start() {
 
   // redraw after any change (in this tab or another), a moment later so a burst is drawn once
   let pending = 0;
-  changes.addEventListener('change', () => { clearTimeout(pending); pending = setTimeout(render, 60); });
-  addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+  changes.addEventListener('change', () => { clearTimeout(pending); pending = setTimeout(refresh, 60); });
+  addEventListener('hashchange', route);
 
   // save before the tab closes or is hidden
   addEventListener('pagehide', () => { flushAll(); });

@@ -8,12 +8,16 @@
 //             { id, kind, title, createdAt, updatedAt, trashedAt (0 = not in the trash), pinned }
 //    docs     the note's Yjs document, saved whole: { id, state, at }
 //    updates  the changes made since then, each one a Yjs update: { note, u, at }
-//  Changes are saved a moment after they're made (several typed letters become one update), and
-//  when the page is hidden or closed. Now and then a note's updates are folded into its saved
+//  Changes are saved straight after they're made (changes made together become one update), and
+//  again when the page is hidden or closed. Now and then a note's updates are folded into its saved
 //  document, all in one transaction, so nothing is lost if the browser stops halfway.
 //
 //  Two tabs: what one tab saves is passed to the other (BroadcastChannel), so a note open in
 //  both stays the same. Even without that, Yjs merges both tabs' changes the next time it opens.
+//
+//  Two more parts, for lists (N1):
+//    past     items added before, for suggestions while typing: { key, text, count, last, heading }
+//    usual    what was on a list the last time it was finished, by the list's name: { key, title, entries, at }
 //
 //  The trash: a deleted note gets trashedAt and stays for trashDays() days (days.js); then
 //  purgeTrash() deletes it for good. deleteForever() only ever deletes a note that is in the trash.
@@ -22,9 +26,9 @@ import * as Y from 'yjs';
 import { trashDays, isExpired } from './days.js';
 
 const DB_NAME = 'cm-notes';
-const VERSION = 1;
+const VERSION = 2;            // 2: past and usual (N1)
 export const KINDS = ['page', 'list', 'board'];
-const SAVE_AFTER = 400;       // ms after the last change
+const SAVE_AFTER = 30;        // ms: changes made together are saved together, and nothing waits long enough to be lost
 const COMPACT_AT = 80;        // updates waiting before a note is folded into its saved document
 
 const LOAD = Symbol('load'), REMOTE = Symbol('remote');
@@ -43,6 +47,8 @@ export function openDB() {
       if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('docs')) db.createObjectStore('docs', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('updates')) db.createObjectStore('updates', { autoIncrement: true }).createIndex('note', 'note');
+      if (!db.objectStoreNames.contains('past')) db.createObjectStore('past', { keyPath: 'key' });
+      if (!db.objectStoreNames.contains('usual')) db.createObjectStore('usual', { keyPath: 'key' });
     };
     r.onsuccess = () => {
       const db = r.result;
@@ -202,7 +208,7 @@ async function closeDoc(e) {
   if (--e.refs > 0) return;
   open.delete(e.id);
   e.doc.destroy();
-  await compact(e.id).catch(() => {});
+  compact(e.id).catch(() => {});     // in the background: the next screen doesn't wait for it
 }
 function drop(id) {           // a note deleted for good: forget its open document, unsaved changes too
   const e = open.get(id);
@@ -232,6 +238,34 @@ export async function compact(id) {
 
 // Saves every open note now (the page is being hidden or closed)
 export function flushAll() { return Promise.all([...open.values()].map(e => save(e).catch(() => {}))); }
+
+// ── past items and usual items (lists) ──
+const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const PAST_MAX = 1500;        // the most items remembered; the ones used least and longest ago go first
+
+// An item was added to a list: remember it (and the heading it went under) for suggestions
+export async function rememberItem(text, heading = '') {
+  const k = key(text);
+  if (!k) return;
+  await tx(['past'], 'readwrite', async t => {
+    const s = t.objectStore('past'), p = await req(s.get(k));
+    s.put({ key: k, text: String(text).trim(), count: (p?.count || 0) + 1, last: Date.now(), heading: String(heading || '') });
+    if (!p && (await req(s.count())) > PAST_MAX) {
+      const all = await req(s.getAll());
+      all.sort((a, b) => (a.count - b.count) || (a.last - b.last));
+      for (const old of all.slice(0, all.length - PAST_MAX)) s.delete(old.key);
+    }
+  });
+}
+export const pastItems = () => tx(['past'], 'readonly', t => req(t.objectStore('past').getAll()));
+export const forgetItem = text => tx(['past'], 'readwrite', t => { t.objectStore('past').delete(key(text)); });
+
+export async function saveUsual(title, entries) {
+  const k = key(title);
+  if (!k || !entries?.length) return;
+  await tx(['usual'], 'readwrite', t => { t.objectStore('usual').put({ key: k, title: String(title).trim(), entries, at: Date.now() }); });
+}
+export const getUsual = title => key(title) ? tx(['usual'], 'readonly', t => req(t.objectStore('usual').get(key(title)))) : Promise.resolve(undefined);
 
 // ── other tabs ──
 let channel = null;

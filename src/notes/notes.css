@@ -104,6 +104,106 @@ svg { display: block; flex-shrink: 0; }
   padding: 11px 18px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 800; box-shadow: 3px 3px 0 rgba(0,0,0,0.25); }
 body:not(.light) .nt-toast { background: var(--cream); color: var(--ink); }
 
+
+/* ── Home (N1): sections of cards ── */
+.nt-home { padding-bottom: 96px; }
+.nt-home-body { display: flex; flex-direction: column; gap: 22px; }
+.nt-preview { position: relative; padding-right: 56px; }
+.nt-preview-x { position: absolute; top: 6px; right: 6px; }
+.nt-section { display: flex; flex-direction: column; gap: 10px; }
+.nt-section-title { margin: 0; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+.nt-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.nt-card { position: relative; display: flex; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; box-shadow: 3px 3px 0 var(--pop); min-height: 104px; }
+.nt-card:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--pop); }
+.nt-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 48px 12px 14px; color: var(--text); text-decoration: none; border-radius: 12px; }
+.nt-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nt-card-top .nt-kind { width: 30px; height: 30px; }
+.nt-card-top b { font-size: 1.05rem; font-weight: 900; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.25; }
+.nt-pinned { color: var(--coral); display: grid; }
+.nt-pinned svg { width: 16px; height: 16px; }
+.nt-card-main small { color: var(--text3); font-weight: 800; font-size: 0.85rem; }
+.nt-card-preview { list-style: none; margin: 2px 0 0; padding: 0; color: var(--text2); font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; gap: 1px; }
+.nt-card-preview li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-card-preview li::before { content: '○ '; color: var(--text3); }
+.nt-card-more { position: absolute; top: 4px; right: 4px; }
+
+/* ── The bar at the bottom (home: search or start a list; a list: add an item) ── */
+.nt-bar-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 70%, transparent); pointer-events: none; }
+.nt-bar-wrap > * { pointer-events: auto; max-width: 720px; margin-left: auto; margin-right: auto; }
+.nt-bar { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 8px; background: var(--surface); border: 2.5px solid var(--line); border-radius: 16px; box-shadow: 4px 4px 0 var(--pop); }
+.nt-bar-icon { display: grid; place-items: center; width: 32px; color: var(--text3); }
+.nt-bar-input { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font: 700 1.05rem var(--font); color: var(--text); outline: none; padding: 0 4px; }
+.nt-bar-input::placeholder { color: var(--text3); font-weight: 600; }
+.nt-bar:focus-within { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.nt-bar-go { padding: 9px 14px; }
+.nt-bar-mode[aria-pressed="true"] { background: var(--teal); color: #fff; border-color: var(--line); }
+.nt-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+.nt-chips::-webkit-scrollbar { display: none; }
+.nt-chip, .nt-under { flex-shrink: 0; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font: 800 0.95rem var(--font); box-shadow: 2px 2px 0 var(--pop); }
+.nt-under { display: inline-flex; align-items: center; gap: 6px; background: var(--teal); color: #fff; }
+.nt-under svg { width: 16px; height: 16px; }
+
+/* ── A list ── */
+.nt-list-screen { padding-bottom: calc(150px + var(--nt-kb, 0px)); gap: 6px; }
+.nt-list-head { display: flex; align-items: center; gap: 6px; margin-left: -8px; }
+.nt-title { flex: 1; min-width: 0; height: 52px; padding: 0 8px; border: 2px solid transparent; border-radius: 10px; background: transparent; font: 900 1.8rem var(--font); color: var(--text); letter-spacing: -0.01em; text-overflow: ellipsis; }
+.nt-title:hover { border-color: var(--border); }
+.nt-title:focus { border-color: var(--line); background: var(--surface); outline: none; }
+.nt-title::placeholder { color: var(--text3); }
+.nt-list-count { margin: 0 0 6px; min-height: 1.2em; color: var(--text3); font-weight: 800; font-size: 0.9rem; }
+.nt-list-body { display: flex; flex-direction: column; gap: 2px; }
+.nt-items { list-style: none; margin: 0 0 8px; padding: 0; }
+.nt-heading { margin: 14px 0 2px; font-size: 1rem; }
+.nt-heading:first-child { margin-top: 0; }
+.nt-heading-btn { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; margin-left: -10px; border: 2px solid transparent; border-radius: 10px; background: transparent;
+  font: 900 1.15rem var(--font); color: var(--teal); text-align: left; }
+body:not(.light) .nt-heading-btn { color: var(--aqua); }
+.nt-heading-btn small { font-size: 0.8rem; color: var(--text3); font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--surface3); }
+.nt-heading-btn[aria-pressed="true"] { border-color: var(--teal); background: var(--surface2); }
+.nt-heading-btn[aria-pressed="true"]::after { content: '↳'; margin-left: auto; }
+.nt-check { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; margin-left: -8px; border: 0; border-radius: 10px; background: transparent;
+  font: 700 1.08rem var(--font); color: var(--text); text-align: left; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nt-check:hover { background: var(--surface2); }
+.nt-circle { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border: 2.5px solid var(--line); border-radius: 50%; color: transparent; background: var(--surface); transition: background 0.12s, color 0.12s; }
+.nt-circle svg { width: 16px; height: 16px; stroke-width: 3; }
+.nt-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-done .nt-circle { background: var(--teal); border-color: var(--teal); color: #fff; }
+.nt-done .nt-item-text { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--text3); }
+.nt-row-edit { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.nt-item-edit { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 2px solid var(--border2); border-radius: 10px; background: var(--surface); font: 700 1.05rem var(--font); color: var(--text); }
+.nt-item-edit:focus { border-color: var(--line); outline: none; }
+.nt-heading-edit { font-weight: 900; color: var(--teal); }
+body:not(.light) .nt-heading-edit { color: var(--aqua); }
+.nt-is-editing .nt-heading { margin-top: 10px; }
+.nt-list-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 0; color: var(--text2); font-weight: 600; line-height: 1.5; }
+.nt-list-empty p { margin: 0; }
+.nt-show-checked { align-self: flex-start; margin-top: 4px; }
+.nt-done-card { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 3px 3px 0 var(--pop); }
+.nt-done-card b { font-size: 1.15rem; flex: 1; }
+.nt-done-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Menus, names, messages with buttons ── */
+.nt-menu { position: fixed; z-index: 320; min-width: 220px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface); color: var(--text); border: 2.5px solid var(--line); border-radius: 14px; box-shadow: 5px 5px 0 var(--pop); }
+.nt-menu-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; font: 700 0.98rem var(--font); color: var(--text); text-align: left; }
+.nt-menu-item:hover, .nt-menu-item:focus-visible { background: var(--surface2); }
+.nt-menu-item > span { flex: 1; }
+.nt-menu-item[role="menuitemradio"] { padding-left: 16px; }
+.nt-menu-tick { color: var(--teal); font-size: 1.1rem; }
+.nt-menu-danger { color: var(--danger); }
+.nt-menu-sep { height: 2px; margin: 4px 6px; background: var(--border); }
+.nt-menu-title { padding: 8px 12px 2px; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+.nt-field { display: flex; flex-direction: column; gap: 6px; font-weight: 800; color: var(--text); margin: 6px 0; }
+.nt-input { height: 46px; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--surface2); font: 700 1.05rem var(--font); color: var(--text); }
+.nt-toast { display: flex; align-items: center; gap: 4px 6px; width: max-content; }
+.nt-toast-text { flex: 1 1 auto; min-width: 0; padding-right: 4px; }
+.nt-toast-btn { flex-shrink: 0; }
+.nt-toast { bottom: calc(var(--nt-bar-h, 0px) + 12px + var(--nt-kb, 0px)); }
+body[data-screen="trash"] .nt-toast, body[data-screen="soon"] .nt-toast { bottom: calc(20px + env(safe-area-inset-bottom)); }
+.nt-toast-btn { min-height: 44px; padding: 6px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--aqua); font: 900 0.98rem var(--font); }
+body:not(.light) .nt-toast-btn { color: var(--teal); }
+.nt-toast-btn:hover { background: rgba(127,127,127,0.18); }
+
 /* ── Phones ── */
 @media (max-width: 700px) {
   .nt-brand > span { display: none; }       /* the wren and "Notes" only, to leave room for the bar */
@@ -118,6 +218,14 @@ body:not(.light) .nt-toast { background: var(--cream); color: var(--ink); }
   .nt-trash-head .nt-back span { display: none; }
   .nt-trash-head .nt-back { width: 44px; padding: 0; }
   .nt-dialog-actions .nt-btn { flex: 1; }
+  .nt-cards { grid-template-columns: 1fr; gap: 10px; }
+  .nt-card { min-height: 0; }
+  .nt-title { font-size: 1.5rem; height: 48px; }
+  .nt-bar-go span { display: none; }
+  .nt-bar-go { width: 44px; padding: 0; }
+  .nt-bar-wrap { padding-left: 10px; padding-right: 10px; }
+  .nt-menu { left: 8px !important; right: 8px; min-width: 0; }
+  .nt-toast { left: 10px; right: 10px; transform: none; width: auto; max-width: none; padding: 6px 6px 6px 16px; }
   .nt-banner-actions { width: 100%; }
   .nt-banner-actions .nt-btn { flex: 1; }
 }
