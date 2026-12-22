@@ -26,5 +26,14 @@ export function t(en, ...args) {
   let i = 0;
   return s.replace(/\{\}/g, () => String(args[i++] ?? ''));
 }
+// The same English word that means two things (Archive the place, Archive the action):
+// tk('place:Archive') looks up its own Spanish and shows the English after the colon
+export function tk(key, ...args) {
+  let s = key.slice(key.indexOf(':') + 1);
+  if (lang === 'es') { if (Object.prototype.hasOwnProperty.call(ES, key)) s = ES[key]; else missing.add(key); }
+  let i = 0;
+  return s.replace(/\{\}/g, () => String(args[i++] ?? ''));
+}
+
 // Plurals: tn(n, '{} day', '{} days')
 export const tn = (n, one, many) => t(n === 1 ? one : many, n);

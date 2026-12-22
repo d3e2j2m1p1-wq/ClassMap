@@ -23,6 +23,11 @@ import { initThemeSwitch } from '../ui/themeSwitch.js';
 import * as store from './store.js';
 import { openDB, changes, purgeTrash, flushAll, persist } from './store.js';
 import { initViews, route, refresh } from './views.js';
+import { pref, setupDone } from './prefs.js';
+import { openSetup } from './settings.js';
+import { staleNotes } from './tidy.js';
+import { listNotes, updateNote } from './store.js';
+import { tn } from './i18n.js';
 import { keepOffline } from './offline.js';
 import * as days from './days.js';
 
@@ -40,6 +45,11 @@ $('.nt-offline').innerHTML = `${ICONS.offline}<span>${t('Offline')}</span>`;
 $('.nt-offline').title = t('No internet. Everything still works and is saved on this device.');
 mountAppBar($('.nt-appbar'), { app: 'notes' });   // the shared app bar: the apps, the language (reloads), Recent
 initThemeSwitch();
+
+// text size (Settings → Writing), and a redraw when a setting changes
+const textSize = () => { for (const s of ['small', 'medium', 'large']) document.body.classList.toggle('nt-text-' + s, pref('textSize') === s); };
+textSize();
+addEventListener('nt-prefs', () => { textSize(); refresh(); });
 
 // offline: a small sign in the header, so it's clear nothing stops working
 const online = () => { $('.nt-offline').hidden = navigator.onLine; };
@@ -73,6 +83,19 @@ async function start() {
 
   persist();
   keepOffline();
+
+  // tidy-up, "Automatic": notes not opened for months go to the archive when Notes opens
+  if (pref('tidy') === 'auto') {
+    const stale = staleNotes(await listNotes(), { months: pref('tidyAfter') });
+    if (stale.length) {
+      const at = Date.now();
+      for (const n of stale) await updateNote(n.id, { archivedAt: at }, { touch: false });
+      toast(tn(stale.length, 'Moved 1 note you hadn’t opened in a while to the archive', 'Moved {} notes you hadn’t opened in a while to the archive'),
+        { actions: [{ label: t('Undo'), run: async () => { for (const n of stale) await updateNote(n.id, { archivedAt: 0 }, { touch: false }); } }, { label: t('Open Archive'), run: () => { location.hash = '#/archive'; } }] });
+    }
+  }
+  // the first-run setup, once
+  if (!setupDone()) openSetup();
 }
 
 // for the tests (and anyone curious in the console): the store, the trash rules and the words

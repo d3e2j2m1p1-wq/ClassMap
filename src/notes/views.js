@@ -5,6 +5,8 @@
 //    #/page/<id>       a page (pageview.js)
 //    #/board/<id>      boards (N4): not built yet, a short notice
 //    #/trash           the trash (trash.js)
+//    #/archive         the archive (archive.js) · #/stack/<kind>:<name> one stack (stack.js)
+//    #/settings        Settings (settings.js)
 //  Each screen has show(), refresh() (something changed, here or in another tab) and leave().
 //  Moving between screens is done one at a time, so a quick double tap can't open two.
 // ═══════════════════════════════════════════════
@@ -14,6 +16,9 @@ import * as home from './home.js';
 import * as trash from './trash.js';
 import * as list from './listview.js';
 import * as page from './pageview.js';
+import * as archive from './archive.js';
+import * as stack from './stack.js';
+import * as settings from './settings.js';
 import { noteName } from './names.js';
 import { getNote } from './store.js';
 
@@ -45,17 +50,19 @@ async function go() {
   }
   const hash = location.hash || '#/';
   const m = hash.match(/^#\/(list|page|board)\/([a-z0-9]+)(\?new)?$/);
+  const sk = hash.match(/^#\/stack\/(.+)$/);
   try { await current?.leave?.(); } catch { /* nothing to tidy */ }
   current = null;
   root.innerHTML = '';
   scrollTo(0, 0);
-  const screen = hash === '#/trash' ? 'trash' : m ? (m[1] === 'board' ? 'soon' : m[1]) : 'home';
+  const screen = { '#/trash': 'trash', '#/archive': 'archive', '#/settings': 'settings' }[hash] || (sk ? 'stack' : m ? (m[1] === 'board' ? 'soon' : m[1]) : 'home');
   document.body.dataset.screen = screen;
-  current = { trash, list, page, soon, home }[screen];
+  current = { trash, list, page, soon, home, archive, stack, settings }[screen];
   try {
     if (screen === 'list') await list.show(root, m[2], { fresh: !!m[3] });
     else if (screen === 'page') await page.show(root, m[2], { fresh: !!m[3] });
     else if (screen === 'soon') await soon.show(root, m[2]);
+    else if (screen === 'stack') await stack.show(root, decodeURIComponent(sk[1]));
     else await current.show(root);
   } catch {
     root.innerHTML = `<div class="nt-wrap"><div class="nt-empty nt-empty-small"><p>${esc(t('Something went wrong opening this.'))}</p>

@@ -14,6 +14,7 @@ async function open(page, { lang = 'en', init = {}, url = '/new-notes/' } = {}) 
     if (sessionStorage.getItem('t')) return;
     sessionStorage.setItem('t', '1');
     localStorage.setItem('cm-lang', l);
+    localStorage.setItem('cm-notes-setup-done', '1');      // the first-run setup (N3) has its own test
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
   }, [lang, init]);
   await page.goto(url);

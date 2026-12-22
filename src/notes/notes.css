@@ -259,6 +259,83 @@ body:not(.light) .nt-prose a { color: var(--aqua); }
 .nt-slash { max-height: 320px; overflow-y: auto; }
 .nt-slash .nt-sel { background: var(--surface3); }
 
+
+/* ── N3: a calmer home, Archive, stacks, folders, Settings, the setup ── */
+.nt-tidy { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px 10px 16px; border: 2px dashed var(--border2); border-radius: 14px; color: var(--text2); font-weight: 700; }
+.nt-tidy p { margin: 0; flex: 1 1 220px; }
+.nt-tidy-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.nt-folders { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
+.nt-folders::-webkit-scrollbar { display: none; }
+.nt-folder-chip { flex-shrink: 0; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--border2); background: transparent; color: var(--text2); font: 800 0.95rem var(--font); }
+.nt-folder-chip[aria-pressed="true"] { background: var(--teal); border-color: var(--line); color: #fff; }
+.nt-show-all { align-self: flex-start; }
+.nt-stack-count { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: var(--coral); color: #fff; font-size: 0.8rem; font-weight: 900; }
+.nt-stack { box-shadow: 3px 3px 0 var(--pop), 7px 7px 0 var(--surface3), 7px 7px 0 2px var(--line); margin: 0 6px 6px 0; }
+.nt-tagline { color: var(--teal); }
+body:not(.light) .nt-tagline { color: var(--aqua); }
+.nt-home-foot { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.nt-foot-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 999px; color: var(--text2); font-weight: 800; text-decoration: none; }
+.nt-foot-link:hover { background: var(--surface2); color: var(--text); }
+.nt-open-chip { display: inline-flex; align-items: center; gap: 8px; }
+.nt-open-chip svg { width: 18px; height: 18px; }
+/* rows instead of cards */
+.nt-layout-rows .nt-cards { grid-template-columns: 1fr; gap: 6px; }
+.nt-layout-rows .nt-card { min-height: 0; box-shadow: none; border-width: 2px; border-color: var(--border2); }
+.nt-layout-rows .nt-card:hover { transform: none; box-shadow: none; border-color: var(--line); }
+.nt-layout-rows .nt-card-main { flex-direction: row; align-items: center; gap: 12px; padding: 8px 48px 8px 12px; }
+.nt-layout-rows .nt-card-top { flex: 1; min-width: 0; }
+.nt-layout-rows .nt-card-main small { flex-shrink: 0; }
+.nt-layout-rows .nt-stack { box-shadow: 4px 4px 0 var(--surface3); margin: 0; }
+/* rows that open something (Archive, a stack) */
+.nt-row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text); text-decoration: none; border-radius: 10px; }
+/* Settings */
+.nt-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); }
+.nt-search span { color: var(--text3); display: grid; }
+.nt-search-input { flex: 1; min-width: 0; height: 48px; border: 0; background: transparent; font: 700 1.05rem var(--font); color: var(--text); outline: none; }
+.nt-search:focus-within { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.nt-settings-body { display: flex; flex-direction: column; gap: 22px; padding-bottom: 40px; }
+.nt-set-group { display: flex; flex-direction: column; gap: 8px; }
+.nt-set-row { margin: 0; padding: 12px 14px; border: 2px solid var(--border2); border-radius: 14px; background: var(--surface); min-width: 0; }
+.nt-set-choice legend { float: left; width: 100%; padding: 0; margin-bottom: 10px; }
+.nt-set-choice legend + * { clear: both; }
+.nt-set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nt-set-text small, .nt-set-row small { color: var(--text3); font-weight: 700; }
+.nt-switch { display: flex; align-items: center; gap: 14px; cursor: pointer; min-height: 32px; }
+.nt-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nt-switch-track { flex-shrink: 0; width: 52px; height: 32px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface3); position: relative; transition: background 0.15s; }
+.nt-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); transition: transform 0.15s; }
+.nt-switch input:checked + .nt-switch-track { background: var(--teal); }
+.nt-switch input:checked + .nt-switch-track::after { transform: translateX(20px); }
+.nt-switch input:focus-visible + .nt-switch-track { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.nt-switch input:disabled + .nt-switch-track { opacity: 0.5; }
+.nt-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-seg-opt { position: relative; }
+.nt-seg-opt input { position: absolute; opacity: 0; inset: 0; }
+.nt-seg-opt span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 2px solid var(--border2); border-radius: 10px; font-weight: 800; color: var(--text2); cursor: pointer; }
+.nt-seg-opt input:checked + span { background: var(--teal); border-color: var(--line); color: #fff; }
+.nt-seg-opt input:focus-visible + span { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.nt-set-link { align-self: flex-start; }
+.nt-set-folders { display: flex; flex-direction: column; gap: 8px; }
+.nt-set-folders .nt-btn { align-self: flex-start; }
+/* ticks in dialogs (tidy-up, folders) */
+.nt-tidy-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+.nt-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; cursor: pointer; color: var(--text); }
+.nt-tick input { width: 20px; height: 20px; accent-color: var(--teal); flex-shrink: 0; }
+.nt-tick span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-tick small { color: var(--text3); font-weight: 700; }
+.nt-folder-pick { display: flex; flex-direction: column; }
+.nt-new-folder { margin: 4px 0 6px 30px; }
+/* the first-run setup */
+.nt-setup { width: min(560px, 100%); }
+.nt-setup-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px 6px; }
+.nt-setup-head img { width: 64px; height: auto; flex-shrink: 0; }
+.nt-setup-head h2 { margin: 0; font-size: 1.35rem; font-weight: 900; }
+.nt-setup-head p { margin: 4px 0 0; color: var(--text2); font-weight: 600; }
+.nt-setup-body { display: flex; flex-direction: column; gap: 10px; padding: 8px 20px 4px; }
+/* text size (Settings → Writing) */
+body.nt-text-small .nt-prose { font-size: 0.98rem; } body.nt-text-small .nt-check { font-size: 1rem; }
+body.nt-text-large .nt-prose { font-size: 1.22rem; } body.nt-text-large .nt-check { font-size: 1.2rem; } body.nt-text-large .nt-card-preview { font-size: 1rem; }
+
 /* ── Phones ── */
 @media (max-width: 700px) {
   .nt-brand > span { display: none; }       /* the wren and "Notes" only, to leave room for the bar */

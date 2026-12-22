@@ -41,6 +41,9 @@ export const ICONS = {
   redo: svg('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3'),
   print: svg('M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z'),
   tablemenu: svg('M3 5h18v14H3zM3 10h18M9 5v14M15 15l3 3 3-3'),
+  archive: svg('M3 4h18v4H3zM5 8v12h14V8M10 12h4'),
+  gear: svg('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'),
+  folder: svg('M3 6h6l2 2h10v11H3z'),
   offline: svg('M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.5-2.8M19 13a10 10 0 0 0-2-1.4M2 9.3a15 15 0 0 1 4.3-2.6M12 20h.01'),
 };
 
@@ -100,16 +103,20 @@ export function openMenu(anchor, items, { label = '' } = {}) {
     else if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'Tab') close(false);
   });
-  const outside = e => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(false); };
-  setTimeout(() => document.addEventListener('pointerdown', outside, true));
+  // a tap outside closes this menu (only this one: a menu opened and closed again at once must not
+  // leave a listener behind that closes the next one)
+  const token = {};
+  const outside = e => { if (menuToken === token && !m.contains(e.target) && !anchor.contains(e.target)) close(false); };
+  setTimeout(() => { if (menuToken === token) document.addEventListener('pointerdown', outside, true); });
+  menuToken = token;
   menuClose = () => { document.removeEventListener('pointerdown', outside, true); m.remove(); };
   anchor.setAttribute('aria-expanded', 'true');
   menuAnchor = anchor;
   (m.querySelector('[aria-checked="true"]') || buttons[0])?.focus();
 }
-let menuClose = null, menuAnchor = null;
+let menuClose = null, menuAnchor = null, menuToken = null;
 export function closeMenu() {
-  menuClose?.(); menuClose = null;
+  menuClose?.(); menuClose = null; menuToken = null;
   menuAnchor?.setAttribute('aria-expanded', 'false'); menuAnchor = null;
 }
 
