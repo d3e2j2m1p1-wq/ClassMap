@@ -10,7 +10,8 @@
 //  Typing / opens a menu of blocks (Heading, Checklist, Table, Picture…), filtered as you type.
 //  Markdown-style shortcuts also work: "# " heading, "- " bullets, "1. " numbers, "[ ] " checklist.
 // ═══════════════════════════════════════════════
-import { Editor, Extension } from '@tiptap/core';
+import { Editor, Extension, getSchema } from '@tiptap/core';
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
@@ -131,10 +132,9 @@ function slashView() {
 }
 
 // ── the editor ──
-export function createEditor(mount, doc, { placeholder, onPicture, onChange, onSelection } = {}) {
-  return new Editor({
-    element: mount,
-    extensions: [
+// What a page is made of (the same list for the editor and for writing a page without it)
+function blocks() {
+  return [
       StarterKit.configure({
         undoRedo: false,                       // Yjs keeps the undo (Collaboration)
         heading: { levels: [1, 2, 3] },
@@ -145,6 +145,19 @@ export function createEditor(mount, doc, { placeholder, onPicture, onChange, onS
       TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node, checked) => (checked ? t('Untick “{}”', node.textContent) : t('Tick “{}”', node.textContent)) } }),
       Picture,
       TableKit.configure({ table: { resizable: false } }),
+  ];
+}
+
+// Writes a page into a note's document without the editor (flipping a board to a page)
+export function fillPage(doc, json) {
+  prosemirrorJSONToYXmlFragment(getSchema(blocks()), json, doc.getXmlFragment(FIELD));
+}
+
+export function createEditor(mount, doc, { placeholder, onPicture, onChange, onSelection } = {}) {
+  return new Editor({
+    element: mount,
+    extensions: [
+      ...blocks(),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? t('Heading') : placeholder) }),
       Collaboration.configure({ document: doc, field: FIELD }),
       SlashMenu.configure({ pickPicture: () => onPicture?.() }),

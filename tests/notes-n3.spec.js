@@ -84,11 +84,13 @@ test('Settings: grouped as the plan says, found by searching, saved at once', as
   await expect(page.locator('.nt-sec-lists .nt-card')).toHaveCount(1);
   // one kind of note always stays on
   await page.goto('/new-notes/#/settings');
+  await page.locator('label[for="nt-set-kindBoard"]').click();       // boards (N4) count as a kind too
   await page.locator('label[for="nt-set-kindList"]').click();
   await expect(page.locator('#nt-set-kindPage')).toBeDisabled();
   await expect(page.locator('#nt-set-dash')).toHaveCount(0);       // no lists: no "- " shortcut
   await page.locator('label[for="nt-set-kindList"]').click();
   await expect(page.locator('#nt-set-kindPage')).toBeEnabled();
+  await page.locator('label[for="nt-set-kindBoard"]').click();
   expect(errors).toEqual([]);
 });
 

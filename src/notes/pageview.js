@@ -16,7 +16,9 @@ import { getNote, updateNote, openDoc, createNote, trashNote, restoreNote, delet
 import { noteName } from './names.js';
 import { createEditor, BLOCKS } from './editor.js';
 import { pageSummary, pageIsEmpty, checklistItems } from './page.js';
+import { pref } from './prefs.js';
 import * as L from './list.js';
+import * as B from './board.js';
 
 const MAX_SIDE = 1800;
 let root = null, id = null, note = null, h = null, doc = null, editor = null;
@@ -242,6 +244,7 @@ async function rename(value) {
 function menu(anchor) {
   openMenu(anchor, [
     { label: t('Print'), icon: ICONS.print, run: () => { editor?.commands.blur(); setTimeout(() => window.print(), 50); } },
+    ...(pref('kindBoard') ? [{ label: t('Flip to a board'), icon: ICONS.board, run: flipToBoard }] : []),
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { sep: true },
     { label: t('Move to the trash'), icon: ICONS.trash, kind: 'danger', run: async () => {
@@ -252,4 +255,15 @@ function menu(anchor) {
       toast(t('“{}” is in the trash', name), { actions: [{ label: t('Undo'), run: async () => { await restoreNote(nid); location.hash = '#/page/' + nid; } }] });
     } },
   ], { label: t('Page options') });
+}
+
+// A page and a board share one document: flipping shows the other side. The first time, the board
+// is filled from the page (headings become labels, everything else sticky notes). The page stays.
+async function flipToBoard() {
+  const nid = id, d = doc;
+  if (B.boardIsEmpty(d) && editor) B.addMany(d, B.boardFromPage(editor.getJSON(), note.title));
+  leaving = true;
+  await updateNote(nid, { kind: 'board' }, { touch: false });
+  location.hash = '#/board/' + nid;
+  toast(t('Flipped to a board. The page is still there: ⋯ → Flip to a page.'));
 }

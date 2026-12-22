@@ -36,6 +36,8 @@ const settle = page => page.evaluate(() => window.__notes.flushAll());
 test('home: start a list from the bar, find it again by name or by what is on it, and Enter opens it instead of making another', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');
+  await expect(page.locator('.nt-bar-go')).toContainText('New');       // nothing typed: the + menu (N4)
+  await bar(page).fill('Groceries');
   await expect(page.locator('.nt-bar-go')).toContainText('New page');
   await bar(page).fill('- Groceries');
   await expect(page.locator('.nt-bar-go')).toContainText('New list');

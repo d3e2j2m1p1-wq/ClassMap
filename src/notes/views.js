@@ -3,7 +3,7 @@
 //    #/                home (home.js)
 //    #/list/<id>       a list (listview.js)
 //    #/page/<id>       a page (pageview.js)
-//    #/board/<id>      boards (N4): not built yet, a short notice
+//    #/board/<id>      a board (boardview.js)
 //    #/trash           the trash (trash.js)
 //    #/archive         the archive (archive.js) · #/stack/<kind>:<name> one stack (stack.js)
 //    #/settings        Settings (settings.js)
@@ -16,6 +16,7 @@ import * as home from './home.js';
 import * as trash from './trash.js';
 import * as list from './listview.js';
 import * as page from './pageview.js';
+import * as board from './boardview.js';
 import * as archive from './archive.js';
 import * as stack from './stack.js';
 import * as settings from './settings.js';
@@ -55,12 +56,13 @@ async function go() {
   current = null;
   root.innerHTML = '';
   scrollTo(0, 0);
-  const screen = { '#/trash': 'trash', '#/archive': 'archive', '#/settings': 'settings' }[hash] || (sk ? 'stack' : m ? (m[1] === 'board' ? 'soon' : m[1]) : 'home');
+  const screen = { '#/trash': 'trash', '#/archive': 'archive', '#/settings': 'settings' }[hash] || (sk ? 'stack' : m ? m[1] : 'home');
   document.body.dataset.screen = screen;
-  current = { trash, list, page, soon, home, archive, stack, settings }[screen];
+  current = { trash, list, page, board, soon, home, archive, stack, settings }[screen];
   try {
     if (screen === 'list') await list.show(root, m[2], { fresh: !!m[3] });
     else if (screen === 'page') await page.show(root, m[2], { fresh: !!m[3] });
+    else if (screen === 'board') await board.show(root, m[2], { fresh: !!m[3] });
     else if (screen === 'soon') await soon.show(root, m[2]);
     else if (screen === 'stack') await stack.show(root, decodeURIComponent(sk[1]));
     else await current.show(root);

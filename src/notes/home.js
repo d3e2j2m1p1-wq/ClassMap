@@ -22,6 +22,8 @@ import { kindName, noteName } from './names.js';
 import { norm } from './list.js';
 import { pref, folderNames, setFolderNames } from './prefs.js';
 import { homeSections, staleNotes, stacks, seen, CAPS } from './tidy.js';
+import { openDoc } from './store.js';
+import * as B from './board.js';
 
 const PREVIEW_KEY = 'cm-notes-preview-hidden';
 const SNOOZE_KEY = 'cm-notes-tidy-snooze';
@@ -139,7 +141,9 @@ async function draw() {
   const inp = root.querySelector('.nt-bar-input');
   if (inp.placeholder !== placeholder()) { inp.placeholder = placeholder(); inp.setAttribute('aria-label', placeholder(true)); }
   const w = wanted(query), match = findNote(w);
-  root.querySelector('.nt-bar-go span').textContent = match ? t('Open') : w.kind === 'list' ? t('New list') : t('New page');
+  const go = root.querySelector('.nt-bar-go');
+  go.querySelector('span').textContent = !w.name ? t('New') : match ? t('Open') : w.kind === 'list' ? t('New list') : t('New page');
+  if (!w.name) go.setAttribute('aria-haspopup', 'menu'); else go.removeAttribute('aria-haspopup');
   openChips(w, match);
   if (focus) body.querySelector(`[data-focus-key="${focus}"]`)?.focus();
 }
@@ -225,7 +229,7 @@ async function openNote(n) {
 
 async function go(typed) {
   const w = wanted(typed);
-  if (!w.name) { root.querySelector('.nt-bar-input').focus(); return; }
+  if (!w.name) { plusMenu(); return; }
   const found = findNote(w);
   try {
     if (found) { await openNote(found); return; }
@@ -344,4 +348,60 @@ export async function moveToFolder(notes) {
   }
   for (const n of notes) await updateNote(n.id, { folder: target }, { touch: false });
   toast(target ? t('Moved to {}', target) : t('Taken out of its folder'));
+}
+
+// The + menu (the bar's button with nothing typed): the kinds of note that are on
+function plusMenu() {
+  const b = root.querySelector('.nt-bar-go');
+  const items = [
+    pref('kindPage') && { label: t('New page'), icon: ICONS.page, run: () => start('page') },
+    pref('kindList') && { label: t('New list'), icon: ICONS.list, run: () => start('list') },
+    pref('kindBoard') && { label: t('New board…'), icon: ICONS.board, run: pickBoard },
+  ].filter(Boolean);
+  openMenu(b, items, { label: t('New') });
+}
+async function start(kind, title = '') {
+  try {
+    const n = await createNote({ kind, title });
+    if (pref('folders') && folder) await updateNote(n.id, { folder }, { touch: false });
+    location.hash = `#/${kind}/${n.id}?new`;
+    return n;
+  } catch { toast(t('Couldn’t save: this browser is blocking storage')); return null; }
+}
+
+// A new board: blank, or one of the five templates (as in Slides)
+export async function pickBoard() {
+  const mini = tpl => {
+    const items = B.templateItems(tpl.id, s => s);
+    const fill = { yellow: '#FFE873', pink: '#FFB8CB', blue: '#AEDBFF', green: '#BDEDAC', orange: '#FFC891', purple: '#D9C2FF' };
+    const col = { ink: 'currentColor', teal: '#0E8A9E', coral: '#F25F6B', green: '#3BA55C', amber: '#F5A524', white: '#fff' };
+    return `<svg viewBox="0 0 ${B.W} ${B.H}" aria-hidden="true">${items.map(i => {
+      if (i.type === 'sticky') return `<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" rx="16" fill="${fill[i.color]}"/>`;
+      if (i.type === 'text') return `<rect x="${i.align === 'center' ? i.x + i.w / 2 - 300 : i.x}" y="${i.y + 10}" width="${i.size === 'p' ? 900 : 600}" height="${i.size === 'h1' ? 60 : 36}" rx="18" fill="currentColor" opacity="${i.size === 'h1' ? 0.7 : 0.4}"/>`;
+      if (i.type === 'shape' && i.shape === 'ellipse') return `<ellipse cx="${i.x + i.w / 2}" cy="${i.y + i.h / 2}" rx="${i.w / 2}" ry="${i.h / 2}" fill="${col[i.color]}" opacity="${i.op}"/>`;
+      if (i.type === 'shape' && i.shape === 'line') return `<line x1="${i.x}" y1="${i.y}" x2="${i.x + i.w}" y2="${i.y + i.h}" stroke="currentColor" stroke-width="14"/>`;
+      if (i.type === 'shape') return `<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" rx="40" fill="${i.fill ? col[i.color] : 'none'}" opacity="${i.fill ? i.op : 1}" stroke="${i.fill ? 'none' : 'currentColor'}" stroke-width="12"${i.dash ? ' stroke-dasharray="40 26"' : ''}/>`;
+      return '';
+    }).join('')}</svg>`;
+  };
+  const body = `<div class="nt-tpl-grid">${B.TEMPLATES.map(x => `<button type="button" class="nt-tpl" data-tpl="${x.id}"><span class="nt-tpl-pic">${mini(x)}</span><b>${esc(t(x.name))}</b><small>${esc(t(x.sub))}</small></button>`).join('')}</div>`;
+  let picked = null;
+  const p = openDialog({ title: t('New board'), body, actions: [{ label: t('Cancel'), value: null }] });
+  const dlg = document.querySelector('.nt-dialog');
+  dlg.classList.add('nt-dialog-wide');
+  dlg.addEventListener('click', e => { const c = e.target.closest('[data-tpl]'); if (c) { picked = c.dataset.tpl; dlg.querySelector('.nt-dialog-x').click(); } });
+  await p;
+  if (!picked) return;
+  const tpl = B.TEMPLATES.find(x => x.id === picked);
+  const n = await createNote({ kind: 'board', title: tpl.id === 'blank' ? '' : t(tpl.name) }).catch(() => null);
+  if (!n) { toast(t('Couldn’t save: this browser is blocking storage')); return; }
+  const items = B.templateItems(tpl.id, s => t(s));
+  if (items.length) {
+    const hh = await openDoc(n.id);
+    B.addMany(hh.doc, items);
+    await updateNote(n.id, B.boardSummary(hh.doc), { touch: false });
+    await hh.close();
+  }
+  if (pref('folders') && folder) await updateNote(n.id, { folder }, { touch: false });
+  location.hash = `#/board/${n.id}${tpl.id === 'blank' ? '?new' : ''}`;
 }

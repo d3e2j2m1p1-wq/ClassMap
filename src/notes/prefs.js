@@ -9,7 +9,7 @@
 //  Trash      trashDays (1 | 7 | 30, kept under its own name from N0: days.js)
 //  Tidy-up    tidy* ('off' | 'ask' | 'auto') · tidyAfter (1 | 3 | 6 months)
 //  Writing    textSize ('small' | 'medium' | 'large') · newKind* ('page' | 'list') · dash (the "- " shortcut)
-//  Kinds      kindPage, kindList (one of them always stays on)
+//  Kinds      kindPage, kindList, kindBoard (one of them always stays on; boards from N4)
 //  Folders    folders (off: no folders anywhere)
 // ═══════════════════════════════════════════════
 import { TRASH_KEY, TRASH_CHOICES, trashDays } from './days.js';
@@ -33,6 +33,7 @@ export const PREFS = {
   dash: { def: true, choices: ON_OFF },
   kindPage: { def: true, choices: ON_OFF },
   kindList: { def: true, choices: ON_OFF },
+  kindBoard: { def: true, choices: ON_OFF },
   folders: { def: false, choices: ON_OFF },
 };
 const KEY = name => (name === 'trashDays' ? TRASH_KEY : 'cm-notes-' + name);
@@ -46,7 +47,7 @@ export function pref(name, storage = globalThis.localStorage) {
   const v = raw === 'true' ? true : raw === 'false' ? false : /^\d+$/.test(raw ?? '') ? Number(raw) : raw;
   let out = p.choices.includes(v) ? v : p.def;
   // one kind of note always stays on, and the bar can't start a kind that is off
-  if (name === 'kindPage' && !out && !pref('kindList', storage)) out = true;
+  if (name === 'kindPage' && !out && !pref('kindList', storage) && !pref('kindBoard', storage)) out = true;
   if (name === 'newKind') {
     if (out === 'page' && !pref('kindPage', storage)) out = 'list';
     if (out === 'list' && !pref('kindList', storage)) out = 'page';
@@ -58,7 +59,7 @@ export function pref(name, storage = globalThis.localStorage) {
 export function setPref(name, value, storage = globalThis.localStorage) {
   const p = PREFS[name];
   if (!p?.choices.includes(value)) return false;
-  if ((name === 'kindPage' && !value && !pref('kindList', storage)) || (name === 'kindList' && !value && !pref('kindPage', storage))) return false;
+  if (!value && ['kindPage', 'kindList', 'kindBoard'].includes(name) && ['kindPage', 'kindList', 'kindBoard'].filter(k => k !== name && pref(k, storage)).length === 0) return false;
   try { storage?.setItem(KEY(name), String(value)); } catch { return false; }
   try { globalThis.dispatchEvent?.(new CustomEvent('nt-prefs', { detail: { name, value } })); } catch { /* not in a browser */ }
   return true;

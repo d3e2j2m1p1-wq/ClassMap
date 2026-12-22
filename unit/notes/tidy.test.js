@@ -73,10 +73,11 @@ describe('the choices', () => {
   });
   it('one kind of note always stays on, and the bar never starts a kind that is off', () => {
     const s = mem();
+    expect(setPref('kindBoard', false, s)).toBe(true);     // boards (N4) count too
     expect(setPref('kindPage', false, s)).toBe(true);
     expect(setPref('kindList', false, s)).toBe(false);
     expect(pref('newKind', s)).toBe('list');
-    setPref('kindPage', true, s); setPref('kindList', false, s);
+    setPref('kindPage', true, s); setPref('kindList', false, s); setPref('kindBoard', true, s);
     expect([pref('newKind', s), pref('dash', s)]).toEqual(['page', false]);
   });
   it('folders: names kept once each, in order; the setup is shown once', () => {

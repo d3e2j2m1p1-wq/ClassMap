@@ -38,7 +38,9 @@ const lines = page => page.evaluate(async () => {
 
 test('the home bar starts a page; the name, then the writing: headings, bold, checklists, all kept after a reload', async ({ page }) => {
   const errors = await open(page);
+  await page.locator('.nt-bar-input').fill('Sub plan');
   await expect(page.locator('.nt-bar-go')).toContainText('New page');
+  await page.locator('.nt-bar-input').fill('');
   await newPage(page, 'Sub plan for Friday');
   await expect(page).toHaveURL(/#\/page\//);
   const k = s => page.keyboard.type(s);
@@ -218,7 +220,9 @@ test('a page opened and left with no name and nothing written is not kept; the s
 
 test('Spanish: the page, the toolbar and the / menu (found by Spanish words), with nothing missing', async ({ page }) => {
   const errors = await open(page, { lang: 'es' });
+  await page.locator('.nt-bar-input').fill('Plan');
   await expect(page.locator('.nt-bar-go')).toContainText('Página nueva');
+  await page.locator('.nt-bar-input').fill('');
   await newPage(page, 'Plan');
   await expect(prose(page)).toHaveAttribute('aria-label', 'Página');
   await page.keyboard.type('/tabla');
