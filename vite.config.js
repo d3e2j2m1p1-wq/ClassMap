@@ -33,7 +33,11 @@ export default defineConfig({
   optimizeDeps: {
     // onnxruntime (Remove background in Slides) finds its .wasm file next to itself, so it is served as it is
     exclude: ['onnxruntime-web'],
-    include: ['jszip', 'pdfjs-dist/legacy/build/pdf.mjs', 'mammoth/mammoth.browser.js', 'modern-screenshot', 'pdf-lib', 'qrcode-generator'],
+    include: ['jszip', 'pdfjs-dist/legacy/build/pdf.mjs', 'mammoth/mammoth.browser.js', 'modern-screenshot', 'pdf-lib', 'qrcode-generator',
+      // the new Notes' editor (Tiptap): prepared when the dev server starts, so finding it later can't
+      // reload every open page in the middle of the tests
+      '@tiptap/core', '@tiptap/starter-kit', '@tiptap/extension-collaboration', '@tiptap/extension-list',
+      '@tiptap/extension-image', '@tiptap/extension-table', '@tiptap/extensions', '@tiptap/suggestion', '@tiptap/y-tiptap'],
   },
   build: {
     outDir: 'dist',

@@ -94,7 +94,7 @@ function gone() {
 
 // ── the screen ──
 function shell() {
-  root.innerHTML = `<div class="nt-wrap nt-list-screen">
+  root.innerHTML = `<div class="nt-wrap nt-list-screen" data-title="${esc(noteName(note))}">
       <div class="nt-list-head">
         <a class="nt-icon-btn nt-back" href="#/" aria-label="${esc(t('Back to Notes'))}" title="${esc(t('Back to Notes'))}">${ICONS.back}</a>
         <input class="nt-title" type="text" maxlength="120" enterkeyhint="done" value="${esc(note.title)}" placeholder="${esc(t('Untitled list'))}" aria-label="${esc(t('List name'))}" data-no-i18n>
@@ -352,6 +352,7 @@ async function rename(value) {
   const title = value.trim();
   note = await updateNote(id, { title }, { touch: false }) || note;
   document.title = noteName(note) + ' — ' + t('ClassMap Notes');
+  root.querySelector('.nt-list-screen').dataset.title = noteName(note);
   usual = await getUsual(title).catch(() => null);
   if (!L.read(doc).length) drawBody();
 }
@@ -437,6 +438,7 @@ function menu(anchor) {
       toast(t('Everything is back on the list'), { actions: [{ label: t('Undo'), run: () => { if (doc) doc.transact(() => was.forEach(x => L.setDone(doc, x, true))); } }] });
     } }] : []),
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
+    { label: t('Print'), icon: ICONS.print, run: () => setTimeout(() => window.print(), 50) },
     { sep: true },
     { label: t('Move to the trash'), icon: ICONS.trash, kind: 'danger', run: async () => {
       const nid = id, name = noteName(note);

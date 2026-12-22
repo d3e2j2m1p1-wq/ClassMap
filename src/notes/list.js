@@ -90,9 +90,9 @@ export const uncheckAll = doc => doc.transact(() => {
   for (const m of itemsOf(doc).toArray()) if (m.get('done')) { m.set('done', false); m.set('doneAt', 0); }
 });
 
-// Fills an empty list (or adds to the end) from saved entries: [{ kind, text }]
+// Fills an empty list (or adds to the end) from saved entries: [{ kind, text, done }]
 export function fill(doc, entries) {
-  const ms = (entries || []).filter(e => String(e?.text || '').trim()).map(e => entry({ kind: e.kind, text: e.text }));
+  const ms = (entries || []).filter(e => String(e?.text || '').trim()).map(e => entry({ kind: e.kind, text: e.text, done: e.kind !== 'heading' && !!e.done }));
   if (ms.length) itemsOf(doc).push(ms);
   return ms.length;
 }

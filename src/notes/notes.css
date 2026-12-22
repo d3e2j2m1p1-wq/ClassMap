@@ -113,7 +113,7 @@ body:not(.light) .nt-toast { background: var(--cream); color: var(--ink); }
 .nt-section { display: flex; flex-direction: column; gap: 10px; }
 .nt-section-title { margin: 0; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
 .nt-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.nt-card { position: relative; display: flex; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; box-shadow: 3px 3px 0 var(--pop); min-height: 104px; }
+.nt-card { position: relative; display: flex; min-width: 0; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; box-shadow: 3px 3px 0 var(--pop); min-height: 104px; }
 .nt-card:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--pop); }
 .nt-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 48px 12px 14px; color: var(--text); text-decoration: none; border-radius: 12px; }
 .nt-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -122,9 +122,10 @@ body:not(.light) .nt-toast { background: var(--cream); color: var(--ink); }
 .nt-pinned { color: var(--coral); display: grid; }
 .nt-pinned svg { width: 16px; height: 16px; }
 .nt-card-main small { color: var(--text3); font-weight: 800; font-size: 0.85rem; }
-.nt-card-preview { list-style: none; margin: 2px 0 0; padding: 0; color: var(--text2); font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; gap: 1px; }
+.nt-card-preview { min-width: 0; max-width: 100%; list-style: none; margin: 2px 0 0; padding: 0; color: var(--text2); font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; gap: 1px; }
 .nt-card-preview li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nt-card-preview li::before { content: '○ '; color: var(--text3); }
+.nt-card-preview.nt-plain li::before { content: none; }
 .nt-card-more { position: absolute; top: 4px; right: 4px; }
 
 /* ── The bar at the bottom (home: search or start a list; a list: add an item) ── */
@@ -204,6 +205,60 @@ body[data-screen="trash"] .nt-toast, body[data-screen="soon"] .nt-toast { bottom
 body:not(.light) .nt-toast-btn { color: var(--teal); }
 .nt-toast-btn:hover { background: rgba(127,127,127,0.18); }
 
+
+/* ── A page (N2): the toolbar and the writing ── */
+.nt-page-screen { padding-bottom: 120px; gap: 4px; }
+.nt-print-title { display: none; }
+.nt-toolbar-wrap { position: sticky; top: 64px; z-index: 30; margin: 2px -6px 8px; }
+.nt-toolbar { display: flex; align-items: center; gap: 2px; padding: 4px; overflow-x: auto; scrollbar-width: none; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; box-shadow: 3px 3px 0 var(--pop); }
+.nt-toolbar::-webkit-scrollbar { display: none; }
+.nt-tool { flex-shrink: 0; min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border: 2px solid transparent; border-radius: 10px; background: transparent; color: var(--text2); font: 800 0.92rem var(--font); }
+.nt-tool:hover:not(:disabled) { background: var(--surface2); color: var(--text); }
+.nt-tool[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.nt-tool:disabled { opacity: 0.35; cursor: default; }
+.nt-tool-text { color: var(--text); border-color: var(--border2); white-space: nowrap; }
+.nt-tool-sep { flex-shrink: 0; width: 2px; height: 26px; margin: 0 4px; background: var(--border); border-radius: 2px; }
+.nt-tool-sep + .nt-tool { margin-left: auto; }
+
+.nt-page-body { min-height: 50vh; }
+.nt-prose { outline: none; min-height: 50vh; padding: 4px 2px 40px; font-size: 1.08rem; line-height: 1.6; color: var(--text); caret-color: var(--coral); overflow-wrap: anywhere; }
+.nt-prose > * + * { margin-top: 0.55em; }
+.nt-prose p { margin: 0; }
+.nt-prose h1, .nt-prose h2, .nt-prose h3 { margin: 1.1em 0 0.2em; line-height: 1.25; font-weight: 900; letter-spacing: -0.01em; }
+.nt-prose h1 { font-size: 1.75rem; }
+.nt-prose h2 { font-size: 1.4rem; color: var(--teal); }
+body:not(.light) .nt-prose h2 { color: var(--aqua); }
+.nt-prose h3 { font-size: 1.15rem; }
+.nt-prose > :first-child { margin-top: 0; }
+.nt-prose ul, .nt-prose ol { margin: 0.3em 0; padding-left: 1.6em; }
+.nt-prose li > p { margin: 0; }
+.nt-prose li + li { margin-top: 0.15em; }
+.nt-prose ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.nt-prose ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 10px; }
+.nt-prose ul[data-type="taskList"] li > label { flex-shrink: 0; margin-top: 0.15em; display: grid; place-items: center; width: 28px; height: 28px; cursor: pointer; }
+.nt-prose ul[data-type="taskList"] li > label input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border: 2.5px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; display: grid; place-items: center; }
+.nt-prose ul[data-type="taskList"] li > label input:checked { background: var(--teal); border-color: var(--teal); }
+.nt-prose ul[data-type="taskList"] li > label input:checked::after { content: ''; width: 6px; height: 11px; border: solid #fff; border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg); }
+.nt-prose ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.nt-prose ul[data-type="taskList"] li[data-checked="true"] > div { text-decoration: line-through; color: var(--text3); }
+.nt-prose blockquote { margin: 0.6em 0; padding: 2px 0 2px 14px; border-left: 4px solid var(--teal); color: var(--text2); }
+.nt-prose hr { border: 0; border-top: 2.5px dashed var(--border2); margin: 1.2em 0; }
+.nt-prose a { color: var(--teal); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+body:not(.light) .nt-prose a { color: var(--aqua); }
+.nt-prose table { border-collapse: collapse; width: 100%; margin: 0.6em 0; table-layout: fixed; }
+.nt-prose .tableWrapper { overflow-x: auto; margin: 0.6em 0; }
+.nt-prose th, .nt-prose td { border: 2px solid var(--border2); padding: 6px 10px; vertical-align: top; min-width: 60px; position: relative; }
+.nt-prose th { background: var(--surface3); font-weight: 900; text-align: left; }
+.nt-prose .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(63,224,208,0.18); pointer-events: none; }
+.nt-pic { margin: 0.6em 0; }
+.nt-pic img { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 2px solid var(--border); }
+.nt-pic.ProseMirror-selectednode img { outline: 3px solid var(--aqua); outline-offset: 2px; }
+.nt-pic-missing { min-height: 60px; border: 2px dashed var(--border2); border-radius: 10px; }
+.nt-prose p.is-editor-empty:first-child::before, .nt-prose .is-empty::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--text3); font-weight: 600; }
+.nt-prose .ProseMirror-gapcursor::after { border-top-color: var(--text); }
+.nt-slash { max-height: 320px; overflow-y: auto; }
+.nt-slash .nt-sel { background: var(--surface3); }
+
 /* ── Phones ── */
 @media (max-width: 700px) {
   .nt-brand > span { display: none; }       /* the wren and "Notes" only, to leave room for the bar */
@@ -225,6 +280,10 @@ body:not(.light) .nt-toast-btn { color: var(--teal); }
   .nt-bar-go { width: 44px; padding: 0; }
   .nt-bar-wrap { padding-left: 10px; padding-right: 10px; }
   .nt-menu { left: 8px !important; right: 8px; min-width: 0; }
+  .nt-toolbar-wrap { position: fixed; top: auto; left: 0; right: 0; bottom: 0; margin: 0; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 75%, transparent); }
+  .nt-toolbar { border-radius: 14px; }
+  .nt-page-screen { padding-bottom: calc(110px + var(--nt-kb, 0px)); }
+  .nt-prose { font-size: 1.05rem; }
   .nt-toast { left: 10px; right: 10px; transform: none; width: auto; max-width: none; padding: 6px 6px 6px 16px; }
   .nt-banner-actions { width: 100%; }
   .nt-banner-actions .nt-btn { flex: 1; }
@@ -232,4 +291,37 @@ body:not(.light) .nt-toast-btn { color: var(--teal); }
 @media (max-width: 380px) {
   .nt-empty-trash { width: 100%; }
 }
+
+/* ── Printing: only the name and the writing (or the list), on white ── */
+@media print {
+  @page { margin: 16mm 16mm 18mm; }
+  body.nt-body, body.nt-body * { background: transparent !important; color: #000 !important; box-shadow: none !important; }
+  .nt-top, .nt-bar-wrap, .nt-toolbar-wrap, .nt-list-head, .nt-toast, .nt-menu, .nt-overlay, .nt-preview, .nt-trash-link, .nt-show-checked, .nt-done-card, #cmBoot { display: none !important; }
+  .nt-main { padding: 0 !important; }
+  .nt-wrap { max-width: none; }
+  .nt-print-title, body[data-screen="list"] .nt-list-screen::before { display: block !important; margin: 0 0 10px; font: 900 22pt var(--font); }
+  body[data-screen="list"] .nt-list-screen::before { content: attr(data-title); }
+  .nt-page-screen, .nt-list-screen { padding: 0 !important; }
+  .nt-prose { font-size: 11.5pt; line-height: 1.45; min-height: 0; padding: 0; caret-color: transparent; }
+  .nt-prose ul[data-type="taskList"] li > label { margin-top: 0.1em; width: 18px; height: 18px; }
+  .nt-prose ul[data-type="taskList"] li > label input { width: 13px; height: 13px; border-width: 1.5px; border-radius: 3px; }
+  .nt-prose ul[data-type="taskList"] li > label input:checked::after { width: 3px; height: 7px; border-width: 0 2px 2px 0; }
+  .nt-prose h1 { font-size: 18pt; } .nt-prose h2 { font-size: 15pt; } .nt-prose h3 { font-size: 12.5pt; }
+  .nt-prose h1, .nt-prose h2, .nt-prose h3 { break-after: avoid; page-break-after: avoid; }
+  .nt-prose li, .nt-prose tr, .nt-pic, .nt-item { break-inside: avoid; page-break-inside: avoid; }
+  .nt-prose th, .nt-prose td { border-color: #555 !important; }
+  .nt-prose th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .nt-prose ul[data-type="taskList"] li > label input { border-color: #000 !important; }
+  .nt-prose ul[data-type="taskList"] li > label input:checked { background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .nt-prose ul[data-type="taskList"] li > label input:checked::after { border-color: #fff !important; }
+  .nt-prose a { text-decoration: none; font-weight: 700; }
+  .nt-pic img { max-height: 120mm; width: auto; border-color: #bbb !important; }
+  .nt-prose .is-empty::before, .nt-prose p.is-editor-empty:first-child::before { content: none; }
+  .nt-circle { border-color: #000 !important; }
+  .nt-done .nt-circle { background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .nt-done .nt-circle svg { color: #fff !important; }
+  .nt-heading-btn { color: #000 !important; padding-left: 0; }
+  .nt-heading-btn small, .nt-list-count { display: none !important; }
+}
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

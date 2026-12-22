@@ -4,7 +4,8 @@
 //    Lists in progress  lists with something still to cross off (or nothing on them yet)
 //    Recent             everything else, most recently opened first
 //  The bar at the bottom searches as you type (names and what's in the notes). Enter opens the
-//  list with that name, or starts a new one when there isn't one. Each card's ⋯ has Pin, Rename
+//  note with that name, or starts a new page when there isn't one (N2). Starting with "- " starts a
+//  list instead (Groceries → a page, - Groceries → a list). Settings (N3) can make lists the default. Each card's ⋯ has Pin, Rename
 //  and Move to the trash (with Undo).
 // ═══════════════════════════════════════════════
 import { t, tn } from './i18n.js';
@@ -12,6 +13,7 @@ import { esc, ICONS, toast, openMenu, askText, followKeyboard } from './ui.js';
 import { listNotes, createNote, updateNote, trashNote, restoreNote } from './store.js';
 import { kindName, noteName } from './names.js';
 import { norm } from './list.js';
+import { pref } from './prefs.js';
 
 const PREVIEW_KEY = 'cm-notes-preview-hidden';
 const RECENT_MAX = 12;
@@ -25,7 +27,7 @@ export async function show(el) {
     <div class="nt-bar-wrap">
       <form class="nt-bar" role="search" autocomplete="off">
         <span class="nt-bar-icon" aria-hidden="true">${ICONS.search}</span>
-        <input class="nt-bar-input" type="text" enterkeyhint="go" maxlength="120" placeholder="${esc(t('Search, or name a new list'))}" aria-label="${esc(t('Search, or name a new list'))}">
+        <input class="nt-bar-input" type="text" enterkeyhint="go" maxlength="120" placeholder="${esc(matchMedia('(max-width: 700px)').matches ? t('Search, or name a new page') : t('Search, or name a new page (- for a list)'))}" aria-label="${esc(t('Search, or name a new page. Start with a dash for a list.'))}">
         <button type="submit" class="nt-btn nt-btn-primary nt-bar-go">${ICONS.plus}<span>${esc(t('New list'))}</span></button>
       </form>
     </div>`;
@@ -50,7 +52,7 @@ async function draw() {
   notesNow = notes; trashCount = trashed.length;
   const body = root.querySelector('.nt-home-body');
   const focus = document.activeElement?.dataset?.focusKey;
-  const q = norm(query);
+  const q = norm(wanted(query).name);
   let html = '';
   let hidden = false;
   try { hidden = localStorage.getItem(PREVIEW_KEY) === '1'; } catch { /* blocked */ }
@@ -70,7 +72,7 @@ async function draw() {
     html += `<div class="nt-empty">
       <img src="/art/wren.webp" width="804" height="728" alt="">
       <h1>${esc(t('Nothing here yet'))}</h1>
-      <p>${esc(t('Type a name below to start a list, like Groceries. Everything stays on this device and works with no internet.'))}</p>
+      <p>${esc(t('Type a name below to start a page. Start with a dash for a list, like - Groceries. Everything stays on this device and works with no internet.'))}</p>
     </div>`;
   } else {
     const pinned = notes.filter(n => n.pinned).sort((a, b) => seen(b) - seen(a));
@@ -83,8 +85,8 @@ async function draw() {
   html += `<a class="nt-trash-link" href="#/trash" data-focus-key="trash">${ICONS.trash}<span>${esc(t('Trash'))}</span>${trashCount ? `<span class="nt-count" aria-label="${esc(tn(trashCount, '{} thing', '{} things'))}">${trashCount}</span>` : ''}</a>`;
   body.innerHTML = html;
   // the bar's button says what Enter will do
-  const match = findList(query);
-  root.querySelector('.nt-bar-go span').textContent = match ? t('Open') : t('New list');
+  const w = wanted(query), match = findNote(w), kind = w.kind;
+  root.querySelector('.nt-bar-go span').textContent = match ? t('Open') : kind === 'list' ? t('New list') : t('New page');
   if (focus) body.querySelector(`[data-focus-key="${focus}"]`)?.focus();
 }
 
@@ -96,7 +98,7 @@ const section = (title, notes, key) => `<section class="nt-section nt-sec-${key}
 function card(n) {
   const list = n.kind === 'list';
   const sub = list ? (n.total ? (n.left ? tn(n.left, '1 left', '{} left') + ' · ' + tn(n.total, '1 item', '{} items') : t('All done')) : t('Empty list')) : kindName(n);
-  const preview = list && n.preview?.length ? `<ul class="nt-card-preview" data-no-i18n>${n.preview.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
+  const preview = n.preview?.length ? `<ul class="nt-card-preview${list ? '' : ' nt-plain'}" data-no-i18n>${n.preview.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
   return `<li class="nt-card" data-id="${esc(n.id)}">
     <a class="nt-card-main" href="#/${esc(n.kind)}/${esc(n.id)}" data-focus-key="c-${esc(n.id)}">
       <span class="nt-card-top"><span class="nt-kind">${ICONS[n.kind] || ICONS.page}</span><b data-no-i18n>${esc(noteName(n))}</b>${n.pinned ? `<span class="nt-pinned" title="${esc(t('Pinned'))}">${ICONS.pin}</span>` : ''}</span>
@@ -106,16 +108,26 @@ function card(n) {
   </li>`;
 }
 
-// a list in progress whose name is exactly what was typed (any case, any accents)
-const findList = typed => { const q = norm(typed); return q ? notesNow.find(n => n.kind === 'list' && norm(n.title) === q) : null; };
+// What the bar would start: "- Groceries" is a list called Groceries; otherwise the usual kind
+function wanted(typed) {
+  const m = String(typed).match(/^\s*[-–—•*]\s*(.*)$/);
+  return m ? { kind: 'list', name: m[1].trim(), dash: true } : { kind: pref('newKind'), name: String(typed).trim(), dash: false };
+}
+// a note whose name is exactly what was typed (any case, any accents); with a dash, only a list
+const findNote = ({ name, kind, dash }) => {
+  const q = norm(name);
+  if (!q) return null;
+  const same = notesNow.filter(n => (n.kind === 'list' || n.kind === 'page') && norm(n.title) === q);
+  return same.find(n => n.kind === kind) || (dash ? null : same[0]) || null;
+};
 
 async function go(typed) {
-  const name = typed.trim();
-  if (!name) { root.querySelector('.nt-bar-input').focus(); return; }
-  const found = findList(name);
+  const w = wanted(typed);
+  if (!w.name) { root.querySelector('.nt-bar-input').focus(); return; }
+  const found = findNote(w);
   try {
-    const n = found || await createNote({ kind: 'list', title: name });
-    location.hash = `#/list/${n.id}${found ? '' : '?new'}`;
+    const n = found || await createNote({ kind: w.kind, title: w.name });
+    location.hash = `#/${n.kind}/${n.id}${found ? '' : '?new'}`;
   } catch { toast(t('Couldn’t save: this browser is blocking storage')); }
 }
 

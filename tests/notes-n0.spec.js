@@ -255,7 +255,7 @@ for (const [where, use] of [['a laptop', {}], ['a phone', PHONE]]) {
       await page.reload();
       await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');
       await expect(page.locator('.nt-offline')).toBeVisible();
-      await page.locator('.nt-bar-input').fill('Groceries');
+      await page.locator('.nt-bar-input').fill('- Groceries');
       await page.locator('.nt-bar-input').press('Enter');
       await expect(page.locator('.nt-list-screen')).toBeVisible();
       await page.locator('.nt-bar-input').fill('Milk');

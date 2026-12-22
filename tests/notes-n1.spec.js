@@ -23,7 +23,7 @@ const bar = page => page.locator('.nt-bar-input');
 async function type(page, ...lines) { for (const l of lines) { await bar(page).fill(l); await bar(page).press('Enter'); } }
 async function newList(page, name, ...lines) {
   await expect(page.locator('.nt-home')).toBeVisible();
-  await type(page, name);
+  await type(page, '- ' + name);       // from N2 the bar starts a page; a dash first starts a list
   await expect(page.locator('.nt-list-screen')).toBeVisible();
   await type(page, ...lines);
 }
@@ -35,6 +35,8 @@ const settle = page => page.evaluate(() => window.__notes.flushAll());
 test('home: start a list from the bar, find it again by name or by what is on it, and Enter opens it instead of making another', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');
+  await expect(page.locator('.nt-bar-go')).toContainText('New page');
+  await bar(page).fill('- Groceries');
   await expect(page.locator('.nt-bar-go')).toContainText('New list');
   await newList(page, 'Groceries', 'Milk', 'Paper towels');
   await expect(page.locator('.nt-title')).toHaveValue('Groceries');
@@ -87,9 +89,9 @@ test('home: pin, rename and move to the trash from a card’s menu (with Undo); 
   await expect(page.locator('.nt-card', { hasText: 'Weekly' })).toHaveCount(0);
   await page.locator('.nt-toast-btn', { hasText: 'Undo' }).click();
   await expect(page.locator('.nt-card', { hasText: 'Weekly' })).toHaveCount(1);
-  // a page can't be opened yet: it says so
+  // a page opens (N2)
   await page.locator('.nt-card-main', { hasText: 'Old test page' }).click();
-  await expect(page.locator('.nt-empty')).toContainText('Pages open here in the next update.');
+  await expect(page.locator('.nt-title')).toHaveValue('Old test page');
   // the preview notice can be hidden for good
   await page.goto('/new-notes/');
   await page.locator('.nt-preview-x').click();
@@ -273,7 +275,7 @@ test('the same list open in two tabs stays the same', async ({ page, context }) 
 
 test('Spanish: home, a list, its menu and messages, with nothing missing', async ({ page }) => {
   const errors = await open(page, { lang: 'es' });
-  await expect(bar(page)).toHaveAttribute('placeholder', 'Busca o ponle nombre a una lista nueva');
+  await expect(bar(page)).toHaveAttribute('placeholder', 'Busca o nombra una página nueva (- para una lista)');
   await newList(page, 'Compras', '# Costco', 'Leche', 'Huevos');
   await expect(page.locator('.nt-list-count')).toHaveText('Faltan 2 de 2');
   await item(page, 'Leche').click();

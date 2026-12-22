@@ -8,8 +8,8 @@
 //             { id, kind, title, createdAt, updatedAt, trashedAt (0 = not in the trash), pinned }
 //    docs     the note's Yjs document, saved whole: { id, state, at }
 //    updates  the changes made since then, each one a Yjs update: { note, u, at }
-//  Changes are saved straight after they're made (changes made together become one update), and
-//  again when the page is hidden or closed. Now and then a note's updates are folded into its saved
+//  Changes are saved straight after they're made, before anything else runs (changes made
+//  together become one update), and again when the page is hidden or closed. Now and then a note's updates are folded into its saved
 //  document, all in one transaction, so nothing is lost if the browser stops halfway.
 //
 //  Two tabs: what one tab saves is passed to the other (BroadcastChannel), so a note open in
@@ -19,6 +19,10 @@
 //    past     items added before, for suggestions while typing: { key, text, count, last, heading }
 //    usual    what was on a list the last time it was finished, by the list's name: { key, title, entries, at }
 //
+//  And one for pages (N2):
+//    files    pictures in pages, kept apart from the document so it stays small: { id, note, blob, type, at }.
+//             The page holds only the file's id. Deleted with the note.
+//
 //  The trash: a deleted note gets trashedAt and stays for trashDays() days (days.js); then
 //  purgeTrash() deletes it for good. deleteForever() only ever deletes a note that is in the trash.
 // ═══════════════════════════════════════════════
@@ -26,9 +30,8 @@ import * as Y from 'yjs';
 import { trashDays, isExpired } from './days.js';
 
 const DB_NAME = 'cm-notes';
-const VERSION = 2;            // 2: past and usual (N1)
+const VERSION = 3;            // 2: past and usual (N1) · 3: files (N2)
 export const KINDS = ['page', 'list', 'board'];
-const SAVE_AFTER = 30;        // ms: changes made together are saved together, and nothing waits long enough to be lost
 const COMPACT_AT = 80;        // updates waiting before a note is folded into its saved document
 
 const LOAD = Symbol('load'), REMOTE = Symbol('remote');
@@ -49,6 +52,7 @@ export function openDB() {
       if (!db.objectStoreNames.contains('updates')) db.createObjectStore('updates', { autoIncrement: true }).createIndex('note', 'note');
       if (!db.objectStoreNames.contains('past')) db.createObjectStore('past', { keyPath: 'key' });
       if (!db.objectStoreNames.contains('usual')) db.createObjectStore('usual', { keyPath: 'key' });
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'id' }).createIndex('note', 'note');
     };
     r.onsuccess = () => {
       const db = r.result;
@@ -124,13 +128,14 @@ export const restoreNote = id => updateNote(id, { trashedAt: 0 }, { touch: false
 // Deletes a note for good: its record, its document and its updates, in one transaction.
 // Only a note that is in the trash; anything else is left alone (returns false).
 export async function deleteForever(id) {
-  const gone = await tx(['notes', 'docs', 'updates'], 'readwrite', async t => {
+  const gone = await tx(['notes', 'docs', 'updates', 'files'], 'readwrite', async t => {
     const n = await req(t.objectStore('notes').get(id));
     if (!n?.trashedAt) return false;
     t.objectStore('notes').delete(id);
     t.objectStore('docs').delete(id);
     const keys = await req(t.objectStore('updates').index('note').getAllKeys(id));
     for (const k of keys) t.objectStore('updates').delete(k);
+    for (const k of await req(t.objectStore('files').index('note').getAllKeys(id))) t.objectStore('files').delete(k);
     return true;
   });
   if (gone) { drop(id); changed(id); tell({ type: 'changed', id }); }
@@ -174,8 +179,9 @@ export async function openDoc(id) {
   doc.on('update', (u, origin) => {
     if (origin === LOAD || origin === REMOTE) return;
     e.pending.push(u);
-    clearTimeout(e.timer);
-    e.timer = setTimeout(() => save(e), SAVE_AFTER);
+    if (e.timer) return;
+    e.timer = 1;
+    queueMicrotask(() => { e.timer = 0; save(e).catch(() => {}); });
   });
   open.set(id, e);
   if (ups.length >= COMPACT_AT) compact(id).catch(() => {});
@@ -184,7 +190,6 @@ export async function openDoc(id) {
 const handle = e => ({ doc: e.doc, flush: () => save(e), close: () => closeDoc(e) });
 
 async function save(e) {
-  clearTimeout(e.timer);
   if (!e.pending.length) return;
   const u = e.pending.length === 1 ? e.pending[0] : Y.mergeUpdates(e.pending);
   e.pending = [];
@@ -213,7 +218,7 @@ async function closeDoc(e) {
 function drop(id) {           // a note deleted for good: forget its open document, unsaved changes too
   const e = open.get(id);
   if (!e) return;
-  clearTimeout(e.timer);
+  e.pending = [];
   open.delete(id);
   e.doc.destroy();
 }
@@ -266,6 +271,24 @@ export async function saveUsual(title, entries) {
   await tx(['usual'], 'readwrite', t => { t.objectStore('usual').put({ key: k, title: String(title).trim(), entries, at: Date.now() }); });
 }
 export const getUsual = title => key(title) ? tx(['usual'], 'readonly', t => req(t.objectStore('usual').get(key(title)))) : Promise.resolve(undefined);
+
+// ── files (pictures in pages) ──
+export async function saveFile(note, blob) {
+  const f = { id: newId() + newId().slice(0, 4), note, blob, type: blob.type || 'application/octet-stream', at: Date.now() };
+  await tx(['files'], 'readwrite', t => { t.objectStore('files').put(f); });
+  return f.id;
+}
+export const getFile = id => tx(['files'], 'readonly', t => req(t.objectStore('files').get(id)));
+const urls = new Map();
+// A URL a picture can be shown from (made once per file, kept while Notes is open)
+export async function fileURL(id) {
+  if (urls.has(id)) return urls.get(id);
+  const f = await getFile(id).catch(() => null);
+  if (!f?.blob) return null;
+  const u = URL.createObjectURL(f.blob);
+  urls.set(id, u);
+  return u;
+}
 
 // ── other tabs ──
 let channel = null;

@@ -2,7 +2,8 @@
 //  The new ClassMap Notes: which screen shows, from the address.
 //    #/                home (home.js)
 //    #/list/<id>       a list (listview.js)
-//    #/page/<id>, #/board/<id>   pages (N2) and boards (N4): not built yet, a short notice
+//    #/page/<id>       a page (pageview.js)
+//    #/board/<id>      boards (N4): not built yet, a short notice
 //    #/trash           the trash (trash.js)
 //  Each screen has show(), refresh() (something changed, here or in another tab) and leave().
 //  Moving between screens is done one at a time, so a quick double tap can't open two.
@@ -12,6 +13,7 @@ import { esc, ICONS, closeMenu } from './ui.js';
 import * as home from './home.js';
 import * as trash from './trash.js';
 import * as list from './listview.js';
+import * as page from './pageview.js';
 import { noteName } from './names.js';
 import { getNote } from './store.js';
 
@@ -23,7 +25,7 @@ const soon = {
     const n = await getNote(id).catch(() => null);
     el.innerHTML = `<div class="nt-wrap"><div class="nt-empty nt-empty-small">
       <h1 data-no-i18n>${esc(n ? noteName(n) : '')}</h1>
-      <p>${esc(n?.kind === 'board' ? t('Boards open here in a later update.') : t('Pages open here in the next update.'))}</p>
+      <p>${esc(t('Boards open here in a later update.'))}</p>
       <a class="nt-btn nt-btn-ghost" href="#/">${ICONS.back}<span>${esc(t('Back to Notes'))}</span></a></div></div>`;
   },
 };
@@ -47,11 +49,12 @@ async function go() {
   current = null;
   root.innerHTML = '';
   scrollTo(0, 0);
-  const screen = hash === '#/trash' ? 'trash' : m ? (m[1] === 'list' ? 'list' : 'soon') : 'home';
+  const screen = hash === '#/trash' ? 'trash' : m ? (m[1] === 'board' ? 'soon' : m[1]) : 'home';
   document.body.dataset.screen = screen;
-  current = { trash, list, soon, home }[screen];
+  current = { trash, list, page, soon, home }[screen];
   try {
     if (screen === 'list') await list.show(root, m[2], { fresh: !!m[3] });
+    else if (screen === 'page') await page.show(root, m[2], { fresh: !!m[3] });
     else if (screen === 'soon') await soon.show(root, m[2]);
     else await current.show(root);
   } catch {
