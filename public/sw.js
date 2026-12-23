@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
           caches.open(CACHE).then(c => c.put(req, copy));
           return res;
         })
-        .catch(() => caches.match(req).then(hit => hit || caches.match(new URL(url.pathname.startsWith('/apps') ? './apps/' : url.pathname.startsWith('/pixel') ? './pixel/' : url.pathname.startsWith('/slides') ? './slides/' : url.pathname.startsWith('/library') ? './library/' : url.pathname.startsWith('/new-notes') ? './new-notes/' : './app/', self.location.href).href)))
+        .catch(() => caches.match(req).then(hit => hit || caches.match(new URL(url.pathname.startsWith('/apps') ? './apps/' : url.pathname.startsWith('/pixel') ? './pixel/' : url.pathname.startsWith('/slides') ? './slides/' : url.pathname.startsWith('/library') ? './library/' : url.pathname.startsWith('/new-notes/join') ? './new-notes/join/' : url.pathname.startsWith('/new-notes') ? './new-notes/' : './app/', self.location.href).href)))
     );
     return;
   }

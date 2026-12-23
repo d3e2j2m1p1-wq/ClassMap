@@ -266,7 +266,8 @@ test.describe('on a phone', () => {
     expect(await smallTargets(page, '.nt-toolbar')).toEqual([]);
     expect(await smallTargets(page, '.nt-page-head')).toEqual([]);
     await page.locator('.nt-back').tap();
-    const card = await page.locator('.nt-card').boundingBox();
+    await expect(page.locator('.nt-card').first()).toBeVisible();   // the home screen has drawn
+    const card = await page.locator('.nt-card').first().boundingBox();
     expect(card.x + card.width).toBeLessThanOrEqual(390);
     expect(errors).toEqual([]);
   });

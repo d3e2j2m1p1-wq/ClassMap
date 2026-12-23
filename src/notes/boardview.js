@@ -10,6 +10,9 @@
 //    Fingers  with Select, a finger on the empty board scrolls it when it's zoomed in.
 //    ⋯        Print (the board on one landscape sheet), Flip to a page, Pin, Move to the trash.
 //  A board opened and left with no name and nothing on it is deleted on the way out.
+//  Live (N5): the people button goes live (live/hostui.js); guests see the same screen on the join
+//  page (join.js, showLive). While live, `live` holds what the session decides: the tools a guest
+//  has, what they may touch, who added what, others' cursors, the banner and following the host.
 // ═══════════════════════════════════════════════
 import * as Y from 'yjs';
 import { t } from './i18n.js';
@@ -19,7 +22,8 @@ import { noteName } from './names.js';
 import * as B from './board.js';
 import { strokePath, strokeWidth, touches } from './ink.js';
 import { FIELD as PAGE } from './page.js';
-import { fillPage } from './editor.js';
+import { waitingGroups, approve as approveWaiting, reject as rejectWaiting } from './live/rules.js';
+import * as hostui from './live/hostui.js';
 
 const LOCAL = Symbol('board-local');
 const COLOR = { ink: 'var(--b-ink)', teal: 'var(--teal)', coral: 'var(--coral)', amber: '#F5A524', green: '#3BA55C', white: '#FFFFFF' };
@@ -29,6 +33,7 @@ const ZOOMS = [1, 1.5, 2, 3];
 let root = null, id = null, note = null, h = null, doc = null, undo = null;
 let tool = 'select', ink = 'ink', width = 10, stickyColor = 'yellow', shapeKind = 'rect', zoom = 0, k = 1;
 let selected = null, editing = null, penSeen = false, drag = null, summaryTimer = 0, ro = null, leaving = false;
+let live = null, guest = false, files = null, cursorTimer = 0, blockedAt = 0;
 
 export async function show(el, noteId, { fresh = false } = {}) {
   root = el; id = noteId; leaving = false; selected = null; editing = null; tool = 'select'; zoom = 0; drag = null;
@@ -36,16 +41,69 @@ export async function show(el, noteId, { fresh = false } = {}) {
   if (!note || note.trashedAt || note.kind !== 'board') { gone(); return; }
   try { h = await openDoc(id); } catch { gone(); return; }
   if (root !== el || id !== noteId) { h.close(); return; }
-  doc = h.doc;
-  undo = new Y.UndoManager(B.itemsOf(doc), { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 });
-  undo.on('stack-item-added', bar); undo.on('stack-item-popped', bar);
-  B.itemsOf(doc).observeDeep(onChange);
+  live = null; guest = false;
+  files = { save: blob => saveFile(id, blob), url: fileURL };
+  attach(h.doc);
   updateNote(id, { openedAt: Date.now() }, { touch: false }).catch(() => {});
   document.title = noteName(note) + ' — ' + t('ClassMap Notes');
   shell();
   render();
   fit();
   if (fresh) root.querySelector('.nt-title').focus();
+}
+
+// A live board's guest (the join page): the board from the host, kept only in this browser's memory.
+//  L: { doc, files: { save, url }, title(), stamp(item), may(item), tools(), banner(), cursors(),
+//       pointer(x, y), head(), headClick(e), menu(), view(v) }
+export function showLive(el, L) {
+  root = el; id = null; h = null; leaving = false; selected = null; editing = null; tool = 'select'; zoom = 0; drag = null;
+  live = L; guest = true; files = L.files;
+  note = { title: L.title() || '', pinned: false };
+  attach(L.doc);
+  shell();
+  render();
+  fit();
+}
+
+// The board on screen: the note's own document, or (the host, while live) the live copy of it
+function attach(d) {
+  if (doc) { B.itemsOf(doc).unobserveDeep(onChange); undo?.destroy(); }
+  doc = d;
+  undo = new Y.UndoManager(B.itemsOf(doc), { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 });
+  undo.on('stack-item-added', bar); undo.on('stack-item-popped', bar);
+  B.itemsOf(doc).observeDeep(onChange);
+  selected = null;
+  if (root?.querySelector('.nt-stage')) { render(); opts(); }
+}
+
+// What live/hostui.js and the join page use
+export const api = {
+  attach,
+  storedDoc: () => h?.doc || null,
+  noteId: () => id,
+  title: () => note?.title || '',
+  setLive(L) { live = L; if (L?.files) files = L.files; else if (id) files = { save: blob => saveFile(id, blob), url: fileURL }; redraw('state'); },
+  redraw,
+  getView, setView,
+  toolbar: () => root?.querySelector('.nt-board-tools'),
+};
+function redraw(what) {
+  if (!root?.querySelector('.nt-stage')) return;
+  if (what === 'cursors') { drawCursors(); return; }
+  if (what === 'files') { render(); return; }
+  if (what === 'head') { head(); return; }
+  if (what === 'title') {
+    note = { ...note, title: live?.title?.() ?? note.title };
+    const ti = root.querySelector('.nt-title');
+    if (ti && document.activeElement !== ti) ti.value = note.title;
+    root.querySelector('.nt-print-title').textContent = noteName(note);
+    return;
+  }
+  const allowed = live?.tools?.();
+  if (allowed && !allowed.includes(tool) && tool !== 'select') { if (editing) finishEdit(); tool = 'select'; }
+  if (selected && live?.may) { const it = B.read(doc).find(i => i.id === selected); if (it && !live.may(it)) { if (editing) finishEdit(); selected = null; } }
+  head(); liveBar(); bar(); opts();
+  if (!editing) render(); else drawCursors();
 }
 
 export function refresh() {
@@ -62,6 +120,9 @@ export function refresh() {
 
 export async function leave() {
   if (editing) finishEdit();
+  clearInterval(cursorTimer); cursorTimer = 0;
+  if (!guest) { try { await hostui.leaving(); } catch { /* not live */ } }
+  live = null; guest = false;
   ro?.disconnect(); ro = null;
   removeEventListener('keydown', onKey, true);
   const wasId = id, wasDoc = doc, handle = h, wasNote = note;
@@ -78,7 +139,7 @@ export async function leave() {
     if (n && !n.title && !n.trashedAt && n.kind === 'board') { await trashNote(wasId); await deleteForever(wasId); }
   }
 }
-const saveSummary = (nid, d) => updateNote(nid, B.boardSummary(d), { touch: false }).catch(() => {});
+const saveSummary = (nid, d) => nid ? updateNote(nid, B.boardSummary(d), { touch: false }).catch(() => {}) : Promise.resolve();
 
 function gone() {
   root.innerHTML = `<div class="nt-wrap"><div class="nt-empty nt-empty-small">
@@ -96,11 +157,13 @@ function shell() {
   root.innerHTML = `<div class="nt-board-screen">
     <div class="nt-wrap nt-board-top">
       <div class="nt-list-head nt-page-head">
-        <a class="nt-icon-btn nt-back" href="#/" aria-label="${esc(t('Back to Notes'))}" title="${esc(t('Back to Notes'))}">${ICONS.back}</a>
-        <input class="nt-title" type="text" maxlength="120" enterkeyhint="done" value="${esc(note.title)}" placeholder="${esc(t('Untitled board'))}" aria-label="${esc(t('Board name'))}" data-no-i18n>
+        ${guest ? '' : `<a class="nt-icon-btn nt-back" href="#/" aria-label="${esc(t('Back to Notes'))}" title="${esc(t('Back to Notes'))}">${ICONS.back}</a>`}
+        <input class="nt-title" type="text" maxlength="120" enterkeyhint="done" value="${esc(note.title)}" placeholder="${esc(t('Untitled board'))}" aria-label="${esc(t('Board name'))}" data-no-i18n${guest ? ' readonly tabindex="-1"' : ''}>
+        <span class="nt-live-head"></span>
         <button type="button" class="nt-icon-btn nt-board-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('Board options'))}" title="${esc(t('Board options'))}">${ICONS.more}</button>
       </div>
       <h1 class="nt-print-title" data-no-i18n>${esc(noteName(note))}</h1>
+      <div class="nt-live-banner" role="status" hidden></div>
     </div>
     <div class="nt-board-bars">
       <div class="nt-toolbar nt-board-tools" role="toolbar" aria-label="${esc(t('Board tools'))}">
@@ -117,14 +180,18 @@ function shell() {
       <div class="nt-board-sizer"><div class="nt-stage" role="application" aria-roledescription="${esc(t('board'))}" aria-label="${esc(noteName(note))}">
         <svg class="nt-layer nt-layer-shapes" viewBox="0 0 ${B.W} ${B.H}" aria-hidden="true"><defs><marker id="nt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><g class="nt-shapes"></g></svg>
         <div class="nt-layer nt-layer-items"></div>
+        <div class="nt-layer nt-layer-wait" aria-hidden="true"></div>
         <svg class="nt-layer nt-layer-ink" viewBox="0 0 ${B.W} ${B.H}" aria-hidden="true"><g class="nt-strokes"></g><path class="nt-live" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect class="nt-live-box" fill="none" stroke-dasharray="12 10" stroke-width="4" visibility="hidden"/></svg>
         <div class="nt-sel" hidden><span class="nt-sel-handle" aria-hidden="true"></span></div>
+        <div class="nt-layer nt-layer-cursors" aria-hidden="true"></div>
       </div></div>
     </div>
     <input type="file" class="nt-file" accept="image/*" hidden>
   </div>`;
   const title = root.querySelector('.nt-title');
-  title.addEventListener('change', () => rename(title.value));
+  if (!guest) title.addEventListener('change', () => rename(title.value));
+  root.querySelector('.nt-live-head').addEventListener('click', e => { if (guest) live?.headClick?.(e); else hostui.click(e, api); });
+  root.querySelector('.nt-live-banner').addEventListener('click', e => { const b = e.target.closest('[data-banner]'); if (b) live?.bannerClick?.(b.dataset.banner); });
   title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); title.blur(); } });
   root.querySelector('.nt-board-more').addEventListener('click', e => menu(e.currentTarget));
   root.querySelector('.nt-board-tools').addEventListener('click', toolClick);
@@ -132,16 +199,71 @@ function shell() {
   root.querySelector('.nt-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) addPicture(f); });
   const stage = root.querySelector('.nt-stage');
   stage.addEventListener('pointerdown', down);
+  root.querySelector('.nt-layer-wait').addEventListener('click', e => {
+    const b = e.target.closest('.nt-wait-btn');
+    if (!b || guest) return;
+    if (b.dataset.waitOk) approveWaiting(doc, b.dataset.waitOk, LOCAL); else rejectWaiting(doc, b.dataset.waitNo, LOCAL);
+    queueMicrotask(() => undo?.stopCapturing());
+  });
   stage.addEventListener('pointermove', moveEv);
+  stage.addEventListener('pointerleave', () => live?.pointer?.(null));
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
   stage.addEventListener('dragstart', e => e.preventDefault());
-  stage.addEventListener('focusin', e => { const it = e.target.closest('.nt-bitem[data-id]'); if (it && !editing && tool === 'select' && selected !== it.dataset.id) { selected = it.dataset.id; drawSel(); opts(); } });
+  stage.addEventListener('focusin', e => { const it = e.target.closest('.nt-bitem[data-id]'); if (it && !editing && tool === 'select' && selected !== it.dataset.id && may(B.read(doc).find(i => i.id === it.dataset.id))) { selected = it.dataset.id; drawSel(); opts(); } });
   addEventListener('keydown', onKey, true);
   ro = new ResizeObserver(() => fit());
   ro.observe(root.querySelector('.nt-board-scroll'));
-  bar(); opts();
+  root.querySelector('.nt-board-scroll').addEventListener('scroll', () => live?.view?.(getView()), { passive: true });
+  clearInterval(cursorTimer);
+  cursorTimer = setInterval(() => { if (live) drawCursors(); }, 1000);   // others' cursors fade
+  head(); liveBar(); bar(); opts();
 }
+
+// ── live: the button or status by the title, the banner, following ──
+function head() {
+  const el = root?.querySelector('.nt-live-head');
+  if (!el) return;
+  el.innerHTML = guest ? live?.head?.() || '' : hostui.headHTML(api);
+}
+function liveBar() {
+  const el = root?.querySelector('.nt-live-banner');
+  if (!el) return;
+  const b = live?.banner?.();
+  el.hidden = !b;
+  if (!b) { el.innerHTML = ''; return; }
+  el.className = 'nt-live-banner' + (b.kind ? ' nt-live-banner-' + b.kind : '');
+  el.innerHTML = `<span>${esc(b.text)}</span>${(b.buttons || []).map(x => `<button type="button" class="nt-btn nt-btn-ghost nt-btn-small" data-banner="${esc(x.id)}">${esc(x.label)}</button>`).join('')}`;
+}
+function getView() {
+  const sc = root?.querySelector('.nt-board-scroll');
+  if (!sc) return { z: 0, fx: 0.5, fy: 0.5 };
+  return { z: zoom, fx: +((sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth).toFixed(4), fy: +((sc.scrollTop + sc.clientHeight / 2) / sc.scrollHeight).toFixed(4) };
+}
+function setView(v) {
+  const sc = root?.querySelector('.nt-board-scroll');
+  if (!sc || !v) return;
+  const z = Math.max(0, Math.min(ZOOMS.length - 1, v.z | 0));
+  if (z !== zoom) { zoom = z; fit(); }
+  sc.scrollTo({ left: Math.max(0, v.fx * sc.scrollWidth - sc.clientWidth / 2), top: Math.max(0, v.fy * sc.scrollHeight - sc.clientHeight / 2), behavior: 'smooth' });
+}
+// others' pointers, with their names; they fade after 5 seconds without moving
+function drawCursors() {
+  const el = root?.querySelector('.nt-layer-cursors');
+  if (!el) return;
+  const list = live?.cursors?.() || [], now = Date.now(), size = 1 / k;
+  el.innerHTML = list.filter(c => now - c.at < 5000).map(c => `<div class="nt-cursor${now - c.at > 3500 ? ' nt-cursor-fading' : ''}" style="left:${c.x}px;top:${c.y}px;transform:scale(${size.toFixed(3)});--cc:${esc(c.color)}" data-who="${esc(c.id)}">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 2l15 9-6.5 1.5L9 19z" fill="var(--cc)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-no-i18n>${esc(c.name)}</span></div>`).join('');
+}
+// a guest touched something they can't change: say why, now and then
+function blockedNote() {
+  if (Date.now() - blockedAt < 2500) return;
+  blockedAt = Date.now();
+  toast(live?.blockedText?.() || t('Only the host can change that.'));
+}
+const may = it => !live?.may || live.may(it);
+// everything new on the board goes through here (a guest's say who added it)
+const put = item => B.add(doc, live?.stamp ? live.stamp(item) : item, LOCAL);
 
 function fit() {
   if (!root) return;
@@ -158,14 +280,16 @@ function fit() {
   const sizer = root.querySelector('.nt-board-sizer'), stage = root.querySelector('.nt-stage');
   sizer.style.width = B.W * k + 'px'; sizer.style.height = B.H * k + 'px';
   stage.style.transform = `scale(${k})`;
+  stage.style.setProperty('--inv', (1 / k).toFixed(4));
   root.querySelector('.nt-zoom-label').textContent = Math.round(ZOOMS[zoom] * 100) + '%';
-  drawSel();
+  drawSel(); drawCursors();
 }
 
 function onChange() {
   if (!root) return;
   if (!editing) render();
   clearTimeout(summaryTimer);
+  if (!id) return;
   const d = doc, nid = id;
   summaryTimer = setTimeout(() => { summaryTimer = 0; saveSummary(nid, d); }, 400);
 }
@@ -178,34 +302,38 @@ function render() {
   const shapes = [], html = [], strokes = [];
   for (const i of items) {
     if (i.type === 'shape') shapes.push(shapeSVG(i));
-    else if (i.type === 'stroke') strokes.push(`<path class="nt-ink" data-id="${esc(i.id)}" d="${strokePath(i.pts)}" fill="none" stroke="${COLOR[i.c] || COLOR.ink}" stroke-width="${strokeWidth(i).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${i.hl ? ' stroke-opacity="0.38"' : ''}/>`);
+    else if (i.type === 'stroke') strokes.push(`<path class="nt-ink${i.wait ? ' nt-wait' : ''}" data-id="${esc(i.id)}" d="${strokePath(i.pts)}" fill="none" stroke="${COLOR[i.c] || COLOR.ink}" stroke-width="${strokeWidth(i).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${i.hl ? ' stroke-opacity="0.38"' : ''}/>`);
     else html.push(itemHTML(i));
   }
   root.querySelector('.nt-shapes').innerHTML = shapes.join('');
   root.querySelector('.nt-strokes').innerHTML = strokes.join('');
   const layer = root.querySelector('.nt-layer-items'), focusId = document.activeElement?.closest?.('.nt-bitem')?.dataset.id;
   layer.innerHTML = html.join('');
-  for (const img of layer.querySelectorAll('img[data-file]')) fileURL(img.dataset.file).then(u => { if (u) img.src = u; });
+  for (const img of layer.querySelectorAll('img[data-file]')) files.url(img.dataset.file).then(u => { if (u) img.src = u; });
+  // what guests added that waits for approval: one frame each, with their name
+  root.querySelector('.nt-layer-wait').innerHTML = waitingGroups(items).map(g => `<div class="nt-wait-frame" style="left:${g.box.x - 28}px;top:${g.box.y - 28}px;width:${g.box.w + 56}px;height:${g.box.h + 56}px">
+    <span class="nt-wait-label"><span><b data-no-i18n>${esc(g.name)}</b> · ${esc(g.off ? t('added offline · waiting for approval') : t('waiting for approval'))}</span>${guest ? '' : `<button type="button" class="nt-wait-btn" data-wait-ok="${esc(g.by)}">${esc(t('Approve'))}</button><button type="button" class="nt-wait-btn" data-wait-no="${esc(g.by)}">${esc(t('Reject'))}</button>`}</span></div>`).join('');
   if (focusId) layer.querySelector(`[data-id="${focusId}"]`)?.focus({ preventScroll: true });
   root.querySelector('.nt-stage').classList.toggle('nt-empty-board', !items.length);
-  drawSel(); bar();
+  drawSel(); bar(); drawCursors();
 }
 
 function shapeSVG(i) {
   const c = COLOR[i.color] || COLOR.ink, sw = i.s || 6;
-  const common = `class="nt-shape" data-id="${esc(i.id)}" stroke="${c}" stroke-width="${sw}"${i.dash ? ' stroke-dasharray="28 18"' : ''}`;
+  const common = `class="nt-shape${i.wait ? ' nt-wait' : ''}" data-id="${esc(i.id)}" stroke="${c}" stroke-width="${sw}"${i.dash ? ' stroke-dasharray="28 18"' : ''}`;
   const fill = i.fill ? `fill="${c}" fill-opacity="${i.op ?? 1}"` : 'fill="none"';
   if (i.shape === 'ellipse') return `<ellipse ${common} ${fill} cx="${i.x + i.w / 2}" cy="${i.y + i.h / 2}" rx="${Math.abs(i.w / 2)}" ry="${Math.abs(i.h / 2)}"${i.fill ? ' stroke-opacity="0"' : ''}/>`;
-  if (i.shape === 'line' || i.shape === 'arrow') return `<g data-id="${esc(i.id)}" class="nt-shape"><line x1="${i.x}" y1="${i.y}" x2="${i.x + i.w}" y2="${i.y + i.h}" stroke="transparent" stroke-width="${Math.max(40, sw * 4)}"/><line x1="${i.x}" y1="${i.y}" x2="${i.x + i.w}" y2="${i.y + i.h}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"${i.dash ? ' stroke-dasharray="28 18"' : ''}${i.shape === 'arrow' ? ' marker-end="url(#nt-arrow)"' : ''}/></g>`;
+  if (i.shape === 'line' || i.shape === 'arrow') return `<g data-id="${esc(i.id)}" class="nt-shape${i.wait ? ' nt-wait' : ''}"><line x1="${i.x}" y1="${i.y}" x2="${i.x + i.w}" y2="${i.y + i.h}" stroke="transparent" stroke-width="${Math.max(40, sw * 4)}"/><line x1="${i.x}" y1="${i.y}" x2="${i.x + i.w}" y2="${i.y + i.h}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"${i.dash ? ' stroke-dasharray="28 18"' : ''}${i.shape === 'arrow' ? ' marker-end="url(#nt-arrow)"' : ''}/></g>`;
   return `<rect ${common} ${fill} x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" rx="${i.round ? 40 : 6}"${i.fill ? ' stroke-opacity="0"' : ''}/>`;
 }
 
 function itemHTML(i) {
+  const w = i.wait ? ' nt-wait' : '';
   const style = `left:${i.x}px;top:${i.y}px;width:${i.w}px;${i.h && i.type !== 'text' ? `height:${i.h}px;` : ''}`;
   const words = esc(i.text || '');
-  if (i.type === 'sticky') return `<div class="nt-bitem nt-sticky c-${esc(i.color || 'yellow')}" data-id="${esc(i.id)}" style="${style}" tabindex="0" role="note" aria-label="${esc(t('Sticky note: {}', i.text || t('empty')))}"><div class="nt-bitem-text" data-no-i18n>${words}</div></div>`;
-  if (i.type === 'text') return `<div class="nt-bitem nt-btext s-${esc(i.size || 'p')} a-${esc(i.align || 'left')}" data-id="${esc(i.id)}" style="${style}${i.color ? `color:${COLOR[i.color]};` : ''}" tabindex="0" role="note" aria-label="${esc(t('Text: {}', i.text || t('empty')))}"><div class="nt-bitem-text" data-no-i18n>${words}</div></div>`;
-  if (i.type === 'image') return `<div class="nt-bitem nt-bimg" data-id="${esc(i.id)}" style="${style}" tabindex="0" role="img" aria-label="${esc(t('Picture'))}"><img data-file="${esc(i.file)}" alt="" draggable="false"></div>`;
+  if (i.type === 'sticky') return `<div class="nt-bitem${w} nt-sticky c-${esc(i.color || 'yellow')}" data-id="${esc(i.id)}" style="${style}" tabindex="0" role="note" aria-label="${esc(t('Sticky note: {}', i.text || t('empty')))}"><div class="nt-bitem-text" data-no-i18n>${words}</div></div>`;
+  if (i.type === 'text') return `<div class="nt-bitem${w} nt-btext s-${esc(i.size || 'p')} a-${esc(i.align || 'left')}" data-id="${esc(i.id)}" style="${style}${i.color ? `color:${COLOR[i.color]};` : ''}" tabindex="0" role="note" aria-label="${esc(t('Text: {}', i.text || t('empty')))}"><div class="nt-bitem-text" data-no-i18n>${words}</div></div>`;
+  if (i.type === 'image') return `<div class="nt-bitem${w} nt-bimg" data-id="${esc(i.id)}" style="${style}" tabindex="0" role="img" aria-label="${esc(t('Picture'))}"><img data-file="${esc(i.file)}" alt="" draggable="false"></div>`;
   return '';
 }
 
@@ -227,7 +355,11 @@ function drawSel() {
 // ── the toolbars ──
 function bar() {
   if (!root) return;
-  for (const b of root.querySelectorAll('[data-btool]')) b.setAttribute('aria-pressed', String(b.dataset.btool === tool));
+  const allowed = live?.tools?.();
+  for (const b of root.querySelectorAll('[data-btool]')) { b.setAttribute('aria-pressed', String(b.dataset.btool === tool)); b.hidden = !!allowed && !allowed.includes(b.dataset.btool); }
+  const pic = root.querySelector('[data-bact="picture"]');
+  if (pic) pic.hidden = !!allowed && !allowed.includes('picture');
+  root.querySelector('.nt-board-tools').hidden = !!allowed && !allowed.length;
   const u = root.querySelector('[data-bact="undo"]'), r = root.querySelector('[data-bact="redo"]');
   if (u) u.disabled = !undo?.canUndo();
   if (r) r.disabled = !undo?.canRedo();
@@ -241,6 +373,8 @@ function opts() {
   const box = root.querySelector('.nt-board-opts');
   const it = selected && doc ? B.read(doc).find(i => i.id === selected) : null;
   let html = '';
+  const allowed = live?.tools?.();
+  box.hidden = !!allowed && !allowed.length;
   const swatches = (list, on, attr, sticky) => list.map(c => `<button type="button" class="nt-swatch${sticky ? ' nt-sticky-swatch c-' + c : ''}" ${attr}="${c}" aria-pressed="${c === on}" aria-label="${esc(t(cap(c)))}" title="${esc(t(cap(c)))}"${sticky ? '' : ` style="--sw:${COLOR[c]}"`}></button>`).join('');
   if (tool === 'pen' || tool === 'hl') {
     html = swatches(B.INK_COLORS, ink, 'data-ink') + '<span class="nt-tool-sep" aria-hidden="true"></span>'
@@ -284,6 +418,7 @@ function toolClick(e) {
     return;
   }
   if (b.dataset.btool) { setTool(b.dataset.btool); return; }
+  if (b.dataset.bact === 'zoom' || b.dataset.bact === 'undo' || b.dataset.bact === 'redo') queueMicrotask(() => live?.view?.(getView()));
   const a = b.dataset.bact;
   if (a === 'undo') { undo.undo(); selected = null; render(); opts(); }
   else if (a === 'redo') { undo.redo(); render(); opts(); }
@@ -322,6 +457,7 @@ const at = e => { const r = root.querySelector('.nt-stage').getBoundingClientRec
 const pressure = e => Math.round((e.pointerType === 'mouse' ? 0.5 : e.pressure || 0.5) * 100);
 
 function down(e) {
+  if (e.target.closest('.nt-wait-btn')) return;
   if (editing && e.target.closest('.nt-editing')) return;           // typing in a note: the caret moves
   if (editing) finishEdit();
   if (e.pointerType === 'pen') penSeen = true;
@@ -336,8 +472,9 @@ function down(e) {
     if (!hit) { selected = null; drawSel(); opts(); return; }          // the empty board: let a finger scroll it
     e.preventDefault();
     const hid = hit.dataset.id, was = selected;
-    selected = hid;
     const it = B.read(doc).find(i => i.id === hid);
+    if (!may(it)) { selected = null; drawSel(); opts(); blockedNote(); return; }
+    selected = hid;
     drag = { kind: handle ? 'resize' : 'move', id: hid, x0: x, y0: y, it, moved: false, wasSelected: was === hid, pid: e.pointerId };
     stage.setPointerCapture(e.pointerId);
     drawSel(); opts();
@@ -355,6 +492,7 @@ function down(e) {
 }
 
 function moveEv(e) {
+  if (live?.pointer && (e.pointerType !== 'touch' || drag)) live.pointer(...at(e));
   if (!drag || e.pointerId !== drag.pid) return;
   const evs = e.getCoalescedEvents?.() || [e];
   if (drag.kind === 'ink') {
@@ -385,7 +523,7 @@ function up(e) {
   queueMicrotask(() => undo?.stopCapturing());     // each stroke, move or rub-out is its own step for Undo
   root.querySelector('.nt-live').setAttribute('d', '');
   root.querySelector('.nt-live-box').setAttribute('visibility', 'hidden');
-  if (d.kind === 'ink') { if (d.s.pts.length >= 3) B.add(doc, { type: 'stroke', ...d.s }, LOCAL); return; }
+  if (d.kind === 'ink') { if (d.s.pts.length >= 3) put({ type: 'stroke', ...d.s }); return; }
   if (d.kind === 'erase') return;
   if (d.kind === 'move') {
     if (d.moved) B.move(doc, [d.id], d.dx, d.dy, LOCAL);
@@ -396,17 +534,17 @@ function up(e) {
   if (d.kind === 'resize') { if (d.moved) commitResize(d); return; }
   const [x, y] = [d.x1, d.y1];
   if (d.kind === 'sticky') {
-    const nid = B.add(doc, { type: 'sticky', color: stickyColor, x: x - B.STICKY / 2, y: y - B.STICKY / 2, w: B.STICKY, h: B.STICKY, text: '' }, LOCAL);
+    const nid = put({ type: 'sticky', color: stickyColor, x: x - B.STICKY / 2, y: y - B.STICKY / 2, w: B.STICKY, h: B.STICKY, text: '' });
     setTool('select'); selected = nid; render(); startEdit(nid);
   } else if (d.kind === 'text') {
-    const nid = B.add(doc, { type: 'text', x: x - 20, y: y - 30, w: 700, size: 'h2', align: 'left', text: '' }, LOCAL);
+    const nid = put({ type: 'text', x: x - 20, y: y - 30, w: 700, size: 'h2', align: 'left', text: '' });
     setTool('select'); selected = nid; render(); startEdit(nid);
   } else if (d.kind === 'shape') {
     let { x0, y0, x1, y1 } = d;
     const line = shapeKind === 'line' || shapeKind === 'arrow';
     if (Math.hypot(x1 - x0, y1 - y0) < 30) { x0 -= 150; y0 -= 100; x1 = x0 + 300; y1 = line ? y0 : y0 + 200; }
-    const nid = B.add(doc, line ? { type: 'shape', shape: shapeKind, color: ink, x: x0, y: y0, w: x1 - x0, h: y1 - y0, fill: false, s: 8 }
-      : { type: 'shape', shape: shapeKind, color: ink, x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), fill: false, s: 8 }, LOCAL);
+    const nid = put(line ? { type: 'shape', shape: shapeKind, color: ink, x: x0, y: y0, w: x1 - x0, h: y1 - y0, fill: false, s: 8 }
+      : { type: 'shape', shape: shapeKind, color: ink, x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), fill: false, s: 8 });
     setTool('select'); selected = nid; render(); opts();
   }
 }
@@ -460,7 +598,7 @@ function liveBox() {
 }
 function eraseAt(x, y) {
   const reach = 14 / k + 6;
-  const gone = B.read(doc).filter(i => i.type === 'stroke' && touches(i, x, y, reach)).map(i => i.id);
+  const gone = B.read(doc).filter(i => i.type === 'stroke' && may(i) && touches(i, x, y, reach)).map(i => i.id);
   if (gone.length) B.remove(doc, gone, LOCAL);
 }
 
@@ -534,23 +672,31 @@ async function addPicture(file) {
     bmp.close?.();
     const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85)) || await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
     if (!doc || id !== nid) return;
-    const fid = await saveFile(nid, blob);
+    const fid = await files.save(blob);
     const w = Math.min(900, c.width), hh = Math.round(w * c.height / c.width);
     const sc = root.querySelector('.nt-board-scroll');
     const cx = (sc.scrollLeft + sc.clientWidth / 2) / k, cy = (sc.scrollTop + sc.clientHeight / 2) / k;
-    selected = B.add(doc, { type: 'image', file: fid, x: Math.min(B.W - w, Math.max(0, cx - w / 2)), y: Math.min(B.H - hh, Math.max(0, cy - hh / 2)), w, h: hh }, LOCAL);
+    selected = put({ type: 'image', file: fid, x: Math.min(B.W - w, Math.max(0, cx - w / 2)), y: Math.min(B.H - hh, Math.max(0, cy - hh / 2)), w, h: hh });
     setTool('select'); render(); opts();
   } catch { toast(t('That picture couldn’t be added.')); }
 }
 
 async function rename(value) {
   note = await updateNote(id, { title: value.trim() }, { touch: false }) || note;
+  hostui.renamed(note.title);
   document.title = noteName(note) + ' — ' + t('ClassMap Notes');
   root.querySelector('.nt-print-title').textContent = noteName(note);
 }
 
 // ── ⋯ ──
 function menu(anchor) {
+  const print = { label: t('Print'), icon: ICONS.print, run: () => { selected = null; drawSel(); setTimeout(() => window.print(), 60); } };
+  if (guest) { openMenu(anchor, [print, ...(live?.menu?.() || [])], { label: t('Board options') }); return; }
+  if (hostui.isLive()) {
+    openMenu(anchor, [print, { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
+      { sep: true }, { label: t('End live board'), icon: ICONS.close, kind: 'danger', run: () => hostui.endAsk() }], { label: t('Board options') });
+    return;
+  }
   openMenu(anchor, [
     { label: t('Print'), icon: ICONS.print, run: () => { selected = null; drawSel(); setTimeout(() => window.print(), 60); } },
     { label: t('Flip to a page'), icon: ICONS.page, run: flipToPage },
@@ -576,6 +722,7 @@ function menu(anchor) {
 async function flipToPage() {
   const nid = id, d = doc;
   if (d.getXmlFragment(PAGE).length === 0 && !B.boardIsEmpty(d)) {
+    const { fillPage } = await import('./editor.js');      // the page editor isn't needed on the join page
     fillPage(d, B.pageFromBoard(B.read(d)));
   }
   leaving = true;

@@ -62,7 +62,7 @@ test('Settings: grouped as the plan says, found by searching, saved at once', as
   await make(page, [['Groceries', 'list', { total: 2, left: 1 }], ['Sub plan']]);
   await page.locator('.nt-foot-link', { hasText: 'Settings' }).click();
   await expect(page).toHaveURL(/#\/settings$/);
-  await expect(page.locator('.nt-set-group .nt-section-title')).toHaveText(['Home', 'Lists', 'Writing', 'Kinds of note', 'Tidy-up', 'Trash', 'Folders', 'Language and look']);
+  await expect(page.locator('.nt-set-group .nt-section-title')).toHaveText(['Home', 'Lists', 'Writing', 'Kinds of note', 'Boards and live', 'Tidy-up', 'Trash', 'Folders', 'Language and look']);
   // search by name, by a choice, or by another word for it
   await page.locator('.nt-search-input').fill('trash');
   await expect(page.locator('.nt-set-row legend b, .nt-set-row .nt-set-text b')).toHaveText(['When everything on a list is crossed off', 'Empty the trash after']);

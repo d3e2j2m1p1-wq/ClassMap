@@ -31,12 +31,14 @@ export const SETTINGS = [
   { group: 'Kinds of note', name: 'kindPage', label: 'Pages', words: 'pages kinds turn off', type: 'toggle', locked: () => !pref('kindList') && !pref('kindBoard') },
   { group: 'Kinds of note', name: 'kindList', label: 'Lists', words: 'lists kinds turn off', type: 'toggle', locked: () => !pref('kindPage') && !pref('kindBoard') },
   { group: 'Kinds of note', name: 'kindBoard', label: 'Boards', words: 'boards whiteboard kinds turn off', type: 'toggle', locked: () => !pref('kindPage') && !pref('kindList') },
+  { group: 'Boards and live', name: 'liveEdit', label: 'On a live board, guests can', words: 'live board guests edit approval approve share join', options: [OPT('approve', 'Add things, with my approval'), OPT('anyone', 'Edit the board')], hidden: () => !pref('kindBoard') },
+  { group: 'Boards and live', name: 'cursors', label: 'Show where others are pointing', words: 'cursors pointers names live', type: 'toggle', hidden: () => !pref('kindBoard') },
   { group: 'Tidy-up', name: 'tidy', star: true, label: 'Notes you haven’t opened in a while', words: 'tidy archive old clean up automatic', options: [OPT('off', 'Leave them'), OPT('ask', 'Ask me'), OPT('auto', 'Archive them by themselves')] },
   { group: 'Tidy-up', name: 'tidyAfter', label: 'After', words: 'months tidy how long', options: [OPT(1, '1 month'), OPT(3, '3 months'), OPT(6, '6 months')], hidden: () => pref('tidy') === 'off' },
   { group: 'Trash', name: 'trashDays', label: 'Empty the trash after', words: 'trash days delete empty', options: [OPT(1, '1 day'), OPT(7, '7 days'), OPT(30, '30 days')] },
   { group: 'Folders', name: 'folders', label: 'Folders', words: 'folders organize group', type: 'toggle', help: 'One level of folders. They filter the home screen.' },
 ];
-const GROUPS = ['Home', 'Lists', 'Writing', 'Kinds of note', 'Tidy-up', 'Trash', 'Folders'];
+const GROUPS = ['Home', 'Lists', 'Writing', 'Kinds of note', 'Boards and live', 'Tidy-up', 'Trash', 'Folders'];
 
 let root = null, query = '';
 

@@ -10,6 +10,7 @@
 //  Tidy-up    tidy* ('off' | 'ask' | 'auto') · tidyAfter (1 | 3 | 6 months)
 //  Writing    textSize ('small' | 'medium' | 'large') · newKind* ('page' | 'list') · dash (the "- " shortcut)
 //  Kinds      kindPage, kindList, kindBoard (one of them always stays on; boards from N4)
+//  Live       liveEdit ('approve' | 'anyone': what guests on a live board can do, to start with) · cursors
 //  Folders    folders (off: no folders anywhere)
 // ═══════════════════════════════════════════════
 import { TRASH_KEY, TRASH_CHOICES, trashDays } from './days.js';
@@ -35,6 +36,8 @@ export const PREFS = {
   kindList: { def: true, choices: ON_OFF },
   kindBoard: { def: true, choices: ON_OFF },
   folders: { def: false, choices: ON_OFF },
+  liveEdit: { def: 'approve', choices: ['approve', 'anyone'] },
+  cursors: { def: true, choices: ON_OFF },
 };
 const KEY = name => (name === 'trashDays' ? TRASH_KEY : 'cm-notes-' + name);
 

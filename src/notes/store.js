@@ -273,8 +273,9 @@ export async function saveUsual(title, entries) {
 export const getUsual = title => key(title) ? tx(['usual'], 'readonly', t => req(t.objectStore('usual').get(key(title)))) : Promise.resolve(undefined);
 
 // ── files (pictures in pages) ──
-export async function saveFile(note, blob) {
-  const f = { id: newId() + newId().slice(0, 4), note, blob, type: blob.type || 'application/octet-stream', at: Date.now() };
+// (id: kept as it is, for a picture that came from a live board's guest)
+export async function saveFile(note, blob, id) {
+  const f = { id: typeof id === 'string' && /^[a-z0-9]{6,40}$/.test(id) ? id : newId() + newId().slice(0, 4), note, blob, type: blob.type || 'application/octet-stream', at: Date.now() };
   await tx(['files'], 'readwrite', t => { t.objectStore('files').put(f); });
   return f.id;
 }

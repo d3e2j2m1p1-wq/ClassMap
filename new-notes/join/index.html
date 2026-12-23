@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join a live board — ClassMap</title>
+<!-- The join page for the new ClassMap Notes' live boards: a guest types the code (or scans the
+     QR code, which brings the code after #) and their name. No app and no account. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E8A9E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notes">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/favicon-48.png" sizes="48x48">
+<link rel="icon" href="/icons/favicon-96.png" sizes="96x96">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<script>
+// light or dark, and the colour theme from "Make it yours", before anything draws
+try {
+  if (localStorage.getItem('classmap_theme') !== 'dark') document.documentElement.className = 'pre-light';
+  var th = localStorage.getItem('cm-site-theme');
+  if (/^(studio|dusk|grove)$/.test(th)) document.documentElement.dataset.theme = th;
+} catch (e) { document.documentElement.className = 'pre-light'; }
+</script>
+<link rel="stylesheet" href="/src/site/orbit.css"><!-- the loader: styled from the first frame, before the app's code -->
+</head>
+<body class="nt-body">
+<!-- starting: the ClassMap loader, only if starting takes a moment (src/site/orbit.css; taken down by bootDone()) -->
+<div id="cmBoot" class="cm-boot" role="status" data-no-i18n style="position:fixed;inset:0;opacity:0;pointer-events:none"><span class="cm-orbit cm-orbit-lg" aria-hidden="true"></span><span class="cm-orbit-sr">Loading</span></div>
+<script>try { if (localStorage.getItem('cm-lang') === 'es') document.querySelector('#cmBoot .cm-orbit-sr').textContent = 'Cargando'; } catch (e) {}</script>
+
+<header class="nt-top">
+  <a class="nt-brand" href="/" aria-label="ClassMap home"><img src="/art/wren.webp" width="804" height="728" alt=""><span>ClassMap</span><em>Notes</em></a>
+  <span class="nt-offline" role="status" hidden></span>
+  <div class="nt-top-spacer"></div>
+  <button class="theme-switch" id="themeBtn" title="Light / dark — tap, or drag the lens" aria-label="Dark mode"></button>
+</header>
+
+<main id="join" class="nt-main nt-join"></main>
+
+<noscript><p style="padding:24px;font-family:system-ui">Live boards need JavaScript to run.</p></noscript>
+<script type="module" src="/src/notes/join.js"></script>
+</body>
+</html>

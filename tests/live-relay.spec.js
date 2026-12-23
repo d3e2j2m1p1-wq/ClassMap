@@ -160,7 +160,7 @@ test('live room for a class: the host asks for up to 40 people; never more', asy
   const many = [];
   for (let i = 0; i < 40; i++) many.push(connect(code2, 'guest', newId()));
   const opened = await Promise.all(many.map(g => g.open));
-  await new Promise(r => setTimeout(r, 500));
-  expect(opened.filter(Boolean).length - many.filter(g => g.closed === 4008).length).toBe(39);
+  // the one past the limit is closed a moment after it opened (later on a busy machine): wait for it
+  await expect.poll(() => opened.filter(Boolean).length - many.filter(g => g.closed === 4008).length, { timeout: 10000 }).toBe(39);
   [big, ...many].forEach(c => { try { c.ws.close(1000); } catch {} });
 });

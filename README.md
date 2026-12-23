@@ -25,6 +25,7 @@ npm run preview             # serve dist/ locally to check the build
 | `/guides/` | `guides/index.html` | seating chart guides (one folder per guide) |
 | `/privacy/` | `privacy/index.html` | privacy policy |
 | `/new-notes/` | `new-notes/index.html` | the new Notes, being built (not listed; takes over `/notes` later). Code in `src/notes/`, notes in `NOTES-N0.md` |
+| `/new-notes/join/` | `new-notes/join/index.html` | where guests join the new Notes' live boards, with a code or QR code (`src/notes/join.js`, `src/notes/live/`). Notes in `NOTES-N5.md` |
 
 `public/` (copied as-is): `manifest.json` (installable app, opens `/app/`), `icons/`, `sw.js`.
 
