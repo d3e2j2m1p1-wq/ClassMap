@@ -23,6 +23,7 @@ import { initThemeSwitch } from '../ui/themeSwitch.js';
 import * as store from './store.js';
 import { startDrive, driveReady, sync as driveSync } from './drive.js';
 import { keepCopies } from './connect.js';
+import { firstOpen, lookForOld } from './moveover.js';
 import { openDB, changes, purgeTrash, flushAll, persist } from './store.js';
 import { initViews, route, refresh } from './views.js';
 import { pref, setupDone } from './prefs.js';
@@ -87,6 +88,8 @@ async function start() {
   keepOffline();
   keepCopies();      // the readable copies the other ClassMap apps grab from (connect.js)
   startDrive();      // a copy in Google Drive, when it's turned on (drive.js)
+  // the old Notes' notes on this device come over the first time (moveover.js)
+  lookForOld().then(any => { if (any) firstOpen({ toast, t, go: () => { location.hash = '#/'; } }); });
 
   // tidy-up, "Automatic": notes not opened for months go to the archive when Notes opens
   if (pref('tidy') === 'auto') {

@@ -6,6 +6,8 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import JSZip from 'jszip';
 
+test.describe.configure({ timeout: 60_000 });   // long tests, several screens each
+
 const PNG = fs.readFileSync(new URL('./fixtures/sunset.png', import.meta.url));
 
 async function prep(page, { lang = 'en' } = {}) {

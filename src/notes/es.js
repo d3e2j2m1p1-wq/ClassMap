@@ -572,4 +572,16 @@ export default {
   'Merges a backup into the notes here. Nothing here is lost.': 'Combina una copia de seguridad con las notas de aquí. No se pierde nada de lo que hay aquí.',
   'Export': 'Exportar',
   'Choose a file': 'Elegir un archivo',
+
+  // moving over (N7)
+  'Bringing in your notes from the old Notes…': 'Trayendo tus notas de las Notas anteriores…',
+  'Brought in 1 note from the old Notes.': 'Se trajo 1 nota de las Notas anteriores.',
+  'Brought in {} notes from the old Notes.': 'Se trajeron {} notas de las Notas anteriores.',
+  'See them': 'Verlas',
+  'Couldn’t bring in the old notes. Try again from Settings → Saving.': 'No se pudieron traer las notas anteriores. Inténtalo de nuevo desde Ajustes → Guardar.',
+  'Bring in notes from the old Notes': 'Traer notas de las Notas anteriores',
+  'old notes affine move import bring notebooks': 'notas anteriores affine mover importar traer cuadernos',
+  'The notes the old Notes kept in this browser, written since they last came over. They stay there too.': 'Las notas que las Notas anteriores guardaron en este navegador, escritas desde la última vez que se trajeron. También se quedan allí.',
+  'Bring them in': 'Traerlas',
+  'Everything from the old Notes is already here.': 'Todo lo de las Notas anteriores ya está aquí.',
 };

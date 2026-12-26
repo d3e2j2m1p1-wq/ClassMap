@@ -13,6 +13,7 @@ import { pref, setPref, markSetupDone, folderNames, setFolderNames } from './pre
 import { listNotes, updateNote } from './store.js';
 import { norm } from './list.js';
 import { driveReady, turnOn, turnOff, sync } from './drive.js';
+import { hasOld } from './moveover.js';
 
 // group, setting, label, the choices (or a switch), other words to find it by; * = in the setup
 const OPT = (value, label) => ({ value, label });
@@ -40,6 +41,7 @@ export const SETTINGS = [
   { group: 'Folders', name: 'folders', label: 'Folders', words: 'folders organize group', type: 'toggle', help: 'One level of folders. They filter the home screen.' },
   { group: 'Saving', name: 'drive', label: 'Keep a copy in Google Drive', words: 'drive google sync backup cloud devices', type: 'toggle', help: 'Your notes in your own Drive, kept up to date, and on every device where you turn this on.', hidden: () => !driveReady() },
   { group: 'Saving', name: 'export', label: 'Export everything', words: 'export backup download zip markdown copy save', type: 'action', help: 'One .zip file: every note, its pictures, and the pages as Markdown to read anywhere.' },
+  { group: 'Saving', name: 'oldnotes', label: 'Bring in notes from the old Notes', words: 'old notes affine move import bring notebooks', type: 'action', help: 'The notes the old Notes kept in this browser, written since they last came over. They stay there too.', hidden: () => !hasOld() },
   { group: 'Saving', name: 'import', label: 'Bring back a backup', words: 'import restore backup zip upload', type: 'action', help: 'Merges a backup into the notes here. Nothing here is lost.' },
 ];
 const GROUPS = ['Home', 'Lists', 'Writing', 'Kinds of note', 'Boards and live', 'Tidy-up', 'Trash', 'Folders', 'Saving'];
@@ -91,7 +93,7 @@ async function draw() {
 
 function row(s) {
   if (s.type === 'action') return `<div class="nt-set-row nt-set-action"><span class="nt-set-text"><b>${esc(t(s.label))}</b>${s.help ? `<small>${esc(t(s.help))}</small>` : ''}</span>
-    <button type="button" class="nt-btn nt-btn-ghost" data-act="${s.name}" data-focus-key="${s.name}">${esc(t(s.name === 'export' ? 'Export' : 'Choose a file'))}</button></div>`;
+    <button type="button" class="nt-btn nt-btn-ghost" data-act="${s.name}" data-focus-key="${s.name}">${esc(t(s.name === 'export' ? 'Export' : s.name === 'oldnotes' ? 'Bring them in' : 'Choose a file'))}</button></div>`;
   const v = pref(s.name), id = 'nt-set-' + s.name;
   if (s.type === 'toggle') {
     const locked = s.locked?.() && v;
@@ -140,6 +142,7 @@ async function click(e) {
   if (!b) return;
   if (b.dataset.act === 'export') { exportNow(b); return; }
   if (b.dataset.act === 'import') { importNow(); return; }
+  if (b.dataset.act === 'oldnotes') { bringOld(b); return; }
   const f = b.closest('[data-folder]')?.dataset.folder;
   if (b.matches('.nt-folder-new')) {
     const name = await askText({ title: t('New folder'), label: t('Folder name'), ok: t('Make it') });
@@ -223,4 +226,16 @@ function importNow() {
   });
   document.body.append(input);
   input.click();
+}
+async function bringOld(b) {
+  b.disabled = true;
+  toast(t('Bringing in your notes from the old Notes…'), { ms: 60000 });
+  try {
+    const { moveOver } = await import('./moveover.js');
+    const r = await moveOver();
+    const n = r.pages + r.boards;
+    toast(!n ? t('Everything from the old Notes is already here.') : n === 1 ? t('Brought in 1 note from the old Notes.') : t('Brought in {} notes from the old Notes.', n));
+    if (n && pref('drive')) sync();
+  } catch { toast(t('Couldn’t bring in the old notes. Try again from Settings → Saving.')); }
+  finally { b.disabled = false; }
 }
