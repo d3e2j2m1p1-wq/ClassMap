@@ -19,6 +19,7 @@ import { getNote, updateNote, openDoc, createNote, trashNote, restoreNote, delet
 import { noteName } from './names.js';
 import { pref, setPref } from './prefs.js';
 import * as L from './list.js';
+import { grabIntoList, sendToSlides } from './connect.js';
 
 const FINISH_AFTER = 1600;   // ms between the last cross-off and the list going to the trash
 const LONG_PRESS = 550;
@@ -439,6 +440,8 @@ function menu(anchor) {
     } }] : []),
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { label: t('Print'), icon: ICONS.print, run: () => setTimeout(() => window.print(), 50) },
+    { label: t('Add names from ClassMap…'), icon: ICONS.grab, run: () => { const d = doc; if (d) grabIntoList(d); } },
+    ...(all.length ? [{ label: t('Send to Slides'), icon: ICONS.send, run: () => sendToSlides(note) }] : []),
     { sep: true },
     { label: t('Move to the trash'), icon: ICONS.trash, kind: 'danger', run: async () => {
       const nid = id, name = noteName(note);

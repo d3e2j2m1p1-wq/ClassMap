@@ -25,6 +25,12 @@
 //
 //  The trash: a deleted note gets trashedAt and stays for trashDays() days (days.js); then
 //  purgeTrash() deletes it for good. deleteForever() only ever deletes a note that is in the trash.
+//
+//  For Drive saving and backups (N6, merge.js): allNotes(), noteState(id) (the whole document as one
+//  update), mergeNote(record, update) (another copy of a note, merged in: Yjs merges the writing, and
+//  the record's newer choices win), fileList(), and gone(): the notes deleted for good on this device
+//  (so another copy doesn't bring them back). metaAt: when the name, pin, folder, archive, trash or
+//  kind last changed (the record's own changes, apart from the writing).
 // ═══════════════════════════════════════════════
 import * as Y from 'yjs';
 import { trashDays, isExpired } from './days.js';
@@ -35,6 +41,9 @@ export const KINDS = ['page', 'list', 'board'];
 const COMPACT_AT = 80;        // updates waiting before a note is folded into its saved document
 
 const LOAD = Symbol('load'), REMOTE = Symbol('remote');
+// the parts of a note's record a person changes (merging two copies: the newer of these wins)
+export const META = ['title', 'pinned', 'trashedAt', 'archivedAt', 'folder', 'kind'];
+const GONE_KEY = 'cm-notes-gone', GONE_DAYS = 180;
 export const changes = new EventTarget();        // 'change': a note was made, changed, trashed or deleted
 const changed = id => changes.dispatchEvent(new CustomEvent('change', { detail: { id } }));
 
@@ -114,6 +123,7 @@ export async function updateNote(id, patch, { touch = true } = {}) {
     const { id: _ignored, ...rest } = patch;
     Object.assign(n, rest);
     if (touch) n.updatedAt = Date.now();
+    if (META.some(k => k in rest)) n.metaAt = Date.now();
     s.put(n);
     return n;
   });
@@ -138,8 +148,80 @@ export async function deleteForever(id) {
     for (const k of await req(t.objectStore('files').index('note').getAllKeys(id))) t.objectStore('files').delete(k);
     return true;
   });
-  if (gone) { drop(id); changed(id); tell({ type: 'changed', id }); }
+  if (gone) { drop(id); markGone(id); changed(id); tell({ type: 'changed', id }); }
   return gone;
+}
+
+// ── notes deleted for good on this device: { id: when } (kept for half a year) ──
+export function gone() {
+  try {
+    const v = JSON.parse(localStorage.getItem(GONE_KEY) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+export function markGone(id, at = Date.now()) {
+  const g = gone(), cut = Date.now() - GONE_DAYS * 864e5;
+  g[id] = Math.max(at, g[id] || 0);
+  for (const k of Object.keys(g)) if (g[k] < cut) delete g[k];
+  try { localStorage.setItem(GONE_KEY, JSON.stringify(g)); } catch { /* full or private */ }
+}
+
+// ── whole notes, for Drive saving and backups (merge.js) ──
+export const allNotes = () => tx(['notes'], 'readonly', t => req(t.objectStore('notes').getAll()));
+// The note's whole document as one Yjs update (with changes not saved yet, if it's open)
+export async function noteState(id) {
+  const e = open.get(id);
+  if (e) return Y.encodeStateAsUpdate(e.doc);
+  const { snap, ups } = await tx(['docs', 'updates'], 'readonly', async t => ({ snap: await req(t.objectStore('docs').get(id)), ups: await req(t.objectStore('updates').index('note').getAll(id)) }));
+  const parts = [snap?.state, ...ups.map(u => u.u)].filter(Boolean);
+  if (!parts.length) { const d = new Y.Doc(); const u = Y.encodeStateAsUpdate(d); d.destroy(); return u; }
+  return parts.length === 1 ? parts[0] : Y.mergeUpdates(parts);
+}
+// Another copy of a note (from Drive or a backup), merged into this device's.
+// Returns 'new' | 'changed' | 'same'.
+export async function mergeNote(rec, update) {
+  if (!rec?.id || !KINDS.includes(rec.kind)) return 'same';
+  const local = await getNote(rec.id);
+  if (!local) {
+    const note = { trashedAt: 0, pinned: false, ...rec };
+    await tx(['notes', 'docs'], 'readwrite', t => {
+      t.objectStore('notes').put(note);
+      t.objectStore('docs').put({ id: note.id, state: update, at: Date.now() });
+    });
+    changed(note.id); tell({ type: 'changed', id: note.id });
+    return 'new';
+  }
+  let what = 'same';
+  // the writing: only what this device doesn't have yet
+  const diff = Y.diffUpdate(update, Y.encodeStateVectorFromUpdate(await noteState(rec.id)));
+  const empty = (() => { const d = new Y.Doc(); const u = Y.encodeStateAsUpdate(d); d.destroy(); return u.length; })();
+  if (diff.length > empty) {
+    await tx(['updates'], 'readwrite', t => { t.objectStore('updates').add({ note: rec.id, u: diff, at: Date.now() }); });
+    const e = open.get(rec.id);
+    if (e) Y.applyUpdate(e.doc, diff, REMOTE);
+    tell({ type: 'update', id: rec.id, u: diff });
+    what = 'changed';
+  }
+  // the record: the newer choices win; the newest change to the writing counts
+  const patch = {};
+  if ((rec.metaAt || 0) > (local.metaAt || 0)) {
+    for (const k of META) if (k in rec && JSON.stringify(rec[k]) !== JSON.stringify(local[k])) patch[k] = rec[k];
+    patch.metaAt = rec.metaAt;
+  }
+  if ((rec.updatedAt || 0) > (local.updatedAt || 0)) patch.updatedAt = rec.updatedAt;
+  if (Object.keys(patch).length) {
+    await tx(['notes'], 'readwrite', async t => { const s2 = t.objectStore('notes'), n = await req(s2.get(rec.id)); if (n) s2.put({ ...n, ...patch }); });
+    what = 'changed';
+  }
+  if (what !== 'same') { changed(rec.id); tell({ type: 'changed', id: rec.id }); }
+  return what;
+}
+// Deletes a note for good wherever it is (another device deleted it for good)
+export async function forget(id) {
+  const n = await getNote(id);
+  if (!n) return false;
+  if (!n.trashedAt) await updateNote(id, { trashedAt: Date.now() }, { touch: false });
+  return deleteForever(id);
 }
 
 export async function emptyTrash() {
@@ -280,6 +362,16 @@ export async function saveFile(note, blob, id) {
   return f.id;
 }
 export const getFile = id => tx(['files'], 'readonly', t => req(t.objectStore('files').get(id)));
+// Every picture's id and note, without the pictures themselves
+export const fileList = () => tx(['files'], 'readonly', async t => {
+  const out = [];
+  await new Promise((res, rej) => {
+    const c = t.objectStore('files').index('note').openKeyCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) { res(); return; } out.push({ id: cur.primaryKey, note: cur.key }); cur.continue(); };
+    c.onerror = () => rej(c.error);
+  });
+  return out;
+});
 const urls = new Map();
 // A URL a picture can be shown from (made once per file, kept while Notes is open)
 export async function fileURL(id) {

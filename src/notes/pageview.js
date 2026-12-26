@@ -19,6 +19,7 @@ import { pageSummary, pageIsEmpty, checklistItems } from './page.js';
 import { pref } from './prefs.js';
 import * as L from './list.js';
 import * as B from './board.js';
+import { grabIntoPage, sendToSlides } from './connect.js';
 
 const MAX_SIDE = 1800;
 let root = null, id = null, note = null, h = null, doc = null, editor = null;
@@ -37,6 +38,7 @@ export async function show(el, noteId, { fresh = false } = {}) {
   editor = createEditor(root.querySelector('.nt-page-body'), doc, {
     placeholder: t('Start writing, or type / for headings, checklists, tables and pictures'),
     onPicture: files => (files?.length ? addPictures(files) : root.querySelector('.nt-file').click()),
+    onGrab: () => grabIntoPage(editor, id),
     onChange: () => { clearTimeout(summaryTimer); const d = doc, nid = id; summaryTimer = setTimeout(() => { summaryTimer = 0; saveSummary(nid, d); }, 400); },
     onSelection: tools,
   });
@@ -245,6 +247,8 @@ function menu(anchor) {
   openMenu(anchor, [
     { label: t('Print'), icon: ICONS.print, run: () => { editor?.commands.blur(); setTimeout(() => window.print(), 50); } },
     ...(pref('kindBoard') ? [{ label: t('Flip to a board'), icon: ICONS.board, run: flipToBoard }] : []),
+    { label: t('Add from ClassMap…'), icon: ICONS.grab, run: () => grabIntoPage(editor, id) },
+    { label: t('Send to Slides'), icon: ICONS.send, run: () => sendToSlides(note) },
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { sep: true },
     { label: t('Move to the trash'), icon: ICONS.trash, kind: 'danger', run: async () => {

@@ -24,8 +24,8 @@ const S = {
     reconnectNote: 'The connection to Google ended. Sign in again to keep syncing.',
     errorNote: 'The last sync didn\'t work. Your changes are safe on this device.',
     waitingNote: 'Something was changed on two devices. Sync now to choose what to keep.',
-    turnOn: { classes: 'Save Seating charts to Drive', library: 'Sync Library with Drive', decks: '' },
-    notOn: { classes: 'Seating charts isn\'t saving to Drive yet.', library: 'Library isn\'t syncing with Drive yet.', decks: 'Save a deck to Drive, or open one, from Share and Open.' },
+    turnOn: { classes: 'Save Seating charts to Drive', library: 'Sync Library with Drive', decks: '', notes: 'Save Notes to Drive' },
+    notOn: { classes: 'Seating charts isn\'t saving to Drive yet.', library: 'Library isn\'t syncing with Drive yet.', decks: 'Save a deck to Drive, or open one, from Share and Open.', notes: 'Notes isn\'t saving to Drive yet.' },
   },
   es: {
     off: 'Conectar Drive', connected: 'Conectado', synced: 'Sincronizado', up: 'Subiendo…', down: 'Descargando…', checking: 'Comprobando…',
@@ -38,8 +38,8 @@ const S = {
     reconnectNote: 'La conexión con Google terminó. Vuelve a iniciar sesión para seguir sincronizando.',
     errorNote: 'La última sincronización no funcionó. Tus cambios están a salvo en este dispositivo.',
     waitingNote: 'Algo cambió en dos dispositivos. Sincroniza ahora para elegir qué guardar.',
-    turnOn: { classes: 'Guardar Mapas de asientos en Drive', library: 'Sincronizar Biblioteca con Drive', decks: '' },
-    notOn: { classes: 'Mapas de asientos aún no se guarda en Drive.', library: 'Biblioteca aún no se sincroniza con Drive.', decks: 'Guarda una presentación en Drive, o abre una, desde Compartir y Abrir.' },
+    turnOn: { classes: 'Guardar Mapas de asientos en Drive', library: 'Sincronizar Biblioteca con Drive', decks: '', notes: 'Guardar Notas en Drive' },
+    notOn: { classes: 'Mapas de asientos aún no se guarda en Drive.', library: 'Biblioteca aún no se sincroniza con Drive.', decks: 'Guarda una presentación en Drive, o abre una, desde Compartir y Abrir.', notes: 'Notas aún no se guarda en Drive.' },
   },
 };
 const lang = () => { const l = document.documentElement.lang || ''; return /^es/i.test(l) ? 'es' : 'en'; };

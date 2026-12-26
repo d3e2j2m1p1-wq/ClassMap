@@ -480,6 +480,10 @@ body:not(.light) .nt-board-screen { --b-ink: #F6EFDF; }
 .nt-join-lang { align-self: flex-start; }
 body[data-screen="join"] .nt-main { padding-top: 16px; }
 
+/* Settings → Saving: a button beside what it does (N6) */
+.nt-set-action { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.nt-set-action .nt-set-text { flex: 1 1 240px; }
+
 @media (min-width: 1000px) {
   body.nt-live-open[data-screen="board"] .nt-main { padding-right: 386px; }
 }

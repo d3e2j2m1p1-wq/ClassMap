@@ -21,6 +21,8 @@ import { $, ICONS, toast } from './ui.js';
 import { mountAppBar } from '../site/appbar.js';
 import { initThemeSwitch } from '../ui/themeSwitch.js';
 import * as store from './store.js';
+import { startDrive, driveReady, sync as driveSync } from './drive.js';
+import { keepCopies } from './connect.js';
 import { openDB, changes, purgeTrash, flushAll, persist } from './store.js';
 import { initViews, route, refresh } from './views.js';
 import { pref, setupDone } from './prefs.js';
@@ -43,7 +45,7 @@ $('#themeBtn').title = t('Light / dark — tap, or drag the lens');
 $('#themeBtn').setAttribute('aria-label', t('Dark mode'));
 $('.nt-offline').innerHTML = `${ICONS.offline}<span>${t('Offline')}</span>`;
 $('.nt-offline').title = t('No internet. Everything still works and is saved on this device.');
-mountAppBar($('.nt-appbar'), { app: 'notes' });   // the shared app bar: the apps, the language (reloads), Recent
+mountAppBar($('.nt-appbar'), { app: 'notes', drive: driveReady() });   // the shared app bar: the apps, the language (reloads), Recent
 initThemeSwitch();
 
 // text size (Settings → Writing), and a redraw when a setting changes
@@ -83,6 +85,8 @@ async function start() {
 
   persist();
   keepOffline();
+  keepCopies();      // the readable copies the other ClassMap apps grab from (connect.js)
+  startDrive();      // a copy in Google Drive, when it's turned on (drive.js)
 
   // tidy-up, "Automatic": notes not opened for months go to the archive when Notes opens
   if (pref('tidy') === 'auto') {
@@ -99,4 +103,4 @@ async function start() {
 }
 
 // for the tests (and anyone curious in the console): the store, the trash rules and the words
-window.__notes = { ...store, days, t, toast };
+window.__notes = { ...store, days, t, toast, driveSync };

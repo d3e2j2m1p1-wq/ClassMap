@@ -12,6 +12,7 @@ import { esc, ICONS, toast, askText, openDialog } from './ui.js';
 import { pref, setPref, markSetupDone, folderNames, setFolderNames } from './prefs.js';
 import { listNotes, updateNote } from './store.js';
 import { norm } from './list.js';
+import { driveReady, turnOn, turnOff, sync } from './drive.js';
 
 // group, setting, label, the choices (or a switch), other words to find it by; * = in the setup
 const OPT = (value, label) => ({ value, label });
@@ -37,8 +38,11 @@ export const SETTINGS = [
   { group: 'Tidy-up', name: 'tidyAfter', label: 'After', words: 'months tidy how long', options: [OPT(1, '1 month'), OPT(3, '3 months'), OPT(6, '6 months')], hidden: () => pref('tidy') === 'off' },
   { group: 'Trash', name: 'trashDays', label: 'Empty the trash after', words: 'trash days delete empty', options: [OPT(1, '1 day'), OPT(7, '7 days'), OPT(30, '30 days')] },
   { group: 'Folders', name: 'folders', label: 'Folders', words: 'folders organize group', type: 'toggle', help: 'One level of folders. They filter the home screen.' },
+  { group: 'Saving', name: 'drive', label: 'Keep a copy in Google Drive', words: 'drive google sync backup cloud devices', type: 'toggle', help: 'Your notes in your own Drive, kept up to date, and on every device where you turn this on.', hidden: () => !driveReady() },
+  { group: 'Saving', name: 'export', label: 'Export everything', words: 'export backup download zip markdown copy save', type: 'action', help: 'One .zip file: every note, its pictures, and the pages as Markdown to read anywhere.' },
+  { group: 'Saving', name: 'import', label: 'Bring back a backup', words: 'import restore backup zip upload', type: 'action', help: 'Merges a backup into the notes here. Nothing here is lost.' },
 ];
-const GROUPS = ['Home', 'Lists', 'Writing', 'Kinds of note', 'Boards and live', 'Tidy-up', 'Trash', 'Folders'];
+const GROUPS = ['Home', 'Lists', 'Writing', 'Kinds of note', 'Boards and live', 'Tidy-up', 'Trash', 'Folders', 'Saving'];
 
 let root = null, query = '';
 
@@ -86,6 +90,8 @@ async function draw() {
 }
 
 function row(s) {
+  if (s.type === 'action') return `<div class="nt-set-row nt-set-action"><span class="nt-set-text"><b>${esc(t(s.label))}</b>${s.help ? `<small>${esc(t(s.help))}</small>` : ''}</span>
+    <button type="button" class="nt-btn nt-btn-ghost" data-act="${s.name}" data-focus-key="${s.name}">${esc(t(s.name === 'export' ? 'Export' : 'Choose a file'))}</button></div>`;
   const v = pref(s.name), id = 'nt-set-' + s.name;
   if (s.type === 'toggle') {
     const locked = s.locked?.() && v;
@@ -118,6 +124,13 @@ function change(e) {
   const s = SETTINGS.find(x => x.name === el.dataset.pref);
   let v = el.type === 'checkbox' ? el.checked : el.value;
   if (s.options) v = s.options.find(o => String(o.value) === v)?.value;
+  // Drive: turning it on asks Google first (from this tap)
+  if (s.name === 'drive') {
+    if (!v) { turnOff(); draw(); return; }
+    el.checked = false;
+    turnOn().then(ok => { if (ok) toast(t('Your notes are in Google Drive now.')); else if (!pref('drive')) toast(t('Google Drive didn’t connect. Try again.')); draw(); });
+    return;
+  }
   if (!setPref(s.name, v)) { toast(t('That can’t be changed right now.')); }
   draw();
 }
@@ -125,6 +138,8 @@ function change(e) {
 async function click(e) {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.act === 'export') { exportNow(b); return; }
+  if (b.dataset.act === 'import') { importNow(); return; }
   const f = b.closest('[data-folder]')?.dataset.folder;
   if (b.matches('.nt-folder-new')) {
     const name = await askText({ title: t('New folder'), label: t('Folder name'), ok: t('Make it') });
@@ -171,4 +186,41 @@ export function openSetup() {
   document.addEventListener('keydown', key, true);
   document.body.append(wrap);
   wrap.querySelector('input:checked')?.focus();
+}
+
+// ── Saving: a backup out, a backup in ──
+async function exportNow(b) {
+  b.disabled = true;
+  toast(t('Getting your notes ready…'), { ms: 20000 });
+  try {
+    const { exportAll, backupName } = await import('./backup.js');
+    const blob = await exportAll();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = backupName();
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(t('Saved {}', a.download));
+  } catch { toast(t('Couldn’t make the backup. Try again.')); }
+  finally { b.disabled = false; }
+}
+function importNow() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.zip,.json,application/zip,application/json';
+  input.className = 'nt-import-file';
+  input.hidden = true;
+  input.addEventListener('change', async () => {
+    const f = input.files?.[0];
+    input.remove();
+    if (!f) return;
+    try {
+      const { importBackup } = await import('./backup.js');
+      const r = await importBackup(f);
+      toast(r.added || r.changed ? t('Brought back: {} new, {} updated', r.added, r.changed) : t('Everything in that backup is already here.'));
+      if (pref('drive')) sync();
+    } catch { toast(t('That isn’t a ClassMap Notes backup.')); }
+  });
+  document.body.append(input);
+  input.click();
 }

@@ -58,6 +58,7 @@ test('home: start a list from the bar, find it again by name or by what is on it
   await bar(page).press('Enter');
   await expect(page.locator('.nt-check')).toHaveCount(2);
   await page.locator('.nt-back').click();
+  await expect(page.locator('.nt-sec-lists .nt-card')).toHaveCount(1);    // home is up (the list had the same typing box)
   await bar(page).fill('zzz');
   await expect(page.locator('.nt-empty')).toContainText('Nothing matches “zzz”');
   await bar(page).press('Escape');

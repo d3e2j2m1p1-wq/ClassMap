@@ -12,6 +12,7 @@
 //  Kinds      kindPage, kindList, kindBoard (one of them always stays on; boards from N4)
 //  Live       liveEdit ('approve' | 'anyone': what guests on a live board can do, to start with) · cursors
 //  Folders    folders (off: no folders anywhere)
+//  Saving     drive (a copy in Google Drive; drive.js)
 // ═══════════════════════════════════════════════
 import { TRASH_KEY, TRASH_CHOICES, trashDays } from './days.js';
 
@@ -38,6 +39,7 @@ export const PREFS = {
   folders: { def: false, choices: ON_OFF },
   liveEdit: { def: 'approve', choices: ['approve', 'anyone'] },
   cursors: { def: true, choices: ON_OFF },
+  drive: { def: false, choices: ON_OFF },
 };
 const KEY = name => (name === 'trashDays' ? TRASH_KEY : 'cm-notes-' + name);
 

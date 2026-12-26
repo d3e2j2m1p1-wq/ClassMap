@@ -5,7 +5,8 @@
 //
 //    listItems(app)          → items: { app, kind, id, title, at, … }
 //        seating: kind 'list' (a list and its people) and 'chart' (a seating chart)
-//        notes:   kind 'page' (from the readable copy Notes keeps of each page; see below)
+//        notes:   kind 'page' (from the readable copy Notes keeps of each page; see below; the new
+//                 Notes at /new-notes/ writes its pages and lists there too, keys 'nn/<id>')
 //        slides:  kind 'deck'      library: kind 'book'      pixel: kind 'art'
 //    itemThumb(item)         → a picture address for the item, or '' (decks: the host draws them)
 //    toParcel(item, as)      → what another app receives:
@@ -17,7 +18,7 @@
 //          items as Slides reads pasted text: { kind: 'h1'|'h2'|'h3'|'p'|'li'|'table', text, level, ordered, rows }
 //    sendTo('slides' | 'notes', makeParcel)   opens that app in a new tab and leaves the parcel for it
 //    takeParcel({ to })                       (in that app) picks up what was left for it, once
-//    Recent: noteRecent(), listRecent(), forgetRecent(), clearRecent(), recentHref()
+//    Recent: noteRecent(), listRecent(), renameRecent(), forgetRecent(), clearRecent(), recentHref()
 //
 //  Each app's data is read with that app's own storage code (loaded only when needed), so a
 //  database is always opened and upgraded the way its app expects.
@@ -278,9 +279,15 @@ export function noteRecent({ app, kind, id, title }) {
   writeRecent([{ app, kind, id: String(id), title: String(title || '').slice(0, 120), at: Date.now() }, ...readRecent().filter(r => `${r.app}:${r.kind}:${r.id}` !== key)].slice(0, MAX));
 }
 export const listRecent = () => readRecent().filter(r => recentHref(r));
+// A new name for something already in Recent, where it is in the list
+export function renameRecent(app, id, title) {
+  const list = readRecent(), r = list.find(x => x.app === app && x.id === String(id));
+  if (r && r.title !== String(title || '').slice(0, 120)) { r.title = String(title || '').slice(0, 120); writeRecent(list); }
+}
 export function forgetRecent(app, id) { writeRecent(readRecent().filter(r => !(r.app === app && r.id === String(id)))); }
 export const clearRecent = () => writeRecent([]);
 export function recentHref(r) {
+  if (r.app === 'notes' && r.kind === 'new') return /^[a-z0-9]+$/.test(String(r.id)) ? '/new-notes/#/open/' + r.id : '';   // the new Notes (until it takes over /notes in N8)
   if (r.app === 'notes' && r.kind === 'page') { const [ws, page] = String(r.id).split('/'); return ws && page ? `/notes/workspace/${encodeURIComponent(ws)}/${encodeURIComponent(page)}` : ''; }
   const id = encodeURIComponent(r.id);
   return { 'seating:chart': '/app/#chart=' + id, 'slides:deck': '/slides/#/deck/' + id, 'library:book': '/library/#book=' + id, 'pixel:art': '/pixel/#/art/' + id }[`${r.app}:${r.kind}`] || '';

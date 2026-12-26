@@ -65,15 +65,16 @@ export const BLOCKS = [
   { key: 'numbers', label: 'Numbered list', words: 'numbers numbered list ol', run: c => c.toggleOrderedList() },
   { key: 'table', label: 'Table', words: 'table grid rows columns', run: c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { key: 'picture', label: 'Picture', words: 'picture image photo', run: null },
+  { key: 'grab', label: 'From ClassMap…', words: 'classmap seating chart class list names deck slides book library pixel grab', run: null },
   { key: 'quote', label: 'Quote', words: 'quote blockquote', run: c => c.toggleBlockquote() },
   { key: 'divider', label: 'Divider', words: 'divider line rule hr', run: c => c.setHorizontalRule() },
 ];
 
 const SlashMenu = Extension.create({
   name: 'slashMenu',
-  addOptions() { return { pickPicture: () => {} }; },
+  addOptions() { return { pickPicture: () => {}, grab: () => {} }; },
   addProseMirrorPlugins() {
-    const pickPicture = this.options.pickPicture;
+    const pickPicture = this.options.pickPicture, grab = this.options.grab;
     return [Suggestion({
       editor: this.editor,
       char: '/',
@@ -85,6 +86,7 @@ const SlashMenu = Extension.create({
       command: ({ editor, range, props }) => {
         const chain = editor.chain().focus().deleteRange(range);
         if (props.key === 'picture') { chain.run(); pickPicture(); return; }
+        if (props.key === 'grab') { chain.run(); grab(); return; }
         props.run(chain).run();
       },
       render: slashView,
@@ -153,14 +155,14 @@ export function fillPage(doc, json) {
   prosemirrorJSONToYXmlFragment(getSchema(blocks()), json, doc.getXmlFragment(FIELD));
 }
 
-export function createEditor(mount, doc, { placeholder, onPicture, onChange, onSelection } = {}) {
+export function createEditor(mount, doc, { placeholder, onPicture, onGrab, onChange, onSelection } = {}) {
   return new Editor({
     element: mount,
     extensions: [
       ...blocks(),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? t('Heading') : placeholder) }),
       Collaboration.configure({ document: doc, field: FIELD }),
-      SlashMenu.configure({ pickPicture: () => onPicture?.() }),
+      SlashMenu.configure({ pickPicture: () => onPicture?.(), grab: () => onGrab?.() }),
     ],
     editorProps: {
       attributes: { class: 'nt-prose', 'aria-label': t('Page'), spellcheck: 'true' },

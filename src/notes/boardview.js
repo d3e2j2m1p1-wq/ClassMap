@@ -8,7 +8,7 @@
 //             note or text again to type in it. Delete removes it; the arrow keys nudge it.
 //             The bar above the board changes with what's chosen: colours, Bring to front, Delete.
 //    Fingers  with Select, a finger on the empty board scrolls it when it's zoomed in.
-//    ⋯        Print (the board on one landscape sheet), Flip to a page, Pin, Move to the trash.
+//    ⋯        Print (the board on one landscape sheet), Flip to a page, Add from ClassMap… (N6), Pin, Move to the trash.
 //  A board opened and left with no name and nothing on it is deleted on the way out.
 //  Live (N5): the people button goes live (live/hostui.js); guests see the same screen on the join
 //  page (join.js, showLive). While live, `live` holds what the session decides: the tools a guest
@@ -24,6 +24,7 @@ import { strokePath, strokeWidth, touches } from './ink.js';
 import { FIELD as PAGE } from './page.js';
 import { waitingGroups, approve as approveWaiting, reject as rejectWaiting } from './live/rules.js';
 import * as hostui from './live/hostui.js';
+import { grabOntoBoard } from './connect.js';
 
 const LOCAL = Symbol('board-local');
 const COLOR = { ink: 'var(--b-ink)', teal: 'var(--teal)', coral: 'var(--coral)', amber: '#F5A524', green: '#3BA55C', white: '#FFFFFF' };
@@ -700,6 +701,7 @@ function menu(anchor) {
   openMenu(anchor, [
     { label: t('Print'), icon: ICONS.print, run: () => { selected = null; drawSel(); setTimeout(() => window.print(), 60); } },
     { label: t('Flip to a page'), icon: ICONS.page, run: flipToPage },
+    { label: t('Add from ClassMap…'), icon: ICONS.grab, run: () => { if (doc) grabOntoBoard(put, id).then(ok => { if (ok) queueMicrotask(() => undo?.stopCapturing()); }); } },
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { sep: true },
     { label: t('Clear the board'), icon: ICONS.close, run: async () => {

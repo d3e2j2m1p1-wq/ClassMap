@@ -65,9 +65,12 @@ function placeholder(long = false) {
   return dash && !matchMedia('(max-width: 700px)').matches ? t('Search, or name a new page (- for a list)') : t('Search, or name a new page');
 }
 
+let drawing = 0;
 async function draw() {
   if (!root) return;
+  const my = ++drawing;
   const [notes, trashed] = await Promise.all([listNotes(), listNotes({ trashed: true })]);
+  if (my !== drawing || !root) return;    // a newer draw started meanwhile (typing, or a change): it draws, not this one
   if (!root) return;
   notesNow = notes; trashCount = trashed.length;
   const body = root.querySelector('.nt-home-body');
