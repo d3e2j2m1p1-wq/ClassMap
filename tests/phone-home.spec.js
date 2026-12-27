@@ -88,10 +88,14 @@ test('☰ opens the classes from the left: switch class, add a class; a tap outs
   await panel.locator('.class-item', { hasText: '6D' }).tap();
   await expect(page.locator('.ph-lists-btn')).toContainText('6D');
   await expect(panel).not.toBeInViewport();
-  // add a class from the panel
-  await page.locator('.ph-lists-btn').tap();
-  await panel.locator('#newClassInput').fill('7A');
-  await panel.locator('.add-class-form .btn').tap();
+  // add a class from the panel. Opening 6D finishes drawing a moment after the panel closes, and on a fast
+  // computer that can close the panel again just after it reopens: open it (again if need be) until the Add button is there
+  await expect(page.locator('body')).not.toHaveClass(/ph-lists-open/);
+  await expect(async () => {
+    if (!await panel.locator('.add-class-form .btn').isVisible()) await page.locator('.ph-lists-btn').tap();
+    await panel.locator('#newClassInput').fill('7A', { timeout: 2000 });
+    await panel.locator('.add-class-form .btn').tap({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
   await expect(panel.locator('.class-item', { hasText: '7A' })).toBeVisible();
   expect(errors).toEqual([]);
 });

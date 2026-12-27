@@ -188,3 +188,21 @@ test('seasons: October and December dress the hero up by the date on this device
   expect(await src()).toContain('teacher-hd');
   expect(errors).toEqual([]);
 });
+
+test('scrollbars fit the site: a slim one in the theme colour on the page, none in panels or the little apps', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cm-lang', 'en'));
+  await page.goto('/');
+  await expect(page.locator('.mi-card')).toBeVisible({ timeout: 8000 });   // Make it yours, on a first visit
+  const bars = await page.evaluate(() => ({
+    page: getComputedStyle(document.documentElement).scrollbarWidth,
+    colour: getComputedStyle(document.documentElement).scrollbarColor,
+    card: getComputedStyle(document.querySelector('.mi-card')).scrollbarWidth,
+    demo: getComputedStyle(document.querySelector('.shot-host.dm')).scrollbarWidth,
+  }));
+  expect(bars).toMatchObject({ page: 'thin', card: 'none', demo: 'none' });
+  expect(bars.colour).not.toBe('auto');
+  // the guides and privacy pages have the same slim one
+  await page.goto('/guides/');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('thin');
+});
+

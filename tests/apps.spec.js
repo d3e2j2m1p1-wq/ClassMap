@@ -102,19 +102,40 @@ test('Seating: the ghost cursor shows the trick once, then never again this visi
   await expect(page.locator('#seating .ds-pills')).toContainText('Seated 14/16');
 });
 
-test('Notes: templates, ticking a to-do, the "/" menu and drawing on the whiteboard', async ({ page }) => {
+test('Notes: the cards, a page with its checklist and "/" menu, a list to cross off, a live board, and the typing bar', async ({ page }) => {
+  const errors = watch(page);
   await open(page);
   await wakeByTap(page, 'notes');
   const n = page.locator('#notes');
-  await n.locator('[data-doc="0"]').click();
-  await expect(n.locator('.dn-title')).toHaveText('Lesson plan');
+  await expect(n.locator('.dn-card b')).toHaveText(['Lesson plan: the water cycle', 'Field trip', 'Volcano ideas', 'Sub plan']);
+  // a page: tick an item, then "/" → Checklist adds one
+  await n.locator('[data-open="0"]').click();
+  await expect(n.locator('.dn-title')).toHaveText('Lesson plan: the water cycle');
   const todo = n.locator('.dn-todo').first();
   await todo.click();
   await expect(todo).toHaveAttribute('aria-pressed', 'true');
   await n.locator('[data-act="slash"]').click();
+  await expect(n.locator('.dn-menu button')).toHaveText(['HHeading', '☑Checklist', '▦Table', '▣Picture', '✦From ClassMap…']);
   await n.locator('[data-add="1"]').click();
   await expect(n.locator('.dn-todo')).toHaveCount(3);
-  await n.locator('[data-mode="board"]').click();
+  await n.locator('[data-act="back"]').click();
+  // a list: one tap crosses off; the bar adds an item, and "# name" a heading; the card shows it
+  await n.locator('[data-open="1"]').click();
+  await expect(n.locator('.dn-left')).toHaveText('5 left');
+  await n.locator('.dn-check', { hasText: 'Snacks' }).click();
+  await expect(n.locator('.dn-check', { hasText: 'Snacks' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(n.locator('.dn-left')).toHaveText('4 left');
+  await n.locator('.dn-input').fill('# Lunch');
+  await n.locator('.dn-input').press('Enter');
+  await n.locator('.dn-input').fill('Juice boxes');
+  await n.locator('.dn-input').press('Enter');
+  await expect(n.locator('.dn-lh').last()).toHaveText('Lunch');
+  await expect(n.locator('.dn-check').last()).toHaveText('Juice boxes');
+  await expect(n.locator('.dn-check').last()).toBeInViewport();
+  await n.locator('[data-act="back"]').click();
+  // a board: the pen, a sticky note, Clear, and Live (nothing is sent)
+  await n.locator('[data-open="2"]').click();
+  await expect(n.locator('.dn-sticky')).toHaveCount(3);
   const svg = await n.locator('.dn-svg').boundingBox();
   await page.mouse.move(svg.x + 60, svg.y + 60);
   await page.mouse.down();
@@ -123,6 +144,22 @@ test('Notes: templates, ticking a to-do, the "/" menu and drawing on the whitebo
   await expect(n.locator('.dn-svg path')).toHaveCount(1);
   await n.locator('[data-act="clear"]').click();
   await expect(n.locator('.dn-svg path')).toHaveCount(0);
+  await n.locator('[data-act="sticky"]').click();
+  await expect(n.locator('.dn-sticky')).toHaveCount(4);
+  await n.locator('[data-act="live"]').click();
+  await expect(n.locator('.dn-live')).toContainText('ABC-234');
+  await n.locator('[data-act="back"]').click();
+  // the typing bar: a name makes a page, "- name" a list, and opens it
+  await n.locator('.dn-input').fill('- Groceries');
+  await n.locator('.dn-input').press('Enter');
+  await expect(n.locator('.dn-list .dn-title')).toHaveText('Groceries');
+  await n.locator('[data-act="back"]').click();
+  await n.locator('.dn-input').fill('Science fair');
+  await n.locator('.dn-input').press('Enter');
+  await expect(n.locator('.dn-page .dn-title')).toHaveText('Science fair');
+  await n.locator('[data-act="back"]').click();
+  await expect(n.locator('.dn-card')).toHaveCount(6);
+  expect(errors).toEqual([]);
 });
 
 test('Library: check a book out to a reader, then return it', async ({ page }) => {
@@ -152,6 +189,10 @@ test('Spanish: the page and the demos are translated', async ({ page }) => {
   await expect(page.locator('#seating [data-act="auto"]')).toHaveText('Asignar automáticamente');
   await wakeByTap(page, 'library');
   await expect(page.locator('#library .dl-head b')).toHaveText('Libros');
+  await wakeByTap(page, 'notes');
+  await expect(page.locator('#notes .dn-sec')).toHaveText('Tus notas');
+  await expect(page.locator('#notes .dn-card b').first()).toHaveText('Plan de clase: el ciclo del agua');
+  await expect(page.locator('#notes .dn-input')).toHaveAttribute('placeholder', 'Escribe un nombre, o - para una lista');
 });
 
 test('phone: no sideways scrolling, and Try it here opens a window full screen', async ({ browser }) => {

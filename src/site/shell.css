@@ -188,3 +188,14 @@ button { font-family: inherit; }
   .to-top { width: 52px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .to-top.show:not(.up) { opacity: 0; pointer-events: none; transform: translateY(20px); }
 }
+
+/* ── Scrollbars that fit the site, instead of the system's grey bar with arrows ──
+   The page keeps a slim, rounded one in the theme's colour, so you can still see where you are on a long page.
+   Panels (Make it yours) and the little apps scroll with no bar at all: the wheel, touch, keys and
+   dragging still work. (Firefox and Chrome read scrollbar-*; Safari reads ::-webkit-scrollbar.) */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent; }
+html::-webkit-scrollbar { width: 10px; height: 10px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 55%, transparent); background-clip: padding-box; border: 3px solid transparent; border-radius: 99px; }
+.mi-card, .dm, .dm * { scrollbar-width: none; }
+.mi-card::-webkit-scrollbar, .dm::-webkit-scrollbar, .dm *::-webkit-scrollbar { display: none; }
