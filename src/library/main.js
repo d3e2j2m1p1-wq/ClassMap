@@ -23,7 +23,6 @@ import { checkOut, giveBack, renderOut, dueText, isLate } from './loans.js';
 import { renderReaders } from './readers.js';
 import { sendLibrary, receiveLibrary } from './send.js';
 import { shareCard } from './cards.js';
-import { bookTalk } from './booktalk.js';
 import { noteRecent, forgetRecent, sendTo, toParcel } from '../site/catalog.js';
 import { listen, refresh as refreshPlayer, nowPlaying, chapterName, clock, hours, megabytes } from './player.js';
 import { findIsbn, search, fetchCover, shrinkImage } from './lookup.js';
@@ -226,8 +225,6 @@ async function openBook(id) {
       </div>
       <div class="lb-sheet-extra">
         <button type="button" class="lb-btn lb-btn-ghost lb-card-btn">${esc(t('Book of the week card'))}</button>
-        <button type="button" class="lb-btn lb-btn-ghost lb-talk-btn">${esc(t('Book talk slides'))}</button>
-        <button type="button" class="lb-btn lb-btn-ghost lb-slides-btn">${esc(t('Send to Slides'))}</button>
         <button type="button" class="lb-btn lb-btn-ghost lb-notes-btn">${esc(t('Send to Notes'))}</button>
       </div>
       <button type="button" class="lb-chip lb-star${b.favorite ? ' on' : ''}" aria-pressed="${b.favorite}">${ICONS.star}<span>${esc(b.favorite ? t('A favourite') : t('Mark as a favourite'))}</span></button>
@@ -254,11 +251,7 @@ async function openBook(id) {
   $$('.lb-b-return', body).forEach(x => x.addEventListener('click', () => { api.close('return:' + x.closest('li').dataset.id); }));
   $('.lb-listen', body)?.addEventListener('click', () => api.close('listen'));
   $('.lb-card-btn', body).addEventListener('click', () => api.close('card'));
-  $('.lb-talk-btn', body).addEventListener('click', () => api.close('talk'));
-  // Send to Slides (src/site/catalog.js): one book slide; Slides opens in a new tab and asks which deck
-  $('.lb-slides-btn', body).addEventListener('click', () => {
-    sendTo('slides', () => toParcel({ kind: 'book', id: b.id }, 'book')).then(() => api.close(null)).catch(() => toast(t('The slides couldn’t be made. Please try again.')));
-  });
+  // (Book talk slides and Send to Slides went when Slides started retiring, Dec 2026.)
   // Send to Notes: a new Notes page with the book's title, author, cover and facts
   $('.lb-notes-btn', body).addEventListener('click', () => {
     sendTo('notes', () => toParcel({ kind: 'book', id: b.id }, 'book')).then(() => api.close(null)).catch(() => toast(t('Couldn’t send it. Try again.')));
@@ -284,11 +277,6 @@ async function openBook(id) {
   if (r === 'lend') checkOut(b);
   if (r === 'listen') listen(b);
   if (r === 'card') shareCard(b);
-  if (r === 'talk') {
-    let id;
-    try { id = await bookTalk(b); } catch { toast(t('The slides couldn’t be made. Please try again.')); return; }
-    if (await confirmBox(t('Book talk slides are ready'), t('“{}” is in ClassMap Slides now: a title slide, the cover, questions with a timer, and a class vote.', t('Book talk: {}', b.title)), { ok: t('Open in Slides') })) location.href = '/slides/#/deck/' + id;
-  }
   if (r === 'audio-get') {
     try {
       const { getFromDrive } = await import('../collection/lib/files/cloud.ts');

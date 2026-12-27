@@ -1,5 +1,5 @@
 // The website on a phone (plan batch P6): Make it yours comes up from the bottom with Done always in
-// view; the home page's five apps are one row of cards to swipe; the Apps page is a grid of tiles and
+// view; the home page's apps are one row of cards to swipe; the Apps page is a grid of tiles and
 // each opens its demo full screen; the top bar slims down while scrolling down.
 import { test, expect } from '@playwright/test';
 import { PHONE, noSideways, smallTargets } from './phone-checks.js';
@@ -45,13 +45,13 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   const row = page.locator('.pn-apps');
   await row.scrollIntoViewIfNeeded();
   const cards = row.locator(':scope > .pn');
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(3);
   const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);                     // side by side
   expect(b.x).toBeGreaterThan(a.x + a.width - 2);
   expect(a.width).toBeLessThan(390);
   const dots = page.locator('.pn-dots button');
-  await expect(dots).toHaveCount(4);
+  await expect(dots).toHaveCount(3);
   await expect(dots.first()).toHaveAttribute('aria-current', 'true');
   expect(await smallTargets(page, '.pn-dots')).toEqual([]);
   // a swipe moves one card along and snaps
@@ -61,11 +61,11 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   await expect.poll(() => row.evaluate(el => Math.round(el.scrollLeft))).toBeGreaterThan(200);
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
   // the dots take you to a card
-  await dots.nth(3).tap();
-  await expect(dots.nth(3)).toHaveAttribute('aria-current', 'true');
-  expect(await inView(cards.nth(3).locator('.pn-big'))).toBe(true);
+  await dots.nth(2).tap();
+  await expect(dots.nth(2)).toHaveAttribute('aria-current', 'true');
+  expect(await inView(cards.nth(2).locator('.pn-big'))).toBe(true);
   // each card: its picture, its headline, one line, Try it and Open
-  const last = cards.nth(3);            // the last card (Library)
+  const last = cards.nth(2);            // the last card (Library)
   await expect(last.locator('.ticks li').filter({ visible: true })).toHaveCount(1);
   await expect(last.locator('.sb-main')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(844 * 6.5);
@@ -108,9 +108,9 @@ test('Apps: a grid of tiles; Try it here opens the demo full screen; ✕ and Bac
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.demo-host')].every(h => !h.children.length))).toBe(true);
   // the tiles wobble in at first (smaller for a moment): measure once they've settled
   await page.waitForFunction(() => [...document.querySelectorAll('.ac')].every(c => c.getAnimations().every(a => a.playState !== 'running')));
-  const [seat, notes, slides] = await Promise.all(['#seating', '#notes', '#slides'].map(s => page.locator(s).boundingBox()));
-  expect(seat.width).toBeGreaterThan(slides.width * 1.6);         // Seating gets the full width
-  expect(Math.abs(notes.y - slides.y)).toBeLessThan(2);             // the others two across
+  const [seat, notes, library] = await Promise.all(['#seating', '#notes', '#library'].map(s => page.locator(s).boundingBox()));
+  expect(seat.width).toBeGreaterThan(library.width * 1.6);        // Seating gets the full width
+  expect(Math.abs(notes.y - library.y)).toBeLessThan(2);            // the others two across
   expect(await smallTargets(page, '.apps-grid', ['.ac-wake'])).toEqual([]);
   await page.locator('#notes .ac-ph-try').tap();
   const notesCard = page.locator('#notes');
@@ -127,9 +127,9 @@ test('Apps: a grid of tiles; Try it here opens the demo full screen; ✕ and Bac
   await page.goBack();
   await expect(page.locator('#library')).not.toHaveClass(/ph-open/);
   await expect(page).toHaveURL(/\/apps\/$/);
-  // from the home page's Try it: apps/#slides opens Slides full screen
-  await page.goto('/apps/#slides');
-  await expect(page.locator('#slides')).toHaveClass(/ph-open/);
+  // from the home page's Try it: apps/#notes opens Notes full screen
+  await page.goto('/apps/#notes');
+  await expect(page.locator('#notes')).toHaveClass(/ph-open/);
   expect(await noSideways(page)).toBe(true);
   expect(errors).toEqual([]);
 });

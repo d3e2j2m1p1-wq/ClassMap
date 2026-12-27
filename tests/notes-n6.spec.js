@@ -66,7 +66,7 @@ test('From ClassMap: a seating chart lands in a page; a class list as a checklis
   await page.keyboard.type('/classmap');
   await expect(page.locator('.nt-menu-item', { hasText: 'From ClassMap…' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.cm-grab [role="tab"]')).toHaveText(['Seating charts', 'Slides', 'Library']);
+  await expect(page.locator('.cm-grab [role="tab"]')).toHaveText(['Seating charts', 'Library']);   // Slides only where there are decks (it's retiring)
   await page.locator('.cm-grab-card.k-list', { hasText: 'Room 12' }).click();
   await page.locator('[data-use="todo"]').click();
   await expect(editor(page).locator('ul[data-type="taskList"] li p')).toHaveText(['Ana Ruiz', 'Ben Cole', 'Cara Diaz', 'Dev Shah']);
@@ -144,30 +144,14 @@ test('Recent, and a readable copy the other apps grab from', async ({ page }) =>
   }), { timeout: 10000 }).toEqual([false, false]);
 });
 
-test('Send to Slides: a page becomes slides; and what another app sends becomes a page', async ({ page, context }) => {
+test('no Send to Slides (Slides is retiring); what another app sends becomes a page', async ({ page }) => {
   await prep(page);
   await open(page);
   await newNote(page, 'page', 'The water cycle');
-  await editor(page).click();
-  await page.keyboard.type('Evaporation');
-  await page.locator('[data-tool="style"]').click();
-  await menuItem(page, 'Heading').first().click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('- The sun warms the water');
   await page.locator('.nt-page-more').click();
-  const [slides] = await Promise.all([context.waitForEvent('page'), menuItem(page, 'Send to Slides').click()]);
-  await slides.waitForLoadState();
-  await expect(slides.locator('.sl-dialog')).toContainText('Where should “The water cycle” go?', { timeout: 20000 });
-  await slides.locator('.sl-dialog .sl-btn-primary').click();
-  await expect(slides.locator('#editor')).toBeVisible();
-  await expect.poll(() => slides.evaluate(async () => {
-    const { listDecks, loadDeck } = await import('/src/slides/store.js');
-    const m = (await listDecks()).find(d => d.title === 'The water cycle');
-    if (!m) return '';
-    const { slideText } = await import('/src/slides/model.js');
-    return (await loadDeck(m.id)).slides.map(slideText).join(' | ');
-  }), { timeout: 10000 }).toContain('Evaporation');
+  await expect(menuItem(page, 'Add from ClassMap…')).toBeVisible();
+  await expect(menuItem(page, 'Send to Slides')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // #take: an outline left for Notes (Slides' Send to Notes) becomes a page
   await page.evaluate(async () => {
     const { putParcel } = await import('/src/site/catalog.js');

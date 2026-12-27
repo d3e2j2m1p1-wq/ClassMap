@@ -119,6 +119,15 @@ body:not(.light) .sl-toast { background: #FFF8EC; color: var(--ink); }
 .sl-tag { border: 2px solid var(--border2); background: var(--surface); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 0.82rem; color: var(--text2); }
 .sl-tag.on { background: var(--teal); border-color: var(--ink); color: #fff; }
 .sl-gal-main { flex: 1; min-width: 0; padding: 24px clamp(16px, 3vw, 40px) 60px; }
+/* Slides is retiring (Dec 2026): the notice at the top of Your decks */
+.sl-sunset {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 0 0 18px; padding: 16px 18px;
+  border: 2px solid #F25F6B; border-left-width: 6px; border-radius: 16px; background: #FFF4EF; color: #2B1D1A;
+}
+.sl-sunset > div { flex: 1 1 320px; min-width: 0; }
+.sl-sunset h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.sl-sunset p { margin: 0; line-height: 1.45; }
+.sl-sunset .sl-btn { min-height: 44px; }
 .sl-gal-head { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; }
 .sl-gal-head h1 { margin: 0; font-size: 2rem; font-weight: 900; letter-spacing: -0.01em; }
 .sl-gal-sub { margin: 4px 0 0; color: var(--text2); font-weight: 600; }

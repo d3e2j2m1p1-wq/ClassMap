@@ -6,7 +6,7 @@ import { chartPreview } from './chartPreview.js';
 import { icon } from '../ui/icons.js';
 import { getLang } from '../i18n/i18n.js';
 import { sendTo, toParcel, setChartLabels } from '../site/catalog.js';
-import { showToast, choiceDialog } from '../core/ui.js';
+import { showToast } from '../core/ui.js';
 import { openChartMenu } from './phoneHome.js';
 
 // "Wed, Dec 2" in the app's language (the date picker stays underneath, for changing it)
@@ -67,7 +67,7 @@ export function renderTimeline(classId) {
         <div class="chart-card-pic">${chartPreview(ch.data)}</div>
         <div class="chart-card-tools">
           <button class="chart-card-send" onclick="sendChart('${ch.id}',event)" title="Send this chart to another device or person" aria-label="Send chart">${icon('send', 16)}</button>
-          <button class="chart-card-slides" onclick="chartToSlides('${ch.id}',event)" title="Send this chart to Slides or Notes" aria-label="Send chart to Slides or Notes">${icon('present', 16)}</button>
+          <button class="chart-card-slides" onclick="chartToSlides('${ch.id}',event)" title="Send this chart to Notes" aria-label="Send chart to Notes">${icon('note', 16)}</button>
           <button class="chart-card-dup" onclick="duplicateChart('${ch.id}',event)" title="Copy to today" aria-label="Copy chart to today">${icon('copy', 16)}</button>
           <button class="chart-card-del" onclick="deleteChart('${ch.id}',event)" title="Delete" aria-label="Delete chart">${icon('close', 16)}</button>
         </div>
@@ -108,12 +108,11 @@ export function renderTimeline(classId) {
   });
 }
 
-// Send to Slides or Notes (src/site/catalog.js): a picture of this chart. The app opens in a new tab
-// (Slides asks which deck it goes in; Notes makes a new page).
+// Send to Notes (src/site/catalog.js): a picture of this chart, on a new Notes page in a new tab.
+// (It also offered Slides until Slides started retiring, Dec 2026; the name stays for the buttons that call it.)
 export async function chartToSlides(chartId, e) {
   e?.stopPropagation();
-  const to = await choiceDialog({ title: 'Send this chart to', choices: [{ label: 'Slides', value: 'slides', primary: true }, { label: 'Notes', value: 'notes' }] });
-  if (!to) return;
+  const to = 'notes';
   const es = getLang() === 'es';
   setChartLabels(es ? { board: 'Pizarra', teacher: 'Docente', door: 'Puerta' } : { board: 'Board', teacher: 'Teacher', door: 'Door' });
   const ch = store.landingData.charts.find(c => c.id === chartId);

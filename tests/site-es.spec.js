@@ -3,15 +3,17 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { PAGES } from '../tools/es-pages.mjs';
+import { PAGES, UNLISTED } from '../tools/es-pages.mjs';
 
 test('the Spanish pages are up to date with the English ones, and in the sitemap', () => {
   // fails when an English page changed and the Spanish wasn't made again (or a text has no Spanish)
   execFileSync(process.execPath, ['tools/es-pages.mjs', '--check'], { stdio: 'pipe' });
   const map = readFileSync('public/sitemap.xml', 'utf8');
   for (const [en, es] of Object.entries(PAGES)) {
-    expect(map).toContain(`<loc>https://classmap.dev${en}</loc>`);
-    expect(map).toContain(`<loc>https://classmap.dev${es}</loc>`);
+    // a retiring app's guide is left out of the sitemap, in both languages
+    const listed = !UNLISTED.has(en);
+    expect(map.includes(`<loc>https://classmap.dev${en}</loc>`)).toBe(listed);
+    expect(map.includes(`<loc>https://classmap.dev${es}</loc>`)).toBe(listed);
   }
 });
 

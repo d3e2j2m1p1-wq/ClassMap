@@ -163,53 +163,27 @@ test('grab from in Spanish: every word, and lists in the teacher’s own words',
   expect(errors).toEqual([]);
 });
 
-test('send to Slides: a chart from Seating, a book from Library and Pixel art, into a new deck or one you have', async ({ page, context }) => {
+test('nothing sends to Slides any more (it is retiring): Seating, Library and Pixel offer Notes only', async ({ page }) => {
   const errors = watch(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.setItem('cm-lang', 'en'); localStorage.setItem('cm-ai', JSON.stringify({ tipSeen: true })); localStorage.setItem('cm-welcome-seen', '1'); } });
   await seed(page);
-
-  // Seating: the chart card's Slides button → a new deck with a slide of the chart
+  // Seating: the chart card's button is for Notes
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await page.evaluate(() => window.__cm.goHome());
   await page.locator('.class-item', { hasText: 'Room 12' }).first().click();
-  const card = page.locator('.chart-card').first();
-  await card.hover();
-  await card.locator('.chart-card-slides').click();
-  let [tab2] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Slides', exact: true }).click()]);
-  await expect(tab2.locator('.sl-take-dlg')).toBeVisible();
-  await expect(tab2.locator('.sl-take-dlg')).toContainText('Where should “Monday” go?');
-  await expect(tab2.locator('.sl-take-deck b')).toHaveText(['Source']);
-  await tab2.locator('.sl-take-dlg .sl-btn-primary').click();          // New deck
-  await expect(tab2.locator('#editor')).toBeVisible();
-  await expect(tab2.locator('.sl-deck-title')).toHaveValue('Monday');
-  await expect(tab2.locator('.sl-strip-item')).toHaveCount(2);
-  await expect(stage(tab2).locator('img')).toHaveCount(1);
-  await expect(stage(tab2)).toContainText('Monday');
-  await tab2.close();
-
-  // Library: the book's page → Send to Slides → the end of a deck you have
+  await expect(page.locator('.chart-card .chart-card-slides').first()).toHaveAttribute('title', 'Send this chart to Notes');
+  // Library: the book's page has Send to Notes, and no Send to Slides or Book talk slides
   await page.goto('/library/#/books');
   await page.waitForFunction(() => window.__lib);
   await page.locator('.lb-book', { hasText: 'Holes' }).first().click();
-  [tab2] = await Promise.all([context.waitForEvent('page'), page.locator('.lb-slides-btn').click()]);
-  await tab2.locator('.sl-take-deck', { hasText: 'Source' }).click();
-  await expect(tab2.locator('.sl-deck-title')).toHaveValue('Source');
-  await expect(tab2.locator('.sl-strip-item')).toHaveCount(4);
-  await expect(tab2.locator('.sl-strip-item').last()).toHaveAttribute('aria-current', 'true');
-  await expect(stage(tab2)).toContainText('Holes');
-  await tab2.close();
-
-  // Pixel: an artwork's menu → Send to Slides
+  await expect(page.locator('.lb-notes-btn')).toBeVisible();
+  await expect(page.locator('.lb-slides-btn, .lb-talk-btn')).toHaveCount(0);
+  // Pixel: an artwork's menu
   await page.goto('/pixel/');
   await page.locator('.px-card', { hasText: 'Robot' }).locator('.px-card-more').click();
-  [tab2] = await Promise.all([context.waitForEvent('page'), page.locator('.px-menu [data-a="slides"]').click()]);
-  await tab2.locator('.sl-take-dlg .sl-btn-primary').click();
-  await expect(tab2.locator('.sl-deck-title')).toHaveValue('Robot');
-  await expect(stage(tab2).locator('img')).toHaveCount(1);
-  // nothing is left behind once it's taken
-  expect(await tab2.evaluate(async () => (await import('/src/site/catalog.js')).takeParcel({ wait: 0 }))).toBeNull();
-  await tab2.close();
+  await expect(page.locator('.px-menu [data-a="notes"]')).toBeVisible();
+  await expect(page.locator('.px-menu [data-a="slides"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -280,7 +254,7 @@ test('recent: what was opened in any app, newest first, one tap to open it again
   await expect(page.locator('.sl-appbar .cm-bar-recent')).toBeHidden();
   await page.locator('.sl-appbar .cm-bar-menu-btn').click();
   await expect(page.locator('.cm-bar-pop .cm-bar-ritem').first()).toBeVisible();
-  await expect(page.locator('.cm-bar-pop a[data-app]')).toHaveCount(4);          // Pixel is retiring: four apps in the menu
+  await expect(page.locator('.cm-bar-pop a[data-app]')).toHaveCount(3);          // Pixel and Slides are retiring: three apps in the menu
   await page.keyboard.press('Escape');
 
   // Clear the list
@@ -420,7 +394,7 @@ test('the From ClassMap page for Notes: what Notes can take, handed back to the 
   expect(errors).toEqual([]);
 });
 
-test('send to Notes: from a chart, a deck and Pixel art, Notes opens and makes a page of it', async ({ page, context }) => {
+test('send to Notes: from a chart, a book, a deck and Pixel art, Notes opens and makes a page of it', async ({ page, context }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.setItem('cm-lang', 'en'); localStorage.setItem('cm-ai', JSON.stringify({ tipSeen: true })); localStorage.setItem('cm-welcome-seen', '1'); } });
   await seed(page);
   // Notes (src/notes/, at /notes/ since N8) takes what was sent and opens it as a new page
@@ -429,15 +403,21 @@ test('send to Notes: from a chart, a deck and Pixel art, Notes opens and makes a
     if (picture) await expect(tab.locator('.ProseMirror img')).toHaveCount(1);
     if (lines) await expect(tab.locator('.ProseMirror li, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror p:not(:empty)')).not.toHaveCount(0);
   };
-  // Seating: the chart card asks where to
+  // Seating: the chart card's button goes straight to Notes (Slides is retiring)
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await page.evaluate(() => window.__cm.goHome());
   await page.locator('.class-item', { hasText: 'Room 12' }).first().click();
   await page.locator('.chart-card').first().hover();
-  await page.locator('.chart-card .chart-card-slides').first().click();
-  let [tab2] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Notes', exact: true }).click()]);
+  let [tab2] = await Promise.all([context.waitForEvent('page'), page.locator('.chart-card .chart-card-slides').first().click()]);
   await made(tab2, 'Monday', { picture: true });
+  await tab2.close();
+  // Library: the book's page
+  await page.goto('/library/#/books');
+  await page.waitForFunction(() => window.__lib);
+  await page.locator('.lb-book', { hasText: 'Holes' }).first().click();
+  [tab2] = await Promise.all([context.waitForEvent('page'), page.locator('.lb-notes-btn').click()]);
+  await made(tab2, 'Holes', { lines: 1 });
   await tab2.close();
   // Slides: the deck menu
   await page.goto('/slides/');

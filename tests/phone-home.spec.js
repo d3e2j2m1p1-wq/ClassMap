@@ -103,7 +103,7 @@ test('a chart card: one ⋯ instead of four buttons; its sheet copies to today',
   await card.locator('.chart-card-more').tap();
   const sheet = page.locator('.ph-chart-menu');
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('.ph-row')).toHaveText(['↗Send chart', '▶Send chart to Slides or Notes', '⧉Copy to today', '✕Delete chart']);
+  await expect(sheet.locator('.ph-row')).toHaveText(['↗Send chart', '▶Send chart to Notes', '⧉Copy to today', '✕Delete chart']);
   expect(await smallTargets(page, '.ph-chart-menu')).toEqual([]);
   await expect(page).toHaveURL(/\/app\//);                              // the ⋯ didn't open the chart
   await sheet.locator('.ph-row', { hasText: 'Copy to today' }).tap();

@@ -73,6 +73,8 @@ main { max-width: 820px; margin: -22px auto 0; padding: 0 24px 80px; position: r
 .doc ul, .doc ol { padding-left: 24px; }
 .doc li { margin-bottom: 8px; }
 .doc li::marker { color: var(--coral); font-weight: 900; }
+/* a notice at the top of a page (a retiring app's guide) */
+.doc .notice { margin: 0 0 30px; padding: 14px 18px; border: 2px solid var(--coral); border-left-width: 6px; border-radius: 14px; background: #FFF4EF; color: var(--ink); }
 .doc code { background: #F3E8D2; border: 1.5px solid #E4D6BC; border-radius: 6px; padding: 1px 6px; font-size: 0.86em; }
 .summary { background: #DDF4F2; border: 2.5px solid var(--ink); border-radius: 12px; padding: 16px 20px; box-shadow: 4px 4px 0 var(--ink); color: var(--ink) !important; }
 

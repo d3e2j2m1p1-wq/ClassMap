@@ -73,13 +73,12 @@ test('no longer listed: the home page, the apps menu, the sitemap', async ({ pag
   await page.goto('/');
   await expect(page.locator('#pixel')).toHaveCount(0);
   await expect(page.locator('a[href*="pixel/"]')).toHaveCount(0);
-  await expect(page).toHaveTitle(/^ClassMap — Free Seating Charts, Notes, Slides and a Classroom Library$/);
+  await expect(page).toHaveTitle(/^ClassMap — Free Seating Charts, Notes and a Classroom Library$/);
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
-  await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Slides', 'Library']);
+  await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Library']);
   const map = await (await request.get('/sitemap.xml')).text();
   expect(map).not.toContain('/pixel/');
-  expect(map).toContain('/slides/');
 });
 
 test('From ClassMap and Slides\' Insert offer Pixel only on a device that has Pixel art', async ({ page }) => {

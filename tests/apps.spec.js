@@ -1,4 +1,4 @@
-// The Apps page: five small working copies of the apps. Seating charts is always awake; the
+// The Apps page: small working copies of the apps (Seating, Notes, Library; Pixel and Slides are retiring). Seating charts is always awake; the
 // others wake on hover (or a tap) and sleep again when the mouse leaves. Nothing is saved.
 import { test, expect } from '@playwright/test';
 
@@ -16,7 +16,7 @@ async function open(page, { lang = 'en', tutorial = false } = {}) {
     if (!tutorial) sessionStorage.setItem('cm-seat-tutor', '1');
   }, [lang, tutorial]);
   await page.goto('/apps/');
-  await expect(page.locator('.ac')).toHaveCount(4);
+  await expect(page.locator('.ac')).toHaveCount(3);
 }
 const wakeByTap = async (page, id) => {
   await page.locator(`#${id}`).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -24,17 +24,17 @@ const wakeByTap = async (page, id) => {
   await expect(page.locator(`#${id}`)).toHaveClass(/live/);
 };
 
-test('apps page loads with no errors: five cards, Seating awake, the rest asleep until you try them', async ({ page }) => {
+test('apps page loads with no errors: three cards, Seating awake, the rest asleep until you try them', async ({ page }) => {
   const errors = watch(page);
   await open(page);
   await expect(page.locator('.sh-apps')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#seating .ds-seat')).toHaveCount(16);
   expect(await page.locator('#seating .demo-host').evaluate(el => el.inert)).toBe(false);
-  for (const id of ['notes', 'slides', 'library']) {
+  for (const id of ['notes', 'library']) {
     expect(await page.locator(`#${id} .demo-host`).evaluate(el => el.inert)).toBe(true);
     await expect(page.locator(`#${id} .ac-wake`)).toBeVisible();
   }
-  for (const [id, href] of [['seating', '../app/'], ['notes', '../notes/'], ['slides', '../slides/'], ['library', '../library/#/books']]) {
+  for (const [id, href] of [['seating', '../app/'], ['notes', '../notes/'], ['library', '../library/#/books']]) {
     await expect(page.locator(`#${id} .ac-open`)).toHaveAttribute('href', href);
   }
   expect(errors).toEqual([]);
@@ -42,7 +42,7 @@ test('apps page loads with no errors: five cards, Seating awake, the rest asleep
 
 test('resting the mouse on a window wakes it; leaving puts it back to sleep; one awake at a time', async ({ page }) => {
   await open(page);
-  const notes = page.locator('#notes'), slides = page.locator('#slides');
+  const notes = page.locator('#notes'), slides = page.locator('#library');   // (the next window along)
   await notes.scrollIntoViewIfNeeded();
   const nb = await notes.locator('.ac-win').boundingBox();
   await page.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2);
@@ -125,27 +125,6 @@ test('Notes: templates, ticking a to-do, the "/" menu and drawing on the whitebo
   await expect(n.locator('.dn-svg path')).toHaveCount(0);
 });
 
-test('Slides: a poll, the name picker, a new slide and Present', async ({ page }) => {
-  await open(page);
-  await wakeByTap(page, 'slides');
-  const sl = page.locator('#slides');
-  await sl.locator('[data-go="1"]').click();
-  await sl.locator('.dsl-stage [data-ans="0"]').click();
-  await expect(sl.locator('.dsl-stage em')).toHaveText('Correct!');
-  await sl.locator('[data-go="2"]').click();
-  await sl.locator('.dsl-stage [data-act="spin"]').click();
-  await expect(sl.locator('.dsl-stage .picker b.landed')).toBeVisible({ timeout: 8000 });
-  await sl.locator('[data-act="add"]').click();
-  await expect(sl.locator('.dsl-thumb')).toHaveCount(4);
-  await sl.locator('[data-act="present"]').click();
-  await expect(sl.locator('.dsl-show')).toBeVisible();
-  await expect(sl.locator('.dsl-ctl span')).toHaveText('4 / 4');
-  await sl.locator('.dsl-ctl [data-act="next"]').click();
-  await expect(sl.locator('.dsl-ctl span')).toHaveText('1 / 4');
-  await sl.locator('.dsl-ctl .end').click();
-  await expect(sl.locator('.dsl-show')).toHaveCount(0);
-});
-
 test('Library: check a book out to a reader, then return it', async ({ page }) => {
   await open(page);
   await wakeByTap(page, 'library');
@@ -193,9 +172,9 @@ test('phone: no sideways scrolling, and Try it here opens a window full screen',
   await ctx.close();
 });
 
-test('Pixel is retiring: it isn\'t on the Apps page', async ({ page }) => {
+test('Pixel and Slides are retiring: they aren\'t on the Apps page', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#pixel')).toHaveCount(0);
-  await expect(page.locator('.ac')).toHaveCount(4);
-  await expect(page.locator('a[href*="pixel/"]')).toHaveCount(0);
+  await expect(page.locator('#pixel, #slides')).toHaveCount(0);
+  await expect(page.locator('.ac')).toHaveCount(3);
+  await expect(page.locator('a[href*="pixel/"], a[href*="slides/"]')).toHaveCount(0);
 });

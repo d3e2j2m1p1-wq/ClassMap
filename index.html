@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClassMap — Free Seating Charts, Notes, Slides and a Classroom Library</title>
-<meta name="description" content="Free tools that stay on your device: a seating chart maker that follows your rules, notes with an endless whiteboard, slides with a name picker and a library, for anyone. No accounts, works offline.">
+<title>ClassMap — Free Seating Charts, Notes and a Classroom Library</title>
+<meta name="description" content="Free tools that stay on your device: a seating chart maker that follows your rules, notes with a live class whiteboard, and a library, for anyone. No accounts, works offline.">
 <meta name="theme-color" content="#0E8A9E">
 <link rel="canonical" href="https://classmap.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ClassMap">
 <meta property="og:url" content="https://classmap.dev/">
 <meta property="og:title" content="ClassMap — Free tools that stay on your device">
-<meta property="og:description" content="Seating charts, notes, slides and a library. Free, private, no account, and it works offline.">
+<meta property="og:description" content="Seating charts, notes and a library. Free, private, no account, and it works offline.">
 <meta property="og:image" content="https://classmap.dev/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,7 +23,7 @@
   "@type": "WebApplication",
   "name": "ClassMap",
   "url": "https://classmap.dev/",
-  "description": "Free tools that stay on your device: seating charts that follow your rules, notes with an endless whiteboard, slides with a name picker and a library, for anyone. No accounts; everything stays on your device.",
+  "description": "Free tools that stay on your device: seating charts that follow your rules, notes with a live class whiteboard, and a library, for anyone. No accounts; everything stays on your device.",
   "applicationCategory": "ProductivityApplication",
   "operatingSystem": "Any (web browser)",
   "browserRequirements": "Requires JavaScript",
@@ -113,7 +113,7 @@
       <i class="sheen" aria-hidden="true"></i>
       <p class="eyebrow" data-t="eyebrow">Free · Private · Works offline</p>
       <h1 id="hero-title" data-t="h1">Free tools that <span class="h1-hi">stay on your device.</span></h1>
-      <p class="lede" data-t="lede">Seating charts, notes, slides and a library. No account needed, and your work never leaves this device.</p>
+      <p class="lede" data-t="lede">Seating charts, notes and a library. No account needed, and your work never leaves this device.</p>
       <div class="hero-actions">
         <a class="sb sb-pop" href="app/"><span data-t="cta1">Make a seating chart</span> <span aria-hidden="true">→</span></a>
         <a class="sb sb-glass" href="#inside"><span data-t="cta2">See what's inside</span> <span aria-hidden="true">↓</span></a>
@@ -155,7 +155,7 @@
       <section class="pn pn-intro" aria-labelledby="p0-title">
         <div class="pn-copy">
           <p class="pn-tag"><img class="s-out" src="/art/wren.webp" width="804" height="728" alt=""><img class="s-in s-oct" src="/art/season/wren-october.webp" width="640" height="615" alt="" loading="lazy"><img class="s-in s-dec" src="/art/season/wren-december.webp" width="640" height="593" alt="" loading="lazy"><span data-t="p0eyebrow">What is ClassMap</span></p>
-          <h2 id="p0-title" class="pn-big" data-t="p0title">Five free tools. One promise.</h2>
+          <h2 id="p0-title" class="pn-big" data-t="p0title">Three free tools. One promise.</h2>
           <p class="pn-text" data-t="p0text">Everything runs in your browser and stays on your device. No account needed, no ads, and it keeps working offline.</p>
           <ul class="chips">
             <li data-t="chipFree">Free</li><li data-t="chipAcct">Account optional</li><li data-t="chipOffline">Works offline</li><li data-t="chipLang">English &amp; Español</li>
@@ -164,12 +164,11 @@
         <div class="tiles" aria-hidden="true">
           <span class="tile t-seat"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="7" height="5" rx="1.5"/><rect x="14" y="4" width="7" height="5" rx="1.5"/><rect x="3" y="14" width="7" height="5" rx="1.5"/><rect x="14" y="14" width="7" height="5" rx="1.5"/></svg></span>
           <span class="tile t-notes"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2B1D1A" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h5"/></svg></span>
-          <span class="tile t-slides"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg></span>
           <span class="tile t-library"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2B1D1A" stroke-width="2" stroke-linecap="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16 5l3.5-1 2.5 15.5-3.5 1z"/></svg></span>
         </div>
       </section>
 
-      <!-- the five apps: on phones one row of cards to swipe (home.css, home.js); on a computer this wrapper changes nothing -->
+      <!-- the apps: on phones one row of cards to swipe (home.css, home.js); on a computer this wrapper changes nothing -->
       <div class="pn-apps" role="region" aria-label="The apps" data-t-aria="appCards">
       <section class="pn pn-rev" id="seating" aria-labelledby="p1-title">
         <div class="pn-copy">
@@ -184,38 +183,29 @@
       <section class="pn" id="notes" aria-labelledby="p2-title">
         <div class="pn-copy">
           <p class="pn-tag"><i style="background:#E0A030"></i>03 · <span data-t="notes">Notes</span></p>
-          <h2 id="p2-title" class="pn-big" data-t="p2title">Plans, lists and an endless whiteboard.</h2>
-          <ul class="ticks"><li data-t="p2b1">Templates for planners, plans and checklists.</li><li data-t="p2b2">Turn any page into a whiteboard.</li><li data-t="p2b3">Checklists, tables and kanban boards.</li></ul>
+          <h2 id="p2-title" class="pn-big" data-t="p2title">Plans, lists and a live whiteboard.</h2>
+          <ul class="ticks"><li data-t="p2b1">Pages for plans, with checklists, tables and pictures.</li><li data-t="p2b2">Quick lists you cross off with one tap.</li><li data-t="p2b3">Whiteboards you can share live with your class.</li></ul>
           <div class="pn-actions"><a class="sb sb-main" href="apps/#notes"><span data-t="tryIt">Try it</span> <span aria-hidden="true">→</span></a><a class="sb" href="notes/"><span data-t="open">Open</span>&nbsp;<span data-t="notes">Notes</span></a><a class="pn-guide" href="guides/classmap-notes/" data-t="guide">Read the guide</a></div>
         </div>
         <div class="pn-shot" data-rot="-1.2"><div class="shot-host" data-demo="notes" inert aria-hidden="true"></div></div>
       </section>
 
-      <section class="pn pn-rev" id="slides" aria-labelledby="p3-title">
-        <div class="pn-copy">
-          <p class="pn-tag"><i style="background:var(--text)"></i>04 · <span data-t="slides">Slides</span></p>
-          <h2 id="p3-title" class="pn-big" data-t="p3title">Present with a name picker built in.</h2>
-          <ul class="ticks"><li data-t="p3b1">Make a deck in minutes, or open a PowerPoint.</li><li data-t="p3b2">Quick polls, a timer and the name picker on any slide.</li><li data-t="p3b3">Present full screen, with your phone as a clicker.</li></ul>
-          <div class="pn-actions"><a class="sb sb-main" href="apps/#slides"><span data-t="tryIt">Try it</span> <span aria-hidden="true">→</span></a><a class="sb" href="slides/"><span data-t="open">Open</span>&nbsp;<span data-t="slides">Slides</span></a><a class="pn-guide" href="guides/classmap-slides/" data-t="guide">Read the guide</a></div>
-        </div>
-        <div class="pn-shot" data-rot="1.2"><div class="shot-host" data-demo="slides" inert aria-hidden="true"></div></div>
-      </section>
 
-      <section class="pn" id="library" aria-labelledby="p4-title">
+      <section class="pn pn-rev" id="library" aria-labelledby="p4-title">
         <div class="pn-copy">
-          <p class="pn-tag"><i style="background:#F25F6B"></i>05 · <span data-t="library">Library</span></p>
+          <p class="pn-tag"><i style="background:#F25F6B"></i>04 · <span data-t="library">Library</span></p>
           <h2 id="p4-title" class="pn-big" data-t="p4title">Lend books, and keep track of what you watch.</h2>
           <ul class="ticks"><li data-t="p4b1">Scan or type an ISBN and the book is on the shelf with its cover.</li><li data-t="p4b2">Lend a book in three taps and see who has what.</li><li data-t="p4b3">A collection for the anime, movies, series and manga you follow.</li></ul>
           <div class="pn-actions"><a class="sb sb-main" href="apps/#library"><span data-t="tryIt">Try it</span> <span aria-hidden="true">→</span></a><a class="sb" href="library/#/books"><span data-t="open">Open</span>&nbsp;<span data-t="library">Library</span></a><a class="pn-guide" href="guides/classmap-library/" data-t="guide">Read the guide</a></div>
         </div>
-        <div class="pn-shot" data-rot="-1.2"><div class="shot-host" data-demo="library" inert aria-hidden="true"></div></div>
+        <div class="pn-shot" data-rot="1.2"><div class="shot-host" data-demo="library" inert aria-hidden="true"></div></div>
       </section>
 
       </div>
 
       <section class="pn" id="privacy" aria-labelledby="p6-title">
         <div class="pn-copy">
-          <p class="pn-tag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>07 · <span data-t="p6eyebrow">Privacy</span></p>
+          <p class="pn-tag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>05 · <span data-t="p6eyebrow">Privacy</span></p>
           <h2 id="p6-title" class="pn-big" data-t="p6title">Your work never leaves your device.</h2>
           <ul class="ticks"><li data-t="p6b1">No account needed, ever.</li><li data-t="p6b2">Sync is optional and goes only to your own Google Drive.</li><li data-t="p6b3">Nothing about the people in your charts is sent to us.</li></ul>
           <div class="pn-actions"><a class="pn-guide" href="privacy/" data-t="readPrivacy">Read the privacy policy</a></div>
@@ -242,10 +232,10 @@
 <footer class="sh-foot">
   <div class="sh-foot-in">
     <div class="sh-foot-about">
-      <p data-t="footAbout">ClassMap is a set of free tools for anyone: seating charts, notes and a whiteboard, slides and a library.</p>
+      <p data-t="footAbout">ClassMap is a set of free tools for anyone: seating charts, notes and a whiteboard, and a library.</p>
       <p class="lock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="footPrivacy">Your work stays on this device. Sync is optional and goes only to your own Google Drive.</span></p>
     </div>
-    <nav class="sh-foot-col" aria-labelledby="fApps"><h2 id="fApps" data-t="footApps">Apps</h2><a href="app/" data-t="fSeat">Seating charts</a><a href="notes/" data-t="fNotes">Notes</a><a href="slides/" data-t="fSlides">Slides</a><a href="library/" data-t="fLibrary">Library</a></nav>
+    <nav class="sh-foot-col" aria-labelledby="fApps"><h2 id="fApps" data-t="footApps">Apps</h2><a href="app/" data-t="fSeat">Seating charts</a><a href="notes/" data-t="fNotes">Notes</a><a href="library/" data-t="fLibrary">Library</a></nav>
     <nav class="sh-foot-col" aria-labelledby="fGuides"><h2 id="fGuides" data-t="footGuides">Guides</h2><a href="guides/" data-t="fAllGuides">All guides</a><a href="guides/how-to-make-a-seating-chart/" data-t="fHowSeat">How to make a seating chart</a><a href="guides/seating-chart-for-substitute-teachers/" data-t="fSub">Seating chart for substitutes</a></nav>
     <nav class="sh-foot-col" aria-labelledby="fMore"><h2 id="fMore" data-t="footMore">More</h2><a href="privacy/" data-t="fPrivacyPolicy">Privacy policy</a><a href="contact/" data-t="fContact">Contact</a></nav>
   </div>

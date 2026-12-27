@@ -28,9 +28,9 @@
 import { seatingSVG } from './seatingdraw.js';
 
 export const CATALOG_APPS = ['seating', 'notes', 'slides', 'library', 'pixel'];
-// Pixel is retiring (Dec 2026): it's offered only on a device that already has Pixel art, so that art
-// can still go into Slides, Notes and Library; nobody new is pointed to it.
-export const RETIRED = ['pixel'];
+// Pixel and Slides are retiring (Dec 2026): each is offered only on a device that already has art or
+// decks, so they can still go into Notes and Library; nobody new is pointed to them.
+export const RETIRED = ['pixel', 'slides'];
 export async function shownApps(apps) {
   const out = [];
   for (const a of apps) if (!RETIRED.includes(a) || (await listItems(a)).length) out.push(a);

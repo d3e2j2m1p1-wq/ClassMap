@@ -317,7 +317,7 @@ test('Spanish: the newer screens (share, comments, history, AI helper, deck chec
   expect(errors).toEqual([]);
 });
 
-test('launch: the Slides guide, the homepage section, the guides list and the sitemap', async ({ page }) => {
+test('the Slides guide is still there (Slides is retiring): no longer on the home page, the guides list or the sitemap', async ({ page }) => {
   const errors = watch(page);
   const asked = [];
   page.on('request', r => asked.push(r.url()));
@@ -327,20 +327,14 @@ test('launch: the Slides guide, the homepage section, the guides list and the si
   await expect(page.locator('a[href="/privacy/#ai-helper"]')).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://classmap.dev/guides/classmap-slides/');
   await page.goto('/guides/');
-  await expect(page.locator('a.guide-card[href="classmap-slides/"]')).toBeVisible();
+  await expect(page.locator('a.guide-card[href="classmap-slides/"]')).toHaveCount(0);
   await page.addInitScript(() => localStorage.setItem('cm-welcome-seen', '1'));
   await page.goto('/');
-  await expect(page.locator('.lede')).toContainText('slides');
-  await expect(page.locator('#slides a[href="slides/"]')).toBeVisible();
-  await expect(page.locator('footer a[href="slides/"]')).toHaveCount(1);
-  await expect(page.locator('#p3-title')).toBeVisible();
-  await expect(page.locator('#slides a[href="guides/classmap-slides/"]')).toHaveCount(1);
+  await expect(page.locator('.lede')).not.toContainText('slides');
+  await expect(page.locator('#slides')).toHaveCount(0);
+  await expect(page.locator('footer a[href="slides/"]')).toHaveCount(0);
   expect(asked.filter(u => !/^(https?:\/\/localhost:5199\/|data:|blob:)/.test(u))).toEqual([]);
-  // on a phone, the menu still fits
-  await page.setViewportSize({ width: 360, height: 760 });
-  await page.reload();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   const sm = readFileSync(new globalThis.URL('../public/sitemap.xml', import.meta.url), 'utf8');
-  expect(sm).toContain('https://classmap.dev/guides/classmap-slides/');
+  expect(sm).not.toContain('https://classmap.dev/guides/classmap-slides/');
   expect(errors).toEqual([]);
 });

@@ -19,7 +19,7 @@ import { pageSummary, pageIsEmpty, checklistItems } from './page.js';
 import { pref } from './prefs.js';
 import * as L from './list.js';
 import * as B from './board.js';
-import { grabIntoPage, sendToSlides } from './connect.js';
+import { grabIntoPage } from './connect.js';
 
 const MAX_SIDE = 1800;
 let root = null, id = null, note = null, h = null, doc = null, editor = null;
@@ -248,7 +248,6 @@ function menu(anchor) {
     { label: t('Print'), icon: ICONS.print, run: () => { editor?.commands.blur(); setTimeout(() => window.print(), 50); } },
     ...(pref('kindBoard') ? [{ label: t('Flip to a board'), icon: ICONS.board, run: flipToBoard }] : []),
     { label: t('Add from ClassMap…'), icon: ICONS.grab, run: () => grabIntoPage(editor, id) },
-    { label: t('Send to Slides'), icon: ICONS.send, run: () => sendToSlides(note) },
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { sep: true },
     { label: t('Move to the trash'), icon: ICONS.trash, kind: 'danger', run: async () => {

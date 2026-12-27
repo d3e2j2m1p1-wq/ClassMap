@@ -7,7 +7,7 @@
 export const ES = {
   // header + footer
   apps: 'Apps', guides: 'Guías', prefsBtn: 'Hazlo tuyo: idioma, tema y apariencia', home: 'Inicio de ClassMap',
-  footAbout: 'ClassMap es un conjunto de herramientas gratis para todos: mapas de asientos, notas y pizarra, diapositivas y una biblioteca.',
+  footAbout: 'ClassMap es un conjunto de herramientas gratis para todos: mapas de asientos, notas y pizarra, y una biblioteca.',
   footPrivacy: 'Tu trabajo se queda en este dispositivo. La sincronización es opcional y solo va a tu propio Google Drive.',
   footApps: 'Apps', footGuides: 'Guías', footMore: 'Más',
   fSeat: 'Mapas de asientos', fNotes: 'Notas', fSlides: 'Diapositivas', fLibrary: 'Biblioteca', fPixel: 'Pixel',
@@ -17,16 +17,16 @@ export const ES = {
   // hero
   eyebrow: 'Gratis · Privado · Sin conexión',
   h1: 'Herramientas gratis que <span class="h1-hi">se quedan en tu dispositivo.</span>',
-  lede: 'Mapas de asientos, notas, diapositivas y una biblioteca. Sin cuenta, y tu trabajo nunca sale de este dispositivo.',
+  lede: 'Mapas de asientos, notas y una biblioteca. Sin cuenta, y tu trabajo nunca sale de este dispositivo.',
   cta1: 'Hacer un mapa de asientos', cta2: 'Ver qué hay dentro',
 
   // panels
-  p0eyebrow: '¿Qué es ClassMap?', p0title: 'Cinco herramientas gratis. Una promesa.',
+  p0eyebrow: '¿Qué es ClassMap?', p0title: 'Tres herramientas gratis. Una promesa.',
   p0text: 'Todo funciona en tu navegador y se queda en tu dispositivo. Sin cuenta obligatoria, sin anuncios, y sigue funcionando sin conexión.',
   chipFree: 'Gratis', chipAcct: 'Cuenta opcional', chipOffline: 'Sin conexión', chipLang: 'Español e inglés',
   seat: 'Mapas de asientos', notes: 'Notas', slides: 'Diapositivas', library: 'Biblioteca', pixel: 'Pixel', startHere: 'Empieza aquí',
   p1title: 'Sienta a todos con un clic.', p1b1: 'Dibuja la sala con filas, parejas o mesas.', p1b2: 'Las reglas separan a unos y juntan a otros.', p1b3: 'Preséntalo, imprímelo o pasa lista desde él.',
-  p2title: 'Planes, listas y una pizarra sin fin.', p2b1: 'Plantillas para agendas, planes y listas.', p2b2: 'Convierte cualquier página en pizarra.', p2b3: 'Listas de tareas, tablas y tableros kanban.',
+  p2title: 'Planes, listas y una pizarra en vivo.', p2b1: 'Páginas para planes, con listas de verificación, tablas e imágenes.', p2b2: 'Listas rápidas que tachas con un toque.', p2b3: 'Pizarras que puedes compartir en vivo con tu clase.',
   p3title: 'Presenta con un selector de nombres incluido.', p3b1: 'Crea una presentación en minutos o abre un PowerPoint.', p3b2: 'Encuestas rápidas, un temporizador y el selector de nombres en cualquier diapositiva.', p3b3: 'Presenta a pantalla completa, con tu teléfono como control.',
   p4title: 'Presta libros y lleva la cuenta de lo que ves.', p4b1: 'Escanea o escribe un ISBN y el libro aparece con su portada.', p4b2: 'Presta un libro en tres toques y mira quién tiene cada uno.', p4b3: 'Una colección para el anime, las películas, las series y el manga que sigues.',
   p5title: 'Pixel art, por diversión.', p5b1: 'Lápiz, relleno, borrador y cuentagotas.', p5b2: 'Anima fotograma a fotograma.', p5b3: 'Modo Pintura con pinceles y capas.',
@@ -41,7 +41,7 @@ export const ES = {
   appsH1: 'Todas las herramientas, listas para probar.',
   appsLede: 'Pasa el ratón sobre una ventana, o tócala, para usarla aquí mismo. Nada de lo que hagas aquí se guarda.',
   open: 'Abrir', seatDesc: 'Dibuja cualquier sala, añade a tu gente y siéntalos a todos con un clic.', keepGoing: 'Seguir en Mapas de asientos',
-  notesDesc: 'Planes, listas y una pizarra sin fin.', slidesDesc: 'Charlas y clases, con selector de nombres incluido.',
+  notesDesc: 'Planes, listas y una pizarra en vivo.', slidesDesc: 'Charlas y clases, con selector de nombres incluido.',
   libraryDesc: 'Tu estante: libros, préstamos y audiolibros.', pixelDesc: 'Pixel art y pintura, por diversión.',
 
   // Make it yours

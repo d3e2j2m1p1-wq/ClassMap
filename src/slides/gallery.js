@@ -38,6 +38,13 @@ export function initGallery(el0, onOpen) {
         <div class="sl-tags-wrap" hidden><div class="sl-side-label">${esc(t('Tags'))}</div><div class="sl-tags"></div></div>
       </aside>
       <section class="sl-gal-main">
+        <section class="sl-sunset" aria-labelledby="slSunsetTitle">
+          <div>
+            <h2 id="slSunsetTitle">${esc(t('Slides is leaving ClassMap'))}</h2>
+            <p>${esc(t('It still works for now, but it won’t get updates, and it will be taken down in a few months. Download your decks to keep them: every deck as a PowerPoint file, in one zip, to open in PowerPoint, Google Slides or Keynote.'))}</p>
+          </div>
+          <button type="button" class="sl-btn sl-btn-primary sl-dl-all">${ICONS.download}<span>${esc(t('Download all my decks'))}</span></button>
+        </section>
         <div class="sl-gal-head">
           <div>
             <h1>${esc(t('Your decks'))}</h1>
@@ -76,6 +83,7 @@ export function initGallery(el0, onOpen) {
   $('.sl-wizard', root).addEventListener('click', () => wizard());
   $('.sl-tpl-nav', root).addEventListener('click', e => { if (e.target.closest('.sl-folder-open')) { folder = TPL; render(); } });
   $('.sl-backup', root).addEventListener('click', () => backup());
+  $('.sl-dl-all', root).addEventListener('click', downloadAllDecks);
   $('.sl-restore', root).addEventListener('click', async () => { const [f] = await pickFile({ accept: '.cmslides' }); if (f) restore(f); });
   $('.sl-receive', root).addEventListener('click', () => hooks.receive?.());
   $('.sl-ai-open', root).addEventListener('click', () => aiSettingsDialog());
@@ -431,6 +439,47 @@ export function importReport(r) {
 export const hooks = { receive: null, drive: null };
 
 // ── Backup and restore ──
+// ── Slides is retiring (Dec 2026): every deck as a PowerPoint file, in one zip ──
+// Made here, on this device, with the same PowerPoint export as Share → PowerPoint. A deck in a folder
+// goes in that folder; your own templates go in "Templates". A deck that can't be made is skipped and counted.
+export async function downloadAllDecks() {
+  const btn = root && $('.sl-dl-all', root);
+  const list = await listDecks().catch(() => []);
+  if (!list.length) { toast(t('There are no decks on this device.')); return; }
+  const label = (html) => { if (btn) btn.innerHTML = html; };
+  if (btn) btn.disabled = true;
+  let failed = 0;
+  try {
+    const [{ default: JSZip }, ex] = await Promise.all([import('jszip'), import('./export.js')]);
+    const zip = new JSZip();
+    const used = new Set();
+    const clean = s => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const fileName = (dir, title) => {
+      const base = clean(title) || t('Untitled deck');
+      let f = (dir ? dir + '/' : '') + base + '.pptx';
+      for (let i = 2; used.has(f.toLowerCase()); i++) f = (dir ? dir + '/' : '') + `${base} (${i}).pptx`;
+      used.add(f.toLowerCase());
+      return f;
+    };
+    for (const [n, m] of list.entries()) {
+      label(`<span class="cm-orbit cm-orbit-sm" aria-hidden="true"></span><span>${esc(t('Making deck {} of {}…', n + 1, list.length))}</span>`);
+      try {
+        const deck = await loadDeck(m.id);
+        const blob = await ex.deckPPTX(deck, { t });
+        zip.file(fileName(m.template ? t('Templates') : clean(m.folder), deck.title), blob);
+      } catch { failed++; }
+    }
+    if (failed === list.length) throw new Error('');
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    download(await zip.generateAsync({ type: 'blob' }), `classmap-slides-decks-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`);
+    toast(failed ? tn(failed, '{} deck couldn’t be added.', '{} decks couldn’t be added.') : t('Your decks are downloaded.'), 5000);
+  } catch {
+    toast(t('Couldn’t make the zip. Please try again.'), 5000);
+  } finally {
+    if (btn) { btn.disabled = false; label(`${ICONS.download}<span>${esc(t('Download all my decks'))}</span>`); }
+  }
+}
+
 export async function backup(decks) {
   try {
     const list = decks || await allDecks();

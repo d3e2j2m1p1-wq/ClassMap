@@ -2085,4 +2085,14 @@ export default {
   "Editor": "Editor",
   "More: tables, charts, diagrams, classroom slides…": "Más: tablas, gráficas, diagramas, diapositivas de clase…",
   "Fonts, colours, borders": "Fuentes, colores, bordes",
+  // Slides is retiring (Dec 2026)
+  "Slides is leaving ClassMap": "Diapositivas se va de ClassMap",
+  "It still works for now, but it won’t get updates, and it will be taken down in a few months. Download your decks to keep them: every deck as a PowerPoint file, in one zip, to open in PowerPoint, Google Slides or Keynote.": "Por ahora sigue funcionando, pero ya no tendrá novedades y se quitará dentro de unos meses. Descarga tus presentaciones para conservarlas: cada una como archivo de PowerPoint, todas en un zip, para abrirlas en PowerPoint, Google Slides o Keynote.",
+  "Download all my decks": "Descargar todas mis presentaciones",
+  "Making deck {} of {}…": "Creando la presentación {} de {}…",
+  "There are no decks on this device.": "No hay presentaciones en este dispositivo.",
+  "{} deck couldn’t be added.": "No se pudo agregar {} presentación.",
+  "{} decks couldn’t be added.": "No se pudieron agregar {} presentaciones.",
+  "Your decks are downloaded.": "Tus presentaciones se descargaron.",
+  "Couldn’t make the zip. Please try again.": "No se pudo crear el zip. Inténtalo de nuevo.",
 };

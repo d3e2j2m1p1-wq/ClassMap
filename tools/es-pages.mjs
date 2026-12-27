@@ -29,6 +29,8 @@ export const PAGES = {
   '/privacy/': '/es/privacidad/',
   '/contact/': '/es/contacto/',
 };
+// Pages kept for people who still use a retiring app, but left out of the sitemap and of search (noindex)
+export const UNLISTED = new Set(['/guides/classmap-slides/']);
 const DICT_FILE = path.join(ROOT, 'tools', 'es-pages.json');
 
 const CONTAINERS = new Set(['title', 'h1', 'h2', 'h3', 'h4', 'p', 'li', 'dt', 'dd', 'th', 'td', 'figcaption', 'summary', 'legend', 'button', 'span', 'a', 'label', 'text', 'caption', 'small', 'b', 'strong', 'em', 'code', 'option']);

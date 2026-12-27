@@ -128,26 +128,13 @@ test('a reading certificate prints on one page, even with many books', async ({ 
   }
 });
 
-test('Book talk slides go straight into ClassMap Slides', async ({ page }) => {
+test('Book talk slides and Send to Slides are gone (Slides is retiring); Send to Notes stays', async ({ page }) => {
   const errors = await open(page);
   await seed(page, { books: [{ title: 'Holes', authors: ['Louis Sachar'], level: 'V', genres: ['Mystery'], pages: 233, cover: true }], cover: true });
   await page.click('.lb-book');
-  await page.click('.lb-talk-btn');
-  await expect(page.locator('.lb-dialog')).toContainText('“Book talk: Holes” is in ClassMap Slides now');
-  const deck = await page.evaluate(async () => {
-    const { listDecks, loadDeck } = await import('/src/slides/store.js');
-    const m = (await listDecks()).find(d => d.title === 'Book talk: Holes');
-    return loadDeck(m.id);
-  });
-  expect(deck.slides).toHaveLength(4);
-  expect(deck.slides[1].blocks.map(b => b.type)).toEqual(['text', 'image', 'card']);
-  expect(deck.slides[2].blocks.map(b => b.type)).toEqual(['text', 'timer']);
-  expect(deck.slides[3].blocks.map(b => b.type)).toEqual(['text', 'tally']);
-  expect(JSON.stringify(deck.slides[1])).toContain('Level: V');
-  await page.click('.lb-dialog .lb-btn-primary');   // Open in Slides
-  await page.waitForURL(/\/slides\/#\/deck\//);
-  await expect(page.locator('#editor')).toBeVisible();
-  await expect(page.locator('.sl-strip-item')).toHaveCount(4);
+  await expect(page.locator('.lb-card-btn')).toBeVisible();
+  await expect(page.locator('.lb-notes-btn')).toBeVisible();
+  await expect(page.locator('.lb-talk-btn, .lb-slides-btn')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -209,7 +196,7 @@ test('the home page, the guide and the guides list link to Library', async ({ pa
   expect(nav.width).toBeLessThanOrEqual(390);
 });
 
-test('Spanish: tiles, card, certificate, book talk and sending are translated', async ({ page }) => {
+test('Spanish: tiles, card, certificate, Send to Notes and sending are translated', async ({ page }) => {
   await page.addInitScript(() => { window.print = () => {}; });
   await open(page, { lang: 'es' });
   await seed(page, {
@@ -222,9 +209,7 @@ test('Spanish: tiles, card, certificate, book talk and sending are translated', 
   await expect(page.locator('.lb-card-img')).toBeVisible({ timeout: 15000 });   // the picture is drawn on the device
   await page.keyboard.press('Escape');
   await page.click('.lb-book');
-  await page.click('.lb-talk-btn');
-  await expect(page.locator('.lb-dialog')).toContainText('ya está en ClassMap Slides');
-  expect(await page.evaluate(async () => (await (await import('/src/slides/store.js')).listDecks()).map(d => d.title))).toEqual(['Hablemos del libro: Holes']);
+  await expect(page.locator('.lb-notes-btn')).toHaveText('Enviar a Notas');
   await page.keyboard.press('Escape');
   await tab(page, 'Lectores').click();
   await page.locator('.lb-tile').first().click();

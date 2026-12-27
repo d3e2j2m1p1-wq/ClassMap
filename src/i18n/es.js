@@ -1161,6 +1161,8 @@ export default {
 "Couldn't send it. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
 "Send this chart to Slides or Notes": "Envía este mapa a Diapositivas o Notas",
 "Send chart to Slides or Notes": "Enviar mapa a Diapositivas o Notas",
+"Send this chart to Notes": "Envía este mapa a Notas",
+"Send chart to Notes": "Enviar mapa a Notas",
 "Send this chart to": "Enviar este mapa a",
 "From ClassMap…": "De ClassMap…",
 "Names from another list or a Notes page": "Nombres de otra lista o de una página de Notas",

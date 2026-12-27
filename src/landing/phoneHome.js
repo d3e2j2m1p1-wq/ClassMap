@@ -4,7 +4,7 @@
 //    swipe left or press Escape to close. "New class name… / Add" is in there too.
 //  · The class's header is one slim row: ☰ 6C · ⋯ · ＋ New chart. ⋯ has Send class and Ask ClassMap.
 //  · Charts / Roster / Rules / Tools are the tab bar at the bottom (the phone kit, src/site/phone).
-//  · A chart card has one ⋯ (send, Slides or Notes, copy to today, delete) instead of four buttons
+//  · A chart card has one ⋯ (send, to Notes, copy to today, delete) instead of four buttons
 //    on its picture.
 //  The words are English; the translator (src/i18n) turns them into Spanish and the teacher's words.
 //  On a computer nothing here shows (styles in src/styles/mobile.css, all inside the phone width).
@@ -52,7 +52,7 @@ function menu(title, rows, className) {
 export function openChartMenu(ch) {
   menu(ch.name || 'Untitled', [
     row('Send chart', () => window.sendChart(ch.id, noEvent), { icon: '↗' }),
-    row('Send chart to Slides or Notes', () => window.chartToSlides(ch.id, noEvent), { icon: '▶' }),
+    row('Send chart to Notes', () => window.chartToSlides(ch.id, noEvent), { icon: '▶' }),
     row('Copy to today', () => window.duplicateChart(ch.id, noEvent), { icon: '⧉' }),
     row('Delete chart', () => window.deleteChart(ch.id, noEvent), { icon: '✕', danger: true }),
   ], 'ph-chart-menu');

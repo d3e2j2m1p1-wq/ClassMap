@@ -8,7 +8,7 @@
 //     fork's own copies go once their pages have come over (moveover.js).
 //   • From ClassMap (grab): a seating chart, a class list, a deck, a book or Pixel art into a page;
 //     a class list's names into a list; a picture or names (as sticky notes) onto a board.
-//   • Send to Slides: a page or a list, as slides.
+//   • (Send to Slides went when Slides started retiring, Dec 2026.)
 //   • #take: what another app sent to Notes (a deck's outline, a book) becomes a new page; a class
 //     list becomes a list. (The AFFiNE fork's #cm-take works too, for a tab opened before N8.)
 //  Nothing leaves the browser.
@@ -21,7 +21,7 @@ import { pageOutline, listOutline, outlineToPage, namesContent, bookContent, pic
 import { noteName } from './names.js';
 import { t } from './i18n.js';
 import { toast } from './ui.js';
-import { noteRecent, forgetRecent, renameRecent, listRecent, sendTo, takeParcel } from '../site/catalog.js';
+import { noteRecent, forgetRecent, renameRecent, listRecent, takeParcel } from '../site/catalog.js';
 import { movedKeys } from './moveover.js';
 
 const INDEX = 'classmap-notes-index', PREFIX = 'nn/';
@@ -178,12 +178,6 @@ export async function grabOntoBoard(put, noteId) {
     return true;
   }
   return false;
-}
-
-// ── Send to Slides (call straight from the tap, so the new tab may open) ──
-export function sendToSlides(n) {
-  return sendTo('slides', async () => { await S.flushAll(); return { type: 'outline', title: noteName(n), items: await outlineOf(n) }; })
-    .catch(() => toast(t('Couldn’t send it. Try again.')));
 }
 
 // ── #take: what another ClassMap app sent here ──

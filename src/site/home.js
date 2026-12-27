@@ -11,7 +11,6 @@
 import { startShell, onFrame, kick, calm, t } from './shell.js';
 import { mountSeating } from './demos/seating.js';
 import { mountNotes } from './demos/notes.js';
-import { mountSlides } from './demos/slides.js';
 import { mountLibrary } from './demos/library.js';
 
 const $ = s => document.querySelector(s);
@@ -21,7 +20,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 startShell();
 
 // ── the pictures in the panels: the real demos, frozen (inert, no clicks) ──
-const MOUNT = { seating: mountSeating, notes: mountNotes, slides: mountSlides, library: mountLibrary };
+const MOUNT = { seating: mountSeating, notes: mountNotes, library: mountLibrary };
 for (const host of $$('.shot-host')) MOUNT[host.dataset.demo]?.(host);
 
 // ── the season's snow (December): soft flakes, made here so the page itself stays small ──

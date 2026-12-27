@@ -2036,11 +2036,11 @@ test('slides: brand import — a PowerPoint\'s colours and fonts start a theme',
   expect(errors).toEqual([]);
 });
 
-test('slides: open to search engines, in the sitemap, no beta label', async ({ page, request }) => {
+test('slides (retiring): kept out of search engines and the sitemap, no beta label', async ({ page, request }) => {
   const html = await (await request.get(URL)).text();
-  expect(html).not.toMatch(/noindex/);
+  expect(html).toMatch(/<meta name="robots" content="noindex">/);
   expect(html).toContain('og:title');
-  expect(await (await request.get('/sitemap.xml')).text()).toContain('https://classmap.dev/slides/');
+  expect(await (await request.get('/sitemap.xml')).text()).not.toContain('https://classmap.dev/slides/');
   await page.goto(URL);
   await expect(page.locator('.sl-beta')).toHaveCount(0);
 });

@@ -11,7 +11,8 @@ Needs [Node.js](https://nodejs.org) 18 or newer.
 npm install                 # once
 npx playwright install chromium   # once, for the tests
 npm run dev                 # local site with live reload → http://localhost:5173 (app: /app/)
-npm test                    # browser tests (starts the dev server by itself)
+npm test                    # browser tests (starts the dev server by itself); Pixel's and Slides' own tests are skipped
+$env:CM_ALL_TESTS=1; npm test   # (PowerShell) every test, the retiring apps' too
 npm run build               # finished site in dist/
 npm run preview             # serve dist/ locally to check the build
 ```

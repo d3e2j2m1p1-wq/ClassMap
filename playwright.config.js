@@ -2,8 +2,16 @@ import { defineConfig } from '@playwright/test';
 
 // Two local servers: the app (Vite) and the Cloudflare Worker that relays "Send & receive"
 // (wrangler dev runs it on this computer — no Cloudflare account needed).
+
+// Pixel and Slides are retiring (Dec 2026) and get no more changes, so their own tests (about 250 of them,
+// and the two @speed tests) run only when asked: CM_ALL_TESTS=1, which the deploy scripts' -Full sets.
+// The tests that they're unlisted (pixel-sunset, slides-sunset), and every test of the other apps that
+// sends to or takes from them, still run every time.
+export const RETIRED_TESTS = /[\\/](pixel\d*|pixel-(?!sunset)[\w-]+|phone-pixel|paint\d*|slides(-(?!sunset)[\w-]+)?|phone-slides)\.spec\.js$/;
+
 export default defineConfig({
   testDir: './tests',
+  testIgnore: process.env.CM_ALL_TESTS ? [] : [RETIRED_TESTS],
   timeout: 30000,
   use: { baseURL: 'http://localhost:5199/', viewport: { width: 1280, height: 800 } },
   webServer: [

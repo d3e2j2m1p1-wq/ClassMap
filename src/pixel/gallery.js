@@ -133,15 +133,15 @@ async function onGridClick(e) {
   const m = document.createElement('div');
   m.className = 'px-menu';
   m.innerHTML = `<button type="button" data-a="info">Info and versions…</button><button type="button" data-a="rename">Rename</button><button type="button" data-a="dup">Duplicate</button><button type="button" data-a="send">Send to another device…</button>
-    <button type="button" data-a="slides">Send to Slides…</button><button type="button" data-a="notes">Send to Notes…</button>
+    <button type="button" data-a="notes">Send to Notes…</button>
     <button type="button" data-a="png">Export PNG…</button><button type="button" data-a="del" class="danger">Delete</button>`;
   const pop = popover(more, m, { side: 'below' });
   m.addEventListener('click', async ev => {
     const a = ev.target.closest('button')?.dataset.a; if (!a) return;
     pop.close();
     if (a === 'send') { pickArtwork([id]); return; }
-    // Send to Slides or Notes (src/site/catalog.js): the app opens in a new tab (Slides asks which deck)
-    if (a === 'slides' || a === 'notes') {
+    // Send to Notes (src/site/catalog.js): Notes opens in a new tab with the picture on a new page (Slides is retiring)
+    if (a === 'notes') {
       sendTo(a, async () => { const r = await artBlob(id); return { type: 'picture', ...r, title: r.alt }; })
         .catch(err => toast(/webgl/i.test(err?.message) ? 'Paint pictures need WebGL2, which this browser doesn’t have.' : err?.message || "Couldn't send it. Try again."));
       return;
