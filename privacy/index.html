@@ -40,7 +40,7 @@
   </header>
   <div class="page-head">
     <h1>Privacy policy</h1>
-    <p class="doc-date">Effective December 10, 2026</p>
+    <p class="doc-date">Effective December 26, 2026</p>
   </div>
   <img class="head-sprig" src="/art/sprig.webp" width="560" height="584" alt="" aria-hidden="true">
 </div>
@@ -51,7 +51,7 @@
   <h2>What ClassMap stores, and where</h2>
   <p>When you use ClassMap, everything you enter — class names, student names, the groups and tags you assign, seating rules, notes, room layouts and classroom photos — is saved <b>in your web browser on your device</b> (in the browser's IndexedDB storage). It is not sent to us. Clearing your browser's site data for ClassMap deletes it, so we recommend using <em>Back up everything</em> to keep a copy.</p>
   <p>ClassMap also keeps a few settings in your browser, such as light or dark theme, the first names it has learned for automatic sorting, and when you last made a backup.</p>
-  <p><b>Moving work between the apps.</b> <em>From ClassMap</em> (in Slides and Notes), <em>Send to Slides</em>, <em>Send to Notes</em> and <em>Recent</em> (in the bar at the top of every app) all happen inside your browser: the ClassMap apps share the same storage on your device, so one app reads what another saved there. Nothing is sent to us. So that the other apps can use your Notes pages, Notes keeps a plain copy of each page's words (no pictures) in the same browser storage, updated as you edit and removed when the page is deleted. Recent keeps the names of the last 12 things you opened, on this device only; <em>Clear the list</em> removes them.</p>
+  <p><b>Moving work between the apps.</b> <em>From ClassMap</em> (in Slides and Notes), <em>Send to Slides</em>, <em>Send to Notes</em> and <em>Recent</em> (in the bar at the top of every app) all happen inside your browser: the ClassMap apps share the same storage on your device, so one app reads what another saved there. Nothing is sent to us. So that the other apps can use your Notes pages and lists, Notes keeps a plain copy of the words of each one (no pictures) in the same browser storage, updated as you edit and removed when it is deleted. Recent keeps the names of the last 12 things you opened, on this device only; <em>Clear the list</em> removes them.</p>
 
   <h2>Google sign-in and Google Drive (optional)</h2>
   <p><b>Signing in at the top of the website</b> asks Google only for your <b>email address</b>. ClassMap keeps it in your browser on this device, so every ClassMap app shows the same account and Google doesn't ask which account to use again. It is never sent to us, and no Google sign-in is stored. <em>Sign out on this device</em> removes it and turns off saving to Google Drive in the apps on this device. Signing in does not save anything to your Drive by itself; that is something you turn on in each app.</p>
@@ -80,7 +80,7 @@
   <p>ClassMap's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Data from Google is used only to provide ClassMap's sync and roster import features to you. It is not used for advertising, not sold, not shared with anyone, and not used to train AI or machine-learning models.</p>
 
   <h2>Send &amp; receive (optional)</h2>
-<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. ClassMap Pixel (artwork), ClassMap Notes (a page or a whole notebook) and ClassMap Slides (a deck, with its pictures, speaker notes, comments and reactions) use the very same transfer. Here is exactly what happens:</p>
+<p><em>Send &amp; receive</em> moves a class, a chart, or everything to another device — yours or another teacher's — without a file. ClassMap Pixel (artwork) and ClassMap Slides (a deck, with its pictures, speaker notes, comments and reactions) use the very same transfer. Here is exactly what happens:</p>
 <ul>
 <li>The sending device shows a short code (and a QR code). The other device enters it. Both connect, for up to 10 minutes, to a temporary meeting point on ClassMap's server (a Cloudflare Worker).</li>
 <li>The two devices agree on a secret key between themselves. The server passes their handshake along but <b>never has the key</b>. Both screens show the same two check words, so you can confirm you're connected to the right device.</li>
@@ -182,6 +182,15 @@
 <li><b>Backups</b> you export are saved as a file on your device; nothing is sent.</li>
 </ul>
 
+<h2 id="notes">ClassMap Notes: live boards, Google Drive and the old Notes</h2>
+<p>ClassMap Notes keeps your pages, lists and boards in your browser on your device, with their pictures, like the other apps. Two things are optional, and one happens once:</p>
+<ul>
+<li><b>Live boards</b> (when you press the people button on a board): guests join with a code or QR code, with no account. Each guest's device and yours agree on a secret key between themselves, and you let a guest in only after both screens show the same two check words. The board then goes <b>directly from your device to theirs</b> when the network allows it, and otherwise through a temporary meeting point on ClassMap's server (a Cloudflare Worker), <b>encrypted on the device</b> so the server can't read it. <b>Nothing is stored</b> there: not the board and not the code, and the meeting point closes when the board ends or after two hours. Everyone on the board sees the names people typed and where their pointers are. A guest's copy is kept only in that browser's memory and is gone when the board ends, unless you let guests keep a copy.</li>
+<li><b>Keep a copy in Google Drive</b> (Settings → Saving; off unless you turn it on): Notes keeps one file, <b>“ClassMap Notes.json”</b>, with all your notes, and a <b>“ClassMap Notes pictures”</b> folder with their pictures, in your own Google Drive, with the same <code>drive.file</code> permission as the other apps. Your browser talks to Google Drive directly. Turn it off in Settings at any time; the files stay in your Drive until you delete them.</li>
+<li><b>Moving over from the old ClassMap Notes:</b> the first time Notes opens, it reads the notebooks the old ClassMap Notes kept in this browser and copies them into Notes, on this device. They aren't sent anywhere, and the old notebooks aren't changed.</li>
+<li><b>Export everything</b> makes one .zip file on your device, which you keep.</li>
+</ul>
+
 <h2>What we don't do</h2>
   <ul>
     <li>No ClassMap accounts or databases for your classes, students, charts, slides or library. The one exception is optional: signing in to <a href="#collection">My collection</a>, a personal tracker students don't use. ClassMap's server code otherwise passes things along (like <em>Send &amp; receive</em> transfers, encrypted) and keeps nothing.</li>
@@ -197,7 +206,7 @@
   <h2>Deleting your data</h2>
   <ul>
     <li><b>On your device:</b> delete classes, charts and books in ClassMap, or clear your browser's site data for ClassMap.</li>
-    <li><b>In Google Drive:</b> delete the file “ClassMap data.json”.</li>
+    <li><b>In Google Drive:</b> delete the file “ClassMap data.json” (and, for Notes, “ClassMap Notes.json” and the “ClassMap Notes pictures” folder).</li>
     <li><b>My collection account:</b> sign out in My collection's settings. To delete your account and everything stored with it, email us from the address you signed in with.</li>
     <li><b>Google access:</b> sign out in ClassMap, or remove ClassMap at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
   </ul>

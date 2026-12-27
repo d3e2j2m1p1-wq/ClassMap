@@ -1,4 +1,4 @@
-// The new ClassMap Notes, N3 (tidy-up and settings), at /new-notes/: same-name stacks, "Open your
+// The new ClassMap Notes, N3 (tidy-up and settings), at /notes/: same-name stacks, "Open your
 // Groceries list" while typing, Archive, tidy-up (off, ask, automatic), optional folders, the
 // first-run setup and the Settings screen with search. Done when a year of fake notes still gives
 // a calm home screen.
@@ -18,7 +18,7 @@ async function open(page, { lang = 'en', init = {}, setup = false } = {}) {
     if (!setup) localStorage.setItem('cm-notes-setup-done', '1');
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
   }, [lang, init, setup]);
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await expect(page.locator('#notes .nt-wrap')).toBeVisible();
   await page.waitForFunction(() => window.__notes);
   return errors;
@@ -83,7 +83,7 @@ test('Settings: grouped as the plan says, found by searching, saved at once', as
   await expect(page.locator('.nt-sec-recent')).toHaveCount(0);
   await expect(page.locator('.nt-sec-lists .nt-card')).toHaveCount(1);
   // one kind of note always stays on
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   await page.locator('label[for="nt-set-kindBoard"]').click();       // boards (N4) count as a kind too
   await page.locator('label[for="nt-set-kindList"]').click();
   await expect(page.locator('#nt-set-kindPage')).toBeDisabled();
@@ -110,7 +110,7 @@ test('stacks: notes with the same name are one card; it opens to all of them; Se
   await page.locator('.nt-row-link').first().click();
   await expect(page.locator('.nt-title')).toHaveValue('sub plan');
   // search folds them too
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await bar(page).fill('sub');
   await expect(page.locator('.nt-sec-results .nt-stack-count')).toHaveText('×3');
   await page.evaluate(() => localStorage.setItem('cm-notes-stacks', 'false'));
@@ -153,7 +153,7 @@ test('Archive: a note leaves the home screen (Undo), search still finds it, and 
   // Bring back, and Move to the trash, from the Archive
   await page.locator('.nt-card', { hasText: 'Book list' }).locator('.nt-card-more').click();
   await page.locator('.nt-menu-item', { hasText: 'Archive' }).click();
-  await page.goto('/new-notes/#/archive');
+  await page.goto('/notes/#/archive');
   await page.locator('.nt-unarchive').click();
   await expect(page.locator('.nt-empty')).toHaveText('Nothing in the archive.');
 });
@@ -201,7 +201,7 @@ test('folders (off until turned on): make one, move notes in, the chips filter, 
   await page.locator('.nt-card', { hasText: 'Period 2' }).locator('.nt-card-more').click();
   await expect(page.locator('.nt-menu-item', { hasText: 'Move to a folder' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   await page.locator('label[for="nt-set-folders"]').click();
   await page.locator('.nt-folder-new').click();
   await page.locator('.nt-dialog .nt-input').fill('Period 2');
@@ -257,9 +257,9 @@ test('Spanish: Settings, the setup, Archive and tidy-up, with nothing missing', 
   await expect(page.locator('.nt-foot-link')).toHaveText(['Archivo', 'Papelera', 'Ajustes']);
   await page.locator('.nt-card', { hasText: 'Viejo' }).locator('.nt-card-more').click();
   await page.locator('.nt-menu-item', { hasText: 'Archivar' }).click();
-  await page.goto('/new-notes/#/archive');
+  await page.goto('/notes/#/archive');
   await expect(page.locator('.nt-h1')).toHaveText('Archivo');
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   await expect(page.locator('.nt-set-group .nt-section-title').first()).toHaveText('Inicio');
   await page.locator('.nt-search-input').fill('papelera');
   await expect(page.locator('.nt-set-row legend b')).toHaveText(['Cuando todo en una lista está tachado', 'Vaciar la papelera después de']);
@@ -280,7 +280,7 @@ test.describe('on a phone', () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     await page.locator('.nt-setup-done').tap();
-    await page.goto('/new-notes/#/settings');
+    await page.goto('/notes/#/settings');
     await page.locator('label[for="nt-set-folders"]').tap();
     expect(await noSideways(page)).toBe(true);
     expect(await smallTargets(page, '.nt-settings-body')).toEqual([]);

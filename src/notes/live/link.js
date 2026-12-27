@@ -46,7 +46,7 @@ export function newPeerId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => a[b % 36]).join('');
 }
 // The join page: the code after # never reaches any server
-export const joinLink = code => `${location.origin}/new-notes/join/#${code}`;
+export const joinLink = code => `${location.origin}/notes/join/#${code}`;
 
 // ── locking ──
 async function deriveKey(kp, theirPub, code) {

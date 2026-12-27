@@ -24,10 +24,11 @@ npm run preview             # serve dist/ locally to check the build
 | `/app/` | `app/index.html` | the app |
 | `/guides/` | `guides/index.html` | seating chart guides (one folder per guide) |
 | `/privacy/` | `privacy/index.html` | privacy policy |
-| `/new-notes/` | `new-notes/index.html` | the new Notes, being built (not listed; takes over `/notes` later). Code in `src/notes/`, notes in `NOTES-N0.md` |
-| `/new-notes/join/` | `new-notes/join/index.html` | where guests join the new Notes' live boards, with a code or QR code (`src/notes/join.js`, `src/notes/live/`). Notes in `NOTES-N5.md` |
+| `/notes/` | `notes/index.html` | ClassMap Notes: pages, lists and boards (code in `src/notes/`, notes in `NOTES-N0.md`…`NOTES-N8.md`). Old AFFiNE addresses under `/notes/…` are sent here by `worker/index.js` and opened by `src/notes/old.js` |
+| `/notes/join/` | `notes/join/index.html` | where guests join live boards, with a code or QR code (`src/notes/join.js`, `src/notes/live/`). Notes in `NOTES-N5.md` |
+| `/new-notes/`, `/new-notes/join/` | `new-notes/…` | redirect pages for links made before N8 |
 
-`public/` (copied as-is): `manifest.json` (installable app, opens `/app/`), `icons/`, `sw.js`.
+`public/` (copied as-is): `manifest.json` (installable app, opens `/app/`), `icons/`, `sw.js`, and `notes/notes-sw.js`, which replaces the old Notes' offline worker, removes it and its caches, and reloads the page.
 
 **Before going public:** replace the `TODO` contact email in `index.html` and `privacy/index.html`.
 
@@ -93,7 +94,7 @@ src/
                             roster, rules, name list viewer, welcome.js (first run, sample class,
                             backup reminder, error banner)
   ui/theme.js               light/dark toggle
-  notes/                    the new Notes (/new-notes/): store.js keeps every note as a Yjs document in IndexedDB
+  notes/                    ClassMap Notes (/notes/): store.js keeps every note as a Yjs document in IndexedDB
   styles/                   CSS, loaded in the order listed in main.js
 public/sw.js                service worker (offline support)
 tests/app.spec.js           browser tests

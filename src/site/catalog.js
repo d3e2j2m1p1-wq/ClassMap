@@ -6,7 +6,9 @@
 //    listItems(app)          → items: { app, kind, id, title, at, … }
 //        seating: kind 'list' (a list and its people) and 'chart' (a seating chart)
 //        notes:   kind 'page' (from the readable copy Notes keeps of each page; see below; the new
-//                 Notes at /new-notes/ writes its pages and lists there too, keys 'nn/<id>')
+//                 Notes (src/notes/) writes its pages and lists there, keys 'nn/<id>'; a 'page' is one
+//                 from the AFFiNE fork that Notes replaced in N8: its link goes to /notes/workspace/…,
+//                 which Notes sends on to the note it became)
 //        slides:  kind 'deck'      library: kind 'book'      pixel: kind 'art'
 //    itemThumb(item)         → a picture address for the item, or '' (decks: the host draws them)
 //    toParcel(item, as)      → what another app receives:
@@ -255,7 +257,7 @@ export async function takeParcel({ wait = 30000, to = 'slides' } = {}) {
   db.close();
   return v || null;
 }
-const WHERE = { slides: '/slides/#take', notes: '/notes/#cm-take' };
+const WHERE = { slides: '/slides/#take', notes: '/notes/#take' };
 // Call straight from the tap, so the browser lets the new tab open
 export async function sendTo(app, makeParcel) {
   let w = null;
@@ -287,7 +289,7 @@ export function renameRecent(app, id, title) {
 export function forgetRecent(app, id) { writeRecent(readRecent().filter(r => !(r.app === app && r.id === String(id)))); }
 export const clearRecent = () => writeRecent([]);
 export function recentHref(r) {
-  if (r.app === 'notes' && r.kind === 'new') return /^[a-z0-9]+$/.test(String(r.id)) ? '/new-notes/#/open/' + r.id : '';   // the new Notes (until it takes over /notes in N8)
+  if (r.app === 'notes' && r.kind === 'new') return /^[a-z0-9]+$/.test(String(r.id)) ? '/notes/#/open/' + r.id : '';   // a note in Notes (src/notes/)
   if (r.app === 'notes' && r.kind === 'page') { const [ws, page] = String(r.id).split('/'); return ws && page ? `/notes/workspace/${encodeURIComponent(ws)}/${encodeURIComponent(page)}` : ''; }
   const id = encodeURIComponent(r.id);
   return { 'seating:chart': '/app/#chart=' + id, 'slides:deck': '/slides/#/deck/' + id, 'library:book': '/library/#book=' + id, 'pixel:art': '/pixel/#/art/' + id }[`${r.app}:${r.kind}`] || '';

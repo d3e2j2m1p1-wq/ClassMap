@@ -191,3 +191,7 @@ export async function firstOpen({ toast, t, go }) {
   } catch { toast(t('Couldn’t bring in the old notes. Try again from Settings → Saving.'), { ms: 10000 }); }
 }
 export const resetFirstOpen = () => { try { localStorage.removeItem(CHECKED_KEY); } catch { /* private */ } };
+export const markChecked = () => { try { localStorage.setItem(CHECKED_KEY, String(Date.now())); } catch { /* private */ } };
+// the note an old page became (null: it hasn't come over)
+export const movedId = (notebook, page) => moved()[`${notebook}/${page}`] || null;
+export const movedKeys = () => new Set(Object.keys(moved()));

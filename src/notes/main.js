@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════
-//  The new ClassMap Notes — start-up (N0 the groundwork, N1 home and lists). Built at the hidden address /new-notes/
-//  while ClassMap Notes (the AFFiNE fork) keeps serving /notes; it takes over /notes in N8.
+//  ClassMap Notes — start-up. Built at /new-notes/ in phases N0–N7 while the AFFiNE fork kept /notes;
+//  it took over /notes in N8 (old.js: the fork's addresses and its offline worker).
 //  The shared app bar, ClassMap's language, light and dark, the colour themes from the website's
 //  "Make it yours", the phone layout, notes saved on this device as Yjs documents (store.js),
 //  the trash (emptied after 7 days) and offline (offline.js).
@@ -24,6 +24,7 @@ import * as store from './store.js';
 import { startDrive, driveReady, sync as driveSync } from './drive.js';
 import { keepCopies } from './connect.js';
 import { firstOpen, lookForOld } from './moveover.js';
+import { retireOldWorker, oldAddress } from './old.js';
 import { openDB, changes, purgeTrash, flushAll, persist } from './store.js';
 import { initViews, route, refresh } from './views.js';
 import { pref, setupDone } from './prefs.js';
@@ -65,6 +66,9 @@ async function start() {
   let storage = true;
   try { await openDB(); } catch { storage = false; }
   initViews($('#notes'), { storage });
+  retireOldWorker();   // the old Notes' offline copy of itself (old.js)
+  // an address from the old Notes: on to the note that page became
+  if (storage) { const to = await oldAddress({ toast, t }).catch(() => '#/'); if (to) history.replaceState(null, '', '/notes/' + to); }
   await route();
   bootDone();        // the first screen is up: take down the loader
   if (!storage) return;

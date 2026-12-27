@@ -420,10 +420,15 @@ test('the From ClassMap page for Notes: what Notes can take, handed back to the 
   expect(errors).toEqual([]);
 });
 
-test('send to Notes: from a chart, a deck and Pixel art, Notes opens and the parcel waits for it', async ({ page, context }) => {
+test('send to Notes: from a chart, a deck and Pixel art, Notes opens and makes a page of it', async ({ page, context }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.setItem('cm-lang', 'en'); localStorage.setItem('cm-ai', JSON.stringify({ tipSeen: true })); localStorage.setItem('cm-welcome-seen', '1'); } });
   await seed(page);
-  const waiting = async p => p.evaluate(async () => { const { takeParcel } = await import('/src/site/catalog.js'); const v = await takeParcel({ to: 'notes', wait: 5000 }); return v && { type: v.type, title: v.title, n: (v.items || []).length, blob: v.blob instanceof Blob }; });
+  // Notes (src/notes/, at /notes/ since N8) takes what was sent and opens it as a new page
+  const made = async (tab, title, { picture = false, lines = 0 } = {}) => {
+    await expect(tab.locator('.nt-title')).toHaveValue(title, { timeout: 15000 });
+    if (picture) await expect(tab.locator('.ProseMirror img')).toHaveCount(1);
+    if (lines) await expect(tab.locator('.ProseMirror li, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror p:not(:empty)')).not.toHaveCount(0);
+  };
   // Seating: the chart card asks where to
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
@@ -432,8 +437,7 @@ test('send to Notes: from a chart, a deck and Pixel art, Notes opens and the par
   await page.locator('.chart-card').first().hover();
   await page.locator('.chart-card .chart-card-slides').first().click();
   let [tab2] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Notes', exact: true }).click()]);
-  await expect(tab2).toHaveURL(/\/notes\/#cm-take$/);
-  expect(await waiting(page)).toEqual({ type: 'picture', title: 'Monday', n: 0, blob: true });
+  await made(tab2, 'Monday', { picture: true });
   await tab2.close();
   // Slides: the deck menu
   await page.goto('/slides/');
@@ -443,13 +447,13 @@ test('send to Notes: from a chart, a deck and Pixel art, Notes opens and the par
   const box = await page.locator('.sl-menu').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(800);
   [tab2] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Send to Notes (as an outline)' }).click()]);
-  expect(await waiting(page)).toEqual({ type: 'outline', title: 'Source', n: 2, blob: false });
+  await made(tab2, 'Source', { lines: 2 });
   await tab2.close();
   // Pixel
   await page.goto('/pixel/');
   await page.locator('.px-card', { hasText: 'Robot' }).locator('.px-card-more').click();
   [tab2] = await Promise.all([context.waitForEvent('page'), page.locator('.px-menu [data-a="notes"]').click()]);
-  expect(await waiting(page)).toEqual({ type: 'picture', title: 'Robot', n: 0, blob: true });
+  await made(tab2, 'Robot', { picture: true });
   // a parcel for Notes is never picked up by Slides
   await page.evaluate(async () => { const { putParcel } = await import('/src/site/catalog.js'); await putParcel({ type: 'names', names: ['x'], to: 'notes' }); });
   expect(await page.evaluate(async () => (await import('/src/site/catalog.js')).takeParcel({ wait: 0 }))).toBeNull();

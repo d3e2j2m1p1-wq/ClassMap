@@ -62,7 +62,13 @@ export default {
     if (url.pathname.startsWith('/api/vetro/')) return vetro(request, url, env);
     if (url.pathname.startsWith('/api/google/')) return google(request, url, env);
     if (url.pathname.startsWith('/models/')) return models(request, url);
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    // Notes: an address under /notes/ that isn't a file (the old Notes' /notes/workspace/<notebook>/<page>)
+    // goes to Notes with the old address, which sends it on to the note that page became (src/notes/old.js)
+    if (res.status === 404 && request.method === 'GET' && /^\/notes\/./.test(url.pathname) && !/\.[a-z0-9]{1,5}$/i.test(url.pathname)) {
+      return Response.redirect(new URL('/notes/?from=' + encodeURIComponent(url.pathname), url).href, 302);
+    }
+    return res;
   },
 };
 

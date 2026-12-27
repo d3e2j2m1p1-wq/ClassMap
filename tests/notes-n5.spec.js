@@ -1,5 +1,5 @@
-// The new ClassMap Notes, N5 (live boards), at /new-notes/: a board goes live over ClassMap's relay
-// (direct connection first), guests join from the plain join page (/new-notes/join/) with a code or
+// The new ClassMap Notes, N5 (live boards), at /notes/: a board goes live over ClassMap's relay
+// (direct connection first), guests join from the plain join page (/notes/join/) with a code or
 // QR code and no account. The host picks whether guests edit or add things for approval; what a
 // guest adds offline comes back in a frame for approval; cursors show; class mode (sticky notes
 // only, Lock the board, Follow me) works.
@@ -26,7 +26,7 @@ async function prep(page, { lang = 'en', direct = false } = {}) {
 }
 async function hostBoard(page, tpl = 'kwl', opts = {}) {
   const errors = await prep(page, opts);
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await page.waitForFunction(() => window.__notes);
   await page.locator('.nt-bar-go').click();
   await page.locator('.nt-menu-item').nth(2).click();
@@ -48,7 +48,7 @@ async function goLive(page, { kind = 'people', mode = null, name = 'Ms. Ruiz', k
 }
 // A guest joins (the join page, the code after #) and the host lets them in: returns both check words
 async function join(host, guest, code, name = 'Ben') {
-  await guest.goto('/new-notes/join/#' + code);
+  await guest.goto('/notes/join/#' + code);
   await expect(guest.locator('.nt-join-code')).toHaveValue(code.slice(0, 3) + '-' + code.slice(3));
   await guest.locator('.nt-join-name').fill(name);
   await guest.locator('.nt-join-go').click();
@@ -196,7 +196,7 @@ test('a class: sticky notes only, Let everyone in, Lock the board, Follow me', a
   for (const name of ['Ava', 'Leo']) {
     const c = await browser.newContext({ ...PHONE }), p = await c.newPage();
     await prep(p);
-    await p.goto('/new-notes/join/#' + code);
+    await p.goto('/notes/join/#' + code);
     await p.locator('.nt-join-name').fill(name);
     await p.locator('.nt-join-go').click();
     await expect(p.locator('.nt-join-words')).toBeVisible({ timeout: 15000 });
@@ -255,7 +255,7 @@ test('ending: guests may keep a copy; the code stops working, and the relay kept
   // the code is gone: nobody can join with it now
   const late = await (await browser.newContext()).newPage();
   await prep(late);
-  await late.goto('/new-notes/join/#' + code);
+  await late.goto('/notes/join/#' + code);
   await late.locator('.nt-join-name').fill('Late');
   await late.locator('.nt-join-go').click();
   await expect(late.locator('.nt-banner-warn')).toContainText('That code isn’t active');
@@ -270,7 +270,7 @@ test('the join page on a phone, in Spanish: big enough to tap, nothing sideways,
   const hc = await browser.newContext(), gc = await browser.newContext({ ...PHONE });
   const host = await hc.newPage(), guest = await gc.newPage();
   await hostBoard(host, 'brainstorm', { lang: 'es' }); await prep(guest, { lang: 'es' });
-  await guest.goto('/new-notes/join/');
+  await guest.goto('/notes/join/');
   await expect(guest.locator('h1')).toHaveText('Unirse a una pizarra en vivo');
   expect(await noSideways(guest)).toBe(true);
   expect(await smallTargets(guest, '#join')).toEqual([]);
@@ -291,7 +291,7 @@ test('the join page on a phone, in Spanish: big enough to tap, nothing sideways,
 
 test('Settings → Boards and live: who can edit, and cursors', async ({ page }) => {
   await prep(page);
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   const group = page.locator('.nt-set-group', { hasText: 'Boards and live' });
   await expect(group).toContainText('On a live board, guests can');
   await expect(group).toContainText('Show where others are pointing');
@@ -300,7 +300,7 @@ test('Settings → Boards and live: who can edit, and cursors', async ({ page })
   await page.locator('.nt-search-input').fill('cursors');
   await expect(page.locator('.nt-set-group')).toHaveCount(1);
   // the new default when going live
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await page.locator('.nt-bar-go').click();
   await page.locator('.nt-menu-item').nth(2).click();
   await page.locator('[data-tpl="blank"]').click();

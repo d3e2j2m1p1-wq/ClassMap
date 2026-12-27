@@ -159,7 +159,7 @@ function draw() {
       ${code ? `<div class="nt-live-code">
         <div class="nt-live-qr" data-no-i18n>${qrSVG(joinLink(st.code), 4)}</div>
         <div><p class="nt-live-hint">${esc(t('Scan the code, or go to'))}</p>
-          <p class="nt-live-url" data-no-i18n>${esc(location.host)}/new-notes/join</p>
+          <p class="nt-live-url" data-no-i18n>${esc(location.host)}/notes/join</p>
           <p class="nt-live-hint">${esc(t('and type'))}</p><p class="nt-live-big-code" data-no-i18n>${esc(code)}</p></div>
       </div>
       <div class="nt-live-row-btns"><button type="button" class="nt-btn nt-btn-ghost nt-btn-small" data-lp="copy">${esc(t('Copy the link'))}</button>
@@ -238,7 +238,7 @@ function showBig() {
   el.setAttribute('aria-label', t('Join the board'));
   el.innerHTML = `<div class="nt-live-big-card"><h2>${esc(t('Join the board'))}</h2>
     <div class="nt-live-big-qr" data-no-i18n>${qrSVG(joinLink(session.s.code), 10)}</div>
-    <p>${esc(t('Scan the code, or go to'))} <b data-no-i18n>${esc(location.host)}/new-notes/join</b> ${esc(t('and type'))}</p>
+    <p>${esc(t('Scan the code, or go to'))} <b data-no-i18n>${esc(location.host)}/notes/join</b> ${esc(t('and type'))}</p>
     <p class="nt-live-big-code" data-no-i18n>${esc(formatCode(session.s.code))}</p>
     <button type="button" class="nt-btn nt-btn-primary">${esc(t('Close'))}</button></div>`;
   const close = () => { el.remove(); removeEventListener('keydown', key, true); };

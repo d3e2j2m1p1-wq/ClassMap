@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════
-//  The new ClassMap Notes: the join page for live boards (/new-notes/join/, until /notes is the
-//  new Notes in N8). A guest scans the QR code (the code comes after #, so it never reaches a
+//  ClassMap Notes: the join page for live boards (/notes/join/; /new-notes/join/ goes on to it).
+//  A guest scans the QR code (the code comes after #, so it never reaches a
 //  server) or types the code, gives a name, and waits to be let in: both screens show the same
 //  two check words. Then the board, live. No app and no account.
 //  The board is kept only in this page's memory. When the board ends it's gone, unless the host
@@ -182,7 +182,7 @@ async function ended(st) {
     e.currentTarget.disabled = true;
     try {
       const nid = await keepCopy(s);
-      message(t('Kept'), t('The board is in Notes on this device.'), `<a class="nt-btn nt-btn-primary" href="/new-notes/#/board/${esc(nid)}">${esc(t('Open it in Notes'))}</a>`);
+      message(t('Kept'), t('The board is in Notes on this device.'), `<a class="nt-btn nt-btn-primary" href="/notes/#/board/${esc(nid)}">${esc(t('Open it in Notes'))}</a>`);
     } catch { toast(t('Couldn’t keep a copy: this browser is blocking storage')); e.currentTarget.disabled = false; }
   });
   if (!kept) s.doc.destroy();

@@ -1,11 +1,11 @@
-// The new ClassMap Notes, N4 (boards), at /new-notes/: Notes' own board as a Yjs document, with
+// The new ClassMap Notes, N4 (boards), at /notes/: Notes' own board as a Yjs document, with
 // Slides' pen, sticky notes, text, shapes and pictures, the five board templates, a page that flips
 // to a board and back, and printing. Done when a board saves, prints and reopens offline.
 import { test, expect } from '@playwright/test';
 import { PHONE, noSideways, smallTargets } from './phone-checks.js';
 
 const BUILT = 'http://127.0.0.1:8799';
-async function open(page, { lang = 'en', url = '/new-notes/' } = {}) {
+async function open(page, { lang = 'en', url = '/notes/' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(l => {
@@ -273,7 +273,7 @@ test.describe('offline', () => {
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await expect.poll(() => page.evaluate(async () => {
       const keys = (await (await caches.open('classmap-v3')).keys()).map(r => new URL(r.url).pathname);
-      return keys.includes('/new-notes/') && keys.some(k => k.endsWith('.js'));
+      return keys.includes('/notes/') && keys.some(k => k.endsWith('.js'));
     }), { timeout: 15000 }).toBe(true);
     await page.waitForTimeout(500);
     await context.setOffline(true);

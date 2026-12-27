@@ -1,4 +1,4 @@
-// The new ClassMap Notes, N1 (home and lists), at /new-notes/: the home screen (pinned, lists in
+// The new ClassMap Notes, N1 (home and lists), at /notes/: the home screen (pinned, lists in
 // progress, recent), search and the bar at the bottom; lists with headings, one-tap cross-off with
 // Undo, the three ways to show checked items, editing, the trash when a list is done, starting again
 // with the usual items, and suggestions from past items.
@@ -15,7 +15,7 @@ async function open(page, { lang = 'en', init = {} } = {}) {
     localStorage.setItem('cm-notes-setup-done', '1');      // the first-run setup (N3) has its own test
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
   }, [lang, init]);
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await expect(page.locator('#notes .nt-wrap')).toBeVisible();
   await page.waitForFunction(() => window.__notes);
   return errors;
@@ -96,13 +96,6 @@ test('home: pin, rename and move to the trash from a card’s menu (with Undo); 
   // a page opens (N2)
   await page.locator('.nt-card-main', { hasText: 'Old test page' }).click();
   await expect(page.locator('.nt-title')).toHaveValue('Old test page');
-  // the preview notice can be hidden for good
-  await page.goto('/new-notes/');
-  await page.locator('.nt-preview-x').click();
-  await expect(page.locator('.nt-preview')).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('.nt-card').first()).toBeVisible();
-  await expect(page.locator('.nt-preview')).toHaveCount(0);
 });
 
 test('a list: headings with #, items under the heading tapped last, one tap to cross off, Undo', async ({ page }) => {
@@ -254,7 +247,7 @@ test('suggestions: items added before come back while typing, and go under the s
 test('a list opened and left with no name and nothing on it is not kept; one with a name is', async ({ page }) => {
   await open(page);
   const id = await page.evaluate(() => window.__notes.createNote({ kind: 'list' }).then(n => n.id));
-  await page.goto(`/new-notes/#/list/${id}`);
+  await page.goto(`/notes/#/list/${id}`);
   await expect(page.locator('.nt-title')).toHaveAttribute('placeholder', 'Untitled list');
   await page.locator('.nt-back').click();
   await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');

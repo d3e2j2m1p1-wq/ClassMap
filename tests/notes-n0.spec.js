@@ -1,4 +1,4 @@
-// The new ClassMap Notes, N0 (the groundwork), at the hidden address /new-notes/: the empty app with
+// The new ClassMap Notes, N0 (the groundwork), at the hidden address /notes/: the empty app with
 // the shared app bar, light and dark, the colour themes, Spanish and the phone layout; every note
 // saved on the device as a Yjs document; the trash that empties after 7 days; and opening offline.
 import { test, expect } from '@playwright/test';
@@ -7,7 +7,7 @@ import { PHONE, noSideways, smallTargets, smallInputs } from './phone-checks.js'
 const BUILT = 'http://127.0.0.1:8799';   // the built site (wrangler dev, started by playwright.config.js)
 const DAY = 24 * 60 * 60 * 1000;
 
-async function open(page, { lang = 'en', init = {}, url = '/new-notes/' } = {}) {
+async function open(page, { lang = 'en', init = {}, url = '/notes/' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(([l, kv]) => {
@@ -30,19 +30,18 @@ async function trashFromHome(page, name, tap = false) {
 }
 const make = (page, title, kind = 'page') => page.evaluate(([title, kind]) => window.__notes.createNote({ title, kind }).then(n => n.id), [title, kind]);
 
-test('the empty app: the shared bar with Notes marked, the preview notice, nothing yet, the trash, kept out of search', async ({ page }) => {
+test('the empty app at /notes/: the shared bar with Notes marked, nothing yet, the trash, no preview notice any more', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('.nt-appbar.cm-bar')).toBeVisible();
   await expect(page.locator('.cm-bar-apps [aria-current="page"]')).toHaveAttribute('data-app', 'notes');
-  await expect(page.locator('.nt-banner')).toContainText('This is the new Notes, still being built');
-  await expect(page.locator('.nt-banner .nt-open-old')).toHaveAttribute('href', '/notes/');
+  await expect(page.locator('.nt-preview')).toHaveCount(0);      // it's Notes now (N8), not a preview
   await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');
   await expect(page.locator('.nt-trash-link')).toBeVisible();
   await expect(page.locator('#themeBtn')).toBeVisible();
   await expect(page.locator('#cmBoot:not([data-done])')).toHaveCount(0);   // the loader is down (or already gone)
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-  await expect(page).toHaveTitle('ClassMap Notes (preview)');
-  // not listed: not in the sitemap, the apps menu or the home page
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page).toHaveTitle('ClassMap Notes');
+  // the old hidden address isn't listed anywhere
   const sitemap = await (await page.request.get('/sitemap.xml')).text();
   expect(sitemap).not.toContain('new-notes');
   expect(await page.locator('.cm-bar a[href*="new-notes"]').count()).toBe(0);
@@ -86,7 +85,7 @@ test('every note is a Yjs document on the device: changes are saved, survive a r
 
   // the same note open in two tabs stays the same
   const other = await context.newPage();
-  await other.goto('/new-notes/');
+  await other.goto('/notes/');
   await other.waitForFunction(() => window.__notes);
   await other.evaluate(async id => { window.__h = await window.__notes.openDoc(id); }, id);
   await page.evaluate(async id => { window.__h = await window.__notes.openDoc(id); window.__h.doc.getArray('items').push(['Apples']); await window.__h.flush(); }, id);
@@ -249,7 +248,7 @@ for (const [where, use] of [['a laptop', {}], ['a phone', PHONE]]) {
       await expect.poll(() => page.evaluate(async () => {
         const c = await caches.open('classmap-v3');
         const keys = (await c.keys()).map(r => new URL(r.url).pathname);
-        return keys.includes('/new-notes/') && keys.some(k => k.endsWith('.js')) && keys.some(k => k.endsWith('.css'));
+        return keys.includes('/notes/') && keys.some(k => k.endsWith('.js')) && keys.some(k => k.endsWith('.css'));
       }), { timeout: 15000 }).toBe(true);
       await page.waitForTimeout(500);   // the last files land in the cache
       await context.setOffline(true);
@@ -264,7 +263,7 @@ for (const [where, use] of [['a laptop', {}], ['a phone', PHONE]]) {
       await expect(page.locator('.nt-check')).toHaveText('Milk');
       await page.reload();
       await expect(page.locator('.nt-check')).toHaveText('Milk');
-      await page.goto(BUILT + '/new-notes/');
+      await page.goto(BUILT + '/notes/');
       await expect(page.locator('.nt-card b')).toHaveText('Groceries');
       await context.setOffline(false);
       await expect(page.locator('.nt-offline')).toBeHidden();

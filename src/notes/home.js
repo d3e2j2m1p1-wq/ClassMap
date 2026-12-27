@@ -25,7 +25,6 @@ import { homeSections, staleNotes, stacks, seen, CAPS } from './tidy.js';
 import { openDoc } from './store.js';
 import * as B from './board.js';
 
-const PREVIEW_KEY = 'cm-notes-preview-hidden';
 const SNOOZE_KEY = 'cm-notes-tidy-snooze';
 const SNOOZE = 14 * 24 * 60 * 60 * 1000;
 let root = null, query = '', stopKeyboard = null, notesNow = [], trashCount = 0;
@@ -36,7 +35,7 @@ try { folder = sessionStorage.getItem('cm-notes-folder') || null; } catch { /* b
 export async function show(el) {
   root = el;
   query = '';
-  document.title = t('ClassMap Notes (preview)');
+  document.title = t('ClassMap Notes');
   root.innerHTML = `<div class="nt-wrap nt-home"><div class="nt-home-body"></div></div>
     <div class="nt-bar-wrap">
       <div class="nt-chips nt-open-chips" hidden></div>
@@ -80,15 +79,6 @@ async function draw() {
   if (folder && !names.includes(folder)) folder = null;
   const archived = notes.filter(n => n.archivedAt).length;
   let html = '';
-
-  let hidden = false;
-  try { hidden = localStorage.getItem(PREVIEW_KEY) === '1'; } catch { /* blocked */ }
-  if (!hidden && !q) html += `<div class="nt-banner nt-preview" role="note">
-      <span class="nt-tag">${esc(t('Preview'))}</span>
-      <p>${esc(t('This is the new Notes, still being built. Your notes are still in Notes as usual.'))}</p>
-      <span class="nt-banner-actions"><a class="nt-btn nt-btn-ghost nt-open-old" href="/notes/">${esc(t('Open Notes'))}</a></span>
-      <button type="button" class="nt-icon-btn nt-preview-x" data-focus-key="px" aria-label="${esc(t('Hide this notice'))}" title="${esc(t('Hide this notice'))}">${ICONS.close}</button>
-    </div>`;
 
   // tidy-up, "Ask me": one calm line
   const months = pref('tidyAfter'), stale = pref('tidy') === 'ask' && !q ? staleNotes(notes, { months }) : [];
@@ -243,8 +233,6 @@ async function go(typed) {
 }
 
 async function click(e) {
-  const x = e.target.closest('.nt-preview-x');
-  if (x) { try { localStorage.setItem(PREVIEW_KEY, '1'); } catch { /* blocked */ } draw(); return; }
   const chip = e.target.closest('[data-open]');
   if (chip) { const n = notesNow.find(y => y.id === chip.dataset.open); if (n) openNote(n); return; }
   const all = e.target.closest('.nt-show-all');

@@ -42,7 +42,7 @@
   </header>
   <div class="page-head">
     <h1>Política de privacidad</h1>
-    <p class="doc-date">Vigente desde el 10 de diciembre de 2026. Esta es una traducción; si difiere de la <a href="/es/privacidad/" hreflang="en">versión en inglés</a>, rige la versión en inglés.</p>
+    <p class="doc-date">Vigente desde el 26 de diciembre de 2026. Esta es una traducción; si difiere de la <a href="/es/privacidad/" hreflang="en">versión en inglés</a>, rige la versión en inglés.</p>
   </div>
   <img class="head-sprig" src="/art/sprig.webp" width="560" height="584" alt="" aria-hidden="true">
 </div>
@@ -53,7 +53,7 @@
   <h2>Qué guarda ClassMap y dónde</h2>
   <p>Cuando usas ClassMap, todo lo que escribes (nombres de clases, nombres de estudiantes, los grupos y etiquetas que asignas, reglas de asientos, notas, distribuciones del salón y fotos del aula) se guarda <b>en tu navegador, en tu dispositivo</b> (en el almacenamiento IndexedDB del navegador). No se nos envía. Borrar los datos del sitio de ClassMap en tu navegador lo elimina, así que te recomendamos usar <em>Copia de todo</em> para guardar una copia.</p>
   <p>ClassMap también guarda algunas configuraciones en tu navegador, como el tema claro u oscuro, los nombres que aprendió para clasificar automáticamente y cuándo hiciste tu última copia de seguridad.</p>
-  <p><b>Pasar trabajo entre las apps.</b> <em>Desde ClassMap</em> (en Slides y Notes), <em>Enviar a Slides</em>, <em>Enviar a Notes</em> y <em>Recientes</em> (en la barra de arriba de cada app) pasan dentro de tu navegador: las apps de ClassMap comparten el mismo almacenamiento en tu dispositivo, así que una app lee lo que otra guardó ahí. Nada se nos envía. Para que las otras apps puedan usar tus páginas de Notes, Notes guarda una copia sencilla de las palabras de cada página (sin imágenes) en el mismo almacenamiento del navegador, que se actualiza mientras editas y se borra cuando se borra la página. Recientes guarda los nombres de las últimas 12 cosas que abriste, solo en este dispositivo; <em>Borrar la lista</em> los quita.</p>
+  <p><b>Pasar trabajo entre las apps.</b> <em>Desde ClassMap</em> (en Slides y Notes), <em>Enviar a Slides</em>, <em>Enviar a Notes</em> y <em>Recientes</em> (en la barra de arriba de cada app) pasan dentro de tu navegador: las apps de ClassMap comparten el mismo almacenamiento en tu dispositivo, así que una app lee lo que otra guardó ahí. Nada se nos envía. Para que las otras apps puedan usar tus páginas y listas de Notes, Notes guarda una copia sencilla de las palabras de cada una (sin imágenes) en el mismo almacenamiento del navegador, que se actualiza mientras editas y se borra cuando se borra. Recientes guarda los nombres de las últimas 12 cosas que abriste, solo en este dispositivo; <em>Borrar la lista</em> los quita.</p>
 
   <h2>Inicio de sesión con Google y Google Drive (opcional)</h2>
   <p><b>Iniciar sesión en la parte de arriba del sitio</b> le pide a Google solo tu <b>dirección de correo</b>. ClassMap la guarda en tu navegador, en este dispositivo, para que todas las apps de ClassMap muestren la misma cuenta y Google no vuelva a preguntar qué cuenta usar. Nunca se nos envía, y no se guarda ningún inicio de sesión de Google. <em>Cerrar sesión en este dispositivo</em> la borra y apaga el guardado en Google Drive en las apps de este dispositivo. Iniciar sesión no guarda nada en tu Drive por sí solo; eso lo activas en cada app.</p>
@@ -82,7 +82,7 @@
   <p>El uso y la transferencia que hace ClassMap de la información recibida de las API de Google cumple con la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los Servicios de API de Google</a>, incluidos los requisitos de Uso Limitado. Los datos de Google se usan solo para darte las funciones de sincronización e importación de listas de ClassMap. No se usan para publicidad, no se venden, no se comparten con nadie y no se usan para entrenar modelos de IA ni de aprendizaje automático.</p>
 
   <h2>Enviar y recibir (opcional)</h2>
-<p><em>Enviar y recibir</em> pasa una clase, un mapa o todo a otro dispositivo (tuyo o de otro maestro) sin un archivo. ClassMap Pixel (dibujos), ClassMap Notes (una página o un cuaderno entero) y ClassMap Slides (una presentación, con sus imágenes, notas del orador, comentarios y reacciones) usan exactamente la misma transferencia. Esto es lo que pasa exactamente:</p>
+<p><em>Enviar y recibir</em> pasa una clase, un mapa o todo a otro dispositivo (tuyo o de otro maestro) sin un archivo. ClassMap Pixel (dibujos) y ClassMap Slides (una presentación, con sus imágenes, notas del orador, comentarios y reacciones) usan exactamente la misma transferencia. Esto es lo que pasa exactamente:</p>
 <ul>
 <li>El dispositivo que envía muestra un código corto (y un código QR). El otro dispositivo lo escribe. Ambos se conectan, hasta por 10 minutos, a un punto de encuentro temporal en el servidor de ClassMap (un Cloudflare Worker).</li>
 <li>Los dos dispositivos acuerdan una clave secreta entre ellos. El servidor hace pasar su saludo inicial pero <b>nunca tiene la clave</b>. Ambas pantallas muestran las mismas dos palabras de verificación, para que confirmes que estás conectado al dispositivo correcto.</li>
@@ -184,6 +184,15 @@
 <li>Las <b>copias de seguridad</b> que exportas se guardan como un archivo en tu dispositivo; no se envía nada.</li>
 </ul>
 
+<h2 id="notes">ClassMap Notes: pizarras en vivo, Google Drive y el Notes anterior</h2>
+<p>ClassMap Notes guarda tus páginas, listas y pizarras en tu navegador, en tu dispositivo, con sus imágenes, igual que las otras apps. Dos cosas son opcionales, y una pasa una sola vez:</p>
+<ul>
+<li><b>Pizarras en vivo</b> (cuando pulsas el botón de personas en una pizarra): los invitados se unen con un código o un código QR, sin cuenta. El dispositivo de cada invitado y el tuyo acuerdan una clave secreta entre ellos, y dejas entrar a un invitado solo después de que ambas pantallas muestran las mismas dos palabras de verificación. La pizarra va entonces <b>directo de tu dispositivo a los suyos</b> cuando la red lo permite, y si no, por un punto de encuentro temporal en el servidor de ClassMap (un Cloudflare Worker), <b>cifrada en el dispositivo</b> para que el servidor no pueda leerla. Ahí <b>no se guarda nada</b>: ni la pizarra ni el código, y el punto de encuentro se cierra cuando termina la pizarra o pasadas dos horas. Todos en la pizarra ven los nombres que escribieron los demás y dónde están sus punteros. La copia de un invitado se guarda solo en la memoria de ese navegador y desaparece cuando termina la pizarra, a menos que dejes que los invitados se queden con una copia.</li>
+<li><b>Guardar una copia en Google Drive</b> (Ajustes → Guardar; apagado a menos que lo actives): Notes guarda un archivo, <b>“ClassMap Notes.json”</b>, con todas tus notas, y una carpeta <b>“ClassMap Notes pictures”</b> con sus imágenes, en tu propio Google Drive, con el mismo permiso <code>drive.file</code> que las otras apps. Tu navegador habla directamente con Google Drive. Apágalo en Ajustes cuando quieras; los archivos se quedan en tu Drive hasta que los borres.</li>
+<li><b>El paso desde el ClassMap Notes anterior:</b> la primera vez que se abre Notes, lee los cuadernos que el ClassMap Notes anterior guardó en este navegador y los copia en Notes, en este dispositivo. No se envían a ningún lado y los cuadernos anteriores no cambian.</li>
+<li><b>Exportar todo</b> crea un archivo .zip en tu dispositivo, que tú conservas.</li>
+</ul>
+
 <h2>Lo que no hacemos</h2>
   <ul>
     <li>Sin cuentas ni bases de datos de ClassMap para tus clases, estudiantes, mapas, diapositivas o biblioteca. La única excepción es opcional: iniciar sesión en <a href="/es/privacidad/#collection">Mi colección</a>, un registro personal que los estudiantes no usan. Fuera de eso, el código del servidor de ClassMap solo hace pasar las cosas (como las transferencias de <em>Enviar y recibir</em>, cifradas) y no guarda nada.</li>
@@ -199,7 +208,7 @@
   <h2>Borrar tus datos</h2>
   <ul>
     <li><b>En tu dispositivo:</b> borra clases, mapas y libros en ClassMap, o borra los datos del sitio de ClassMap en tu navegador.</li>
-    <li><b>En Google Drive:</b> borra el archivo “ClassMap data.json”.</li>
+    <li><b>En Google Drive:</b> borra el archivo “ClassMap data.json” (y, para Notes, “ClassMap Notes.json” y la carpeta “ClassMap Notes pictures”).</li>
     <li><b>Cuenta de Mi colección:</b> cierra sesión en la configuración de Mi colección. Para borrar tu cuenta y todo lo que se guarda con ella, escríbenos desde la dirección con la que iniciaste sesión.</li>
     <li><b>Acceso de Google:</b> cierra sesión en ClassMap, o quita ClassMap en <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
   </ul>

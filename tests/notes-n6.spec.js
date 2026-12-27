@@ -1,4 +1,4 @@
-// The new ClassMap Notes, N6 (connected), at /new-notes/: From ClassMap (a seating chart or a class
+// The new ClassMap Notes, N6 (connected), at /notes/: From ClassMap (a seating chart or a class
 // list into a page, a list or a board), Send to Slides, Recent, a readable copy for the other apps,
 // what other apps send (#take), a copy in Google Drive when turned on, and Export everything.
 // Done when a seating chart lands in a page and a Drive copy round-trips.
@@ -35,7 +35,7 @@ async function seedSeating(page) {
   }));
 }
 async function open(page) {
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await page.waitForFunction(() => window.__notes);
 }
 async function newNote(page, kind, title) {
@@ -83,7 +83,7 @@ test('From ClassMap: a seating chart lands in a page; a class list as a checklis
   await expect(editor(page).locator('img')).toHaveCount(1);
   await expect(editor(page).locator('ul[data-type="taskList"] li p')).toHaveCount(4);
   // a list: the names as items, under the class's name
-  await page.goto('/new-notes/#/');
+  await page.goto('/notes/#/');
   await newNote(page, 'list', 'Field trip forms');
   await page.locator('.nt-list-more, .nt-icon-btn[aria-label="List options"]').first().click();
   await menuItem(page, 'Add names from ClassMap…').click();
@@ -91,7 +91,7 @@ test('From ClassMap: a seating chart lands in a page; a class list as a checklis
   await expect(page.locator('.nt-toast')).toContainText('Added 4 names');
   await expect(page.locator('.nt-item .nt-item-text')).toHaveText(['Ana Ruiz', 'Ben Cole', 'Cara Diaz', 'Dev Shah']);
   // a board: one sticky note each, and the chart as a picture
-  await page.goto('/new-notes/#/');
+  await page.goto('/notes/#/');
   await newNote(page, 'board', 'Groups');
   await page.locator('.nt-board-more').click();
   await menuItem(page, 'Add from ClassMap…').click();
@@ -119,7 +119,7 @@ test('Recent, and a readable copy the other apps grab from', async ({ page }) =>
   await page.waitForTimeout(3000);     // Recent takes the new name with the next background update
   await page.locator('.cm-bar-recent').click();
   const link = page.locator('.cm-bar-ritem', { hasText: 'Lab partners' });
-  await expect(link).toHaveAttribute('href', '/new-notes/#/open/' + id);
+  await expect(link).toHaveAttribute('href', '/notes/#/open/' + id);
   await page.keyboard.press('Escape');
   // the other apps see the page (Seating takes its list as names, Slides as slides)
   await expect.poll(() => page.evaluate(async () => {
@@ -130,8 +130,8 @@ test('Recent, and a readable copy the other apps grab from', async ({ page }) =>
   await page.locator('.nt-page-more').click();
   await menuItem(page, 'Flip to a board').click();
   await expect(page.locator('.nt-stage')).toBeVisible();
-  await page.goto('/new-notes/#/');
-  await page.goto('/new-notes/#/open/' + id);
+  await page.goto('/notes/#/');
+  await page.goto('/notes/#/open/' + id);
   await expect(page).toHaveURL(new RegExp('#/board/' + id + '$'));
   // in the trash: out of Recent and out of the other apps' reach
   await page.locator('.nt-board-more').click();
@@ -221,7 +221,7 @@ function fakeDrive() {
   };
 }
 async function turnOnDrive(page) {
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   const sw = page.locator('#nt-set-drive');
   await expect(page.locator('.nt-set-group', { hasText: 'Saving' })).toContainText('Keep a copy in Google Drive');
   await sw.click();
@@ -238,7 +238,7 @@ test('a Drive copy round-trips: a second device gets everything, pictures too, a
   await prep(pa); await prep(pb);
   await open(pa);
   await pageWithPicture(pa);
-  await pa.goto('/new-notes/#/');
+  await pa.goto('/notes/#/');
   await newNote(pa, 'list', 'Groceries');
   await pa.locator('.nt-bar-input').fill('Milk');
   await pa.locator('.nt-bar-input').press('Enter');
@@ -254,7 +254,7 @@ test('a Drive copy round-trips: a second device gets everything, pictures too, a
   await expect(pb.locator('.nt-card')).toHaveCount(0);
   await turnOnDrive(pb);
   expect(drive.files.size).toBe(3);      // the same file and folder, nothing made twice
-  await pb.goto('/new-notes/#/');
+  await pb.goto('/notes/#/');
   await expect(pb.locator('.nt-card', { hasText: 'Field trip' })).toBeVisible();
   await expect(pb.locator('.nt-card', { hasText: 'Groceries' })).toContainText('Milk');
   await pb.locator('.nt-card', { hasText: 'Field trip' }).click();
@@ -268,15 +268,15 @@ test('a Drive copy round-trips: a second device gets everything, pictures too, a
   await pb.locator('.nt-title').press('Tab');
   expect(await syncNow(pb)).toBe(true);
   expect(await syncNow(pa)).toBe(true);
-  await pa.goto('/new-notes/#/');
+  await pa.goto('/notes/#/');
   await pa.locator('.nt-card', { hasText: 'Field trip, Friday' }).click();
   await expect(editor(pa)).toContainText('Bring a lunch and water');
   // deleted for good on one device: gone on the other too
-  await pa.goto('/new-notes/#/');
+  await pa.goto('/notes/#/');
   await pa.evaluate(async () => { const n = (await window.__notes.listNotes()).find(x => x.title === 'Groceries'); await window.__notes.trashNote(n.id); await window.__notes.deleteForever(n.id); });
   expect(await syncNow(pa)).toBe(true);
   expect(await syncNow(pb)).toBe(true);
-  await pb.goto('/new-notes/#/');
+  await pb.goto('/notes/#/');
   await expect(pb.locator('.nt-card', { hasText: 'Field trip' })).toBeVisible();
   await expect(pb.locator('.nt-card', { hasText: 'Groceries' })).toHaveCount(0);
   await a.close(); await b.close();
@@ -288,11 +288,11 @@ test('Export everything, and bring the backup back on another device', async ({ 
   await prep(pa); await prep(pb);
   await open(pa);
   await pageWithPicture(pa, 'Sub plan');
-  await pa.goto('/new-notes/#/');
+  await pa.goto('/notes/#/');
   await newNote(pa, 'list', 'Groceries');
   await pa.locator('.nt-bar-input').fill('Milk');
   await pa.locator('.nt-bar-input').press('Enter');
-  await pa.goto('/new-notes/#/settings');
+  await pa.goto('/notes/#/settings');
   const [dl] = await Promise.all([pa.waitForEvent('download'), pa.locator('[data-act="export"]').click()]);
   expect(dl.suggestedFilename()).toMatch(/^ClassMap Notes \d{4}-\d\d-\d\d\.zip$/);
   const file = test.info().outputPath('backup.zip');
@@ -306,15 +306,15 @@ test('Export everything, and bring the backup back on another device', async ({ 
   expect(await zip.file('Pages/Sub plan.md').async('string')).toContain('# Sub plan\n\nBring a lunch');
   expect(await zip.file('Lists/Groceries.txt').async('string')).toContain('- [ ] Milk');
   // another device: Bring back a backup
-  await pb.goto('/new-notes/#/settings');
+  await pb.goto('/notes/#/settings');
   const [chooser] = await Promise.all([pb.waitForEvent('filechooser'), pb.locator('[data-act="import"]').click()]);
   await chooser.setFiles(file);
   await expect(pb.locator('.nt-toast')).toContainText('Brought back: 2 new, 0 updated');
-  await pb.goto('/new-notes/#/');
+  await pb.goto('/notes/#/');
   await pb.locator('.nt-card', { hasText: 'Sub plan' }).click();
   await expect.poll(() => editor(pb).locator('img').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
   // the same backup again changes nothing
-  await pb.goto('/new-notes/#/settings');
+  await pb.goto('/notes/#/settings');
   const [again] = await Promise.all([pb.waitForEvent('filechooser'), pb.locator('[data-act="import"]').click()]);
   await again.setFiles(file);
   await expect(pb.locator('.nt-toast')).toContainText('Everything in that backup is already here.');
@@ -323,7 +323,7 @@ test('Export everything, and bring the backup back on another device', async ({ 
 
 test('Settings → Saving, in Spanish, with every phrase in Spanish', async ({ page }) => {
   await prep(page, { lang: 'es' });
-  await page.goto('/new-notes/#/settings');
+  await page.goto('/notes/#/settings');
   const group = page.locator('.nt-set-group').filter({ has: page.locator('.nt-section-title', { hasText: /^Guardar$/ }) });
   await expect(group).toContainText('Guardar una copia en Google Drive');
   await expect(group).toContainText('Exportar todo');

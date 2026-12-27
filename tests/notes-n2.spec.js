@@ -1,4 +1,4 @@
-// The new ClassMap Notes, N2 (pages), at /new-notes/: the writing editor (Tiptap) with headings,
+// The new ClassMap Notes, N2 (pages), at /notes/: the writing editor (Tiptap) with headings,
 // checklists, pictures and tables, the / menu, the toolbar, a checklist that becomes a list, clean
 // printing, and the bar on the home screen starting a page ("- " first for a list).
 import { test, expect } from '@playwright/test';
@@ -14,7 +14,7 @@ async function open(page, { lang = 'en', init = {} } = {}) {
     localStorage.setItem('cm-notes-setup-done', '1');      // the first-run setup (N3) has its own test
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
   }, [lang, init]);
-  await page.goto('/new-notes/');
+  await page.goto('/notes/');
   await expect(page.locator('#notes .nt-wrap')).toBeVisible();
   await page.waitForFunction(() => window.__notes);
   return errors;
@@ -200,7 +200,7 @@ test('printing: only the name and the writing, on white', async ({ page }) => {
 test('a page opened and left with no name and nothing written is not kept; the same page in two tabs stays the same', async ({ page, context }) => {
   await open(page);
   const id = await page.evaluate(() => window.__notes.createNote({ kind: 'page' }).then(n => n.id));
-  await page.goto(`/new-notes/#/page/${id}`);
+  await page.goto(`/notes/#/page/${id}`);
   await expect(page.locator('.nt-title')).toHaveAttribute('placeholder', 'Untitled page');
   await page.locator('.nt-back').click();
   await expect(page.locator('.nt-empty h1')).toHaveText('Nothing here yet');

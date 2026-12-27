@@ -3,13 +3,14 @@
 //   • Recent (the app bar's clock, src/site/catalog.js): opening a note puts it there. Its link is
 //     #/open/<id>, which finds the note whatever kind it has become.
 //   • A readable copy of each page and list for the other apps (IndexedDB 'classmap-notes-index',
-//     the same place the Notes fork writes, keys 'nn/<id>'): Slides and Seating's From ClassMap
-//     pick them up (a page as slides, a list as names). Kept up to date in the background.
+//     the same place the Notes fork wrote, keys 'nn/<id>'): Slides and Seating's From ClassMap
+//     pick them up (a page as slides, a list as names). Kept up to date in the background; the
+//     fork's own copies go once their pages have come over (moveover.js).
 //   • From ClassMap (grab): a seating chart, a class list, a deck, a book or Pixel art into a page;
 //     a class list's names into a list; a picture or names (as sticky notes) onto a board.
 //   • Send to Slides: a page or a list, as slides.
 //   • #take: what another app sent to Notes (a deck's outline, a book) becomes a new page; a class
-//     list becomes a list. (catalog.js still sends to /notes/, the fork, until N8.)
+//     list becomes a list. (The AFFiNE fork's #cm-take works too, for a tab opened before N8.)
 //  Nothing leaves the browser.
 // ═══════════════════════════════════════════════
 import * as S from './store.js';
@@ -21,6 +22,7 @@ import { noteName } from './names.js';
 import { t } from './i18n.js';
 import { toast } from './ui.js';
 import { noteRecent, forgetRecent, renameRecent, listRecent, sendTo, takeParcel } from '../site/catalog.js';
+import { movedKeys } from './moveover.js';
 
 const INDEX = 'classmap-notes-index', PREFIX = 'nn/';
 
@@ -77,16 +79,20 @@ export function refreshCopies() {
   copying = (async () => {
     try {
       const notes = (await S.allNotes()).filter(n => !n.trashedAt && !n.archivedAt && (n.kind === 'page' || n.kind === 'list'));
-      const copies = new Map(((await indexRun('readonly', st => get(st))) || []).filter(p => String(p.key).startsWith(PREFIX)).map(p => [p.page, p]));
+      const everything = (await indexRun('readonly', st => get(st))) || [];
+      const copies = new Map(everything.filter(p => String(p.key).startsWith(PREFIX)).map(p => [p.page, p]));
       const want = new Set(notes.map(n => n.id));
       const stale = [...copies.keys()].filter(id => !want.has(id));
+      // the old Notes' copies of pages that have come over (they'd show twice in the other apps)
+      const came = movedKeys();
+      const oldCopies = everything.filter(p => !String(p.key).startsWith(PREFIX) && came.has(`${p.ws}/${p.page}`)).map(p => p.key);
       const fresh = [];
       for (const n of notes) {
         const c = copies.get(n.id), at = Math.max(n.updatedAt || 0, n.metaAt || 0);
         if (c && c.updatedAt >= at && c.title === n.title) continue;
         fresh.push({ key: PREFIX + n.id, ws: 'nn', page: n.id, notebook: n.folder || t('Notes'), title: n.title || '', kind: n.kind, updatedAt: at, items: await outlineOf(n).catch(() => []), pictures: [] });
       }
-      if (stale.length || fresh.length) await indexRun('readwrite', st => { stale.forEach(id => st.delete(PREFIX + id)); fresh.forEach(p => st.put(p)); });
+      if (stale.length || fresh.length || oldCopies.length) await indexRun('readwrite', st => { stale.forEach(id => st.delete(PREFIX + id)); oldCopies.forEach(k => st.delete(k)); fresh.forEach(p => st.put(p)); });
       // Recent: notes in the trash or deleted leave it
       const here = new Map((await S.allNotes()).filter(n => !n.trashedAt).map(n => [n.id, n]));
       for (const r of listRecent()) {

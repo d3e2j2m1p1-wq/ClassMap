@@ -8,7 +8,7 @@
 //    #/archive         the archive (archive.js) · #/stack/<kind>:<name> one stack (stack.js)
 //    #/settings        Settings (settings.js)
 //    #/open/<id>       a note, whatever kind it is now (Recent's links; connect.js)
-//    #take             what another ClassMap app sent to Notes becomes a note (connect.js)
+//    #take             what another ClassMap app sent to Notes becomes a note (connect.js; #cm-take too)
 //  Each screen has show(), refresh() (something changed, here or in another tab) and leave().
 //  Moving between screens is done one at a time, so a quick double tap can't open two.
 // ═══════════════════════════════════════════════
@@ -54,7 +54,7 @@ async function go() {
   }
   const hash = location.hash || '#/';
   const op = hash.match(/^#\/open\/([a-z0-9]+)$/);
-  if (op || hash === '#take') {
+  if (op || hash === '#take' || hash === '#cm-take') {     // #cm-take: what the old Notes was sent
     let to = '#/';
     try { to = op ? await openTarget(op[1]) : await take(); } catch { /* nothing there */ }
     history.replaceState(null, '', location.pathname + location.search + to);
