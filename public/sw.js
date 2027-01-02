@@ -23,7 +23,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  // /notes is a separate app with its own offline worker (notes-sw.js); leave it alone.
+  // The old Notes' offline worker file (/notes/notes-sw.js) is fetched as is, so it can replace itself.
   // /models/ is the AI helper's model: WebLLM keeps it in its own cache (webllm/*), so not twice.
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/models/') || url.pathname === '/notes/notes-sw.js') return;
 

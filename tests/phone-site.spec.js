@@ -43,7 +43,8 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   await seen(page);
   await page.goto('/');
   const row = page.locator('.pn-apps');
-  await row.scrollIntoViewIfNeeded();
+  // (the page scrolls smoothly; jump there at once, so nothing is still moving when the dots are tapped)
+  await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const cards = row.locator(':scope > .pn');
   await expect(cards).toHaveCount(3);
   const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
@@ -57,13 +58,15 @@ test('home: the apps are a row of cards to swipe, with dots; the page is much sh
   // a swipe moves one card along and snaps
   const box = await row.boundingBox(), y = box.y + 120;
   await page.mouse.move(box.x + 300, y);
-  await row.evaluate(el => el.scrollBy({ left: el.clientWidth * 0.6 }));
+  // (straight to the second card: with three cards, a partial swipe can snap to the last one)
+  await row.evaluate(el => { const c = el.querySelectorAll(':scope > .pn'); el.scrollTo({ left: c[1].offsetLeft - c[0].offsetLeft, behavior: 'instant' }); });
   await expect.poll(() => row.evaluate(el => Math.round(el.scrollLeft))).toBeGreaterThan(200);
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
   // the dots take you to a card
   await dots.nth(2).tap();
   await expect(dots.nth(2)).toHaveAttribute('aria-current', 'true');
-  expect(await inView(cards.nth(2).locator('.pn-big'))).toBe(true);
+  // the row has moved along to it (it scrolls there smoothly; tapping a dot can also scroll the page up or down)
+  await expect.poll(() => cards.nth(2).evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= -2 && r.right <= innerWidth + 2; })).toBe(true);
   // each card: its picture, its headline, one line, Try it and Open
   const last = cards.nth(2);            // the last card (Library)
   await expect(last.locator('.ticks li').filter({ visible: true })).toHaveCount(1);
