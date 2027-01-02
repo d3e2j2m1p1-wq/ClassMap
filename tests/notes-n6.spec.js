@@ -38,6 +38,11 @@ async function open(page) {
   await page.goto('/notes/');
   await page.waitForFunction(() => window.__notes);
 }
+// back to the home screen, and wait for it (on a busy computer the page can take a moment to let go)
+async function home(page) {
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.locator('.nt-home')).toBeVisible({ timeout: 15000 });
+}
 async function newNote(page, kind, title) {
   await page.locator('.nt-bar-go').click();
   await page.locator('.nt-menu-item').nth({ page: 0, list: 1, board: 2 }[kind]).click();
@@ -83,7 +88,7 @@ test('From ClassMap: a seating chart lands in a page; a class list as a checklis
   await expect(editor(page).locator('img')).toHaveCount(1);
   await expect(editor(page).locator('ul[data-type="taskList"] li p')).toHaveCount(4);
   // a list: the names as items, under the class's name
-  await page.goto('/notes/#/');
+  await home(page);
   await newNote(page, 'list', 'Field trip forms');
   await page.locator('.nt-list-more, .nt-icon-btn[aria-label="List options"]').first().click();
   await menuItem(page, 'Add names from ClassMap…').click();
@@ -91,7 +96,7 @@ test('From ClassMap: a seating chart lands in a page; a class list as a checklis
   await expect(page.locator('.nt-toast')).toContainText('Added 4 names');
   await expect(page.locator('.nt-item .nt-item-text')).toHaveText(['Ana Ruiz', 'Ben Cole', 'Cara Diaz', 'Dev Shah']);
   // a board: one sticky note each, and the chart as a picture
-  await page.goto('/notes/#/');
+  await home(page);
   await newNote(page, 'board', 'Groups');
   await page.locator('.nt-board-more').click();
   await menuItem(page, 'Add from ClassMap…').click();

@@ -162,7 +162,7 @@ test('live room for a class: the host asks for up to 40 people; never more', asy
   await Promise.all(many.map(g => g.open));
   // the one past the limit is closed a moment after it opens. Count who is still in the room: with 40
   // arriving at once, a busy local Worker can deliver that close without its 4008 code
-  await expect.poll(() => many.filter(g => g.ws.readyState === WebSocket.OPEN).length, { timeout: 10000 }).toBe(39);
-  expect(many.filter(g => g.closed !== null).length).toBe(1);
+  // (a socket stops being open a moment before its close event arrives, so wait for both together)
+  await expect.poll(() => [many.filter(g => g.ws.readyState === WebSocket.OPEN).length, many.filter(g => g.closed !== null).length], { timeout: 10000 }).toEqual([39, 1]);
   [big, ...many].forEach(c => { try { c.ws.close(1000); } catch {} });
 });

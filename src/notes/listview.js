@@ -6,7 +6,8 @@
 //    • One tap crosses an item off; the message at the bottom has Undo.
 //    • Checked items (⋯): cross off in place, cross off and sink to the bottom, or vanish (with
 //      "Show 3 checked").
-//    • Edit (or a long press on an item) to rename or delete items and headings.
+//    • Edit (or a long press on an item) to rename or delete items and headings. Swipe an item to the left
+//      to delete it (the message has Undo).
 //    • When everything is crossed off, the list goes to the trash a moment later (Undo, Start again).
 //      What was on it is kept as the list's usual items: Start again, or a new list with the same
 //      name, can bring them back. (When finished: trash, keep or ask, in prefs.js.)
@@ -186,6 +187,7 @@ function drawBody() {
     }
   }
   body.innerHTML = html;
+  if (wantEnd) showEnd();
   // the "adding under" chip
   chips();
   // put the focus back where it was (the rows were drawn again)
@@ -259,7 +261,11 @@ function addItem(text, under) {
   rememberItem(text, hd?.text || '').then(() => pastItems()).then(p => { past = p; }).catch(() => {});
 }
 
-function scrollToEnd() {
+// the item just added comes into view, above the bar (after the rows are drawn again, a moment later)
+let wantEnd = false;
+function scrollToEnd() { wantEnd = true; }
+function showEnd() {
+  wantEnd = false;
   requestAnimationFrame(() => {
     const last = target ? root?.querySelector(`[aria-labelledby="nt-h-${target}"] .nt-item:last-child`) : root?.querySelector('.nt-items:last-of-type .nt-item:last-child');
     last?.scrollIntoView({ block: 'nearest' });
@@ -391,13 +397,13 @@ function onEditKey(e) {
     (all[i + 1] || root.querySelector('.nt-edit')).focus();
   } else if (e.key === 'Escape') { e.preventDefault(); stopEditing(); }
 }
-function remove(itemId) {
+function remove(itemId, { keepFocus = false } = {}) {
   const all = L.read(doc), e = all.find(x => x.id === itemId), i = all.findIndex(x => x.id === itemId);
   if (!e) return;
   const next = all[i + 1] || all[i - 1];
   L.remove(doc, itemId);
   if (target === itemId) target = null;
-  focusItem = next?.id || null;
+  focusItem = keepFocus ? null : next?.id || null;
   toast(e.kind === 'heading' ? t('Heading deleted. Its items stay.') : t('Deleted “{}”', e.text),
     { ms: 4000, actions: [{ label: t('Undo'), run: () => { if (doc) L.insertAt(doc, i, e); } }] });
   if (!L.read(doc).length && editing) stopEditing();
@@ -419,7 +425,60 @@ function wireLongPress() {
   body.addEventListener('pointerup', cancel);
   body.addEventListener('pointercancel', cancel);
   body.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
-  addEventListener('scroll', cancel, { passive: true });
+  document.addEventListener('scroll', cancel, { passive: true, capture: true });   // the page, or the notes area while the keyboard is up
+  wireSwipe(body, cancel);
+}
+
+// Swipe an item to the left to delete it. A short swipe springs back; past about a third of the row (or a
+// quick flick) it slides away and is deleted, with Undo in the message. Up and down still scroll the list.
+const SWIPE_START = 10, SWIPE_FAR = 0.35, FLICK = 0.6;   // px before it counts; share of the row; px per ms
+function wireSwipe(body, cancelLongPress) {
+  let s = null;        // { id, row, btn, x, y, t, dx, on }
+  const reset = (row, btn) => { row.classList.remove('nt-swiping'); btn.style.transform = ''; row.querySelector('.nt-swipe-del')?.remove(); };
+  body.addEventListener('pointerdown', e => {
+    const btn = e.target.closest('.nt-check');
+    if (!btn || editing || e.button > 0 || s) return;
+    s = { id: btn.dataset.id, row: btn.closest('.nt-item'), btn, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false, pid: e.pointerId };
+  });
+  body.addEventListener('pointermove', e => {
+    if (!s || e.pointerId !== s.pid) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > SWIPE_START && Math.abs(dy) > Math.abs(dx)) { s = null; return; }   // scrolling
+      if (dx > -SWIPE_START || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+      s.on = true;
+      cancelLongPress();
+      try { s.btn.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+      s.row.classList.add('nt-swiping');
+      s.row.insertAdjacentHTML('afterbegin', `<span class="nt-swipe-del" aria-hidden="true">${ICONS.trash}<span>${esc(t('Delete'))}</span></span>`);
+    }
+    s.dx = Math.min(0, dx);
+    s.v = (e.clientX - (s.lx ?? s.x)) / Math.max(1, e.timeStamp - (s.lt ?? s.t));
+    s.lx = e.clientX; s.lt = e.timeStamp;
+    s.btn.style.transform = `translateX(${s.dx}px)`;
+    s.row.classList.toggle('nt-swipe-far', -s.dx > s.row.offsetWidth * SWIPE_FAR);
+  });
+  const end = e => {
+    if (!s || (e.pointerId !== undefined && e.pointerId !== s.pid)) return;
+    const { id: itemId, row, btn, dx, on, v = 0 } = s;
+    s = null;
+    if (!on) return;
+    swallow = true;                                   // the click that follows isn't a cross-off
+    setTimeout(() => { swallow = false; }, 400);
+    const far = -dx > row.offsetWidth * SWIPE_FAR || (v < -FLICK && -dx > 40);
+    if (e.type === 'pointercancel' || !far) {
+      btn.style.transition = 'transform 0.18s ease-out';
+      btn.style.transform = '';
+      setTimeout(() => { btn.style.transition = ''; reset(row, btn); }, 200);
+      return;
+    }
+    btn.style.transition = 'transform 0.16s ease-in';
+    btn.style.transform = `translateX(${-row.offsetWidth - 20}px)`;
+    navigator.vibrate?.(10);
+    setTimeout(() => { if (doc) remove(itemId, { keepFocus: true }); }, 150);
+  };
+  body.addEventListener('pointerup', end);
+  body.addEventListener('pointercancel', end);
 }
 
 // ── the ⋯ menu ──
@@ -437,6 +496,14 @@ function menu(anchor) {
       const was = all.filter(e => e.done).map(e => e.id);
       L.uncheckAll(doc);
       toast(t('Everything is back on the list'), { actions: [{ label: t('Undo'), run: () => { if (doc) doc.transact(() => was.forEach(x => L.setDone(doc, x, true))); } }] });
+    } },
+    // after the shop: clear what's crossed off, keep the rest (the list isn't "done", so it stays)
+    { label: t('Delete crossed-off items'), icon: ICONS.trash, run: () => {
+      const gone = L.read(doc).map((e, i) => ({ e, i })).filter(x => x.e.kind === 'item' && x.e.done);
+      doc.transact(() => gone.forEach(x => L.remove(doc, x.e.id)));
+      toast(tn(gone.length, 'Deleted 1 crossed-off item', 'Deleted {} crossed-off items'), { ms: 5000, actions: [{ label: t('Undo'), run: () => {
+        if (doc) doc.transact(() => gone.forEach(x => L.insertAt(doc, x.i, x.e)));
+      } }] });
     } }] : []),
     { label: note.pinned ? t('Unpin') : t('Pin to the top'), icon: ICONS.pin, run: async () => { note = await updateNote(id, { pinned: !note.pinned }, { touch: false }) || note; } },
     { label: t('Print'), icon: ICONS.print, run: () => setTimeout(() => window.print(), 50) },

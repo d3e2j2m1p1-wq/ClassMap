@@ -120,6 +120,9 @@ export default {
   'Edit items': 'Editar la lista',
   'Uncheck everything': 'Desmarcar todo',
   'Everything is back on the list': 'Todo vuelve a la lista',
+  'Delete crossed-off items': 'Borrar lo tachado',
+  'Deleted 1 crossed-off item': 'Se borró 1 elemento tachado',
+  'Deleted {} crossed-off items': 'Se borraron {} elementos tachados',
 
   // pages (N2)
   'Search, or name a new page (- for a list)': 'Busca o nombra una página nueva (- para una lista)',

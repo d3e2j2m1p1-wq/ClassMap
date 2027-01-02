@@ -176,26 +176,91 @@ export function askText({ title, value = '', label, ok }) {
   });
 }
 
-// Keeps a bar at the bottom of the screen above a phone's keyboard. Returns a function that stops it.
+// Keeps a bar at the bottom of the screen (the typing bar, a page's tools on a phone) just above the
+// on-screen keyboard. Returns a function that stops it.
+// While the keyboard is up, the page itself stops scrolling: the body is pinned to the part of the screen you
+// can see (the visual viewport, --nt-vv-top and --nt-vv-h) and only the notes area scrolls (html.nt-kb in
+// notes.css). Otherwise iPhones scroll the whole page under the keyboard and a fixed bar can't keep up: it
+// jumps behind the keyboard and back. It also follows every frame while the keyboard is up, because iOS
+// reports the keyboard moving late.
 export function followKeyboard(el) {
-  const vv = window.visualViewport;
+  const vv = window.visualViewport, html = document.documentElement;
   if (!el) return () => {};
-  if (!vv) { document.documentElement.style.setProperty('--nt-bar-h', el.offsetHeight + 'px'); return () => document.documentElement.style.removeProperty('--nt-bar-h'); }
-  const place = () => {
-    const covered = Math.max(0, innerHeight - vv.height - vv.offsetTop);
-    el.style.transform = covered > 1 ? `translateY(${-covered}px)` : '';
-    document.documentElement.style.setProperty('--nt-kb', covered + 'px');
+  const size = () => html.style.setProperty('--nt-bar-h', el.offsetHeight + 'px');
+  if (!vv) { size(); return () => html.style.removeProperty('--nt-bar-h'); }
+  const main = el.closest('.nt-main') || document.querySelector('.nt-main');
+  let locked = false, raf = 0;
+  const lock = on => {
+    if (on === locked || !main) return;
+    locked = on;
+    if (on) {
+      const y = window.scrollY;
+      html.classList.add('nt-kb');
+      main.scrollTop = y;                    // the same notes stay in view
+    } else {
+      const y = main.scrollTop;
+      html.classList.remove('nt-kb');
+      main.scrollTop = 0;
+      window.scrollTo(0, y);
+    }
   };
-  vv.addEventListener('resize', place);
-  vv.addEventListener('scroll', place);
-  place();
-  // how tall the bar is (with its suggestions), so messages sit just above it
-  const size = () => document.documentElement.style.setProperty('--nt-bar-h', el.offsetHeight + 'px');
+  const place = () => {
+    const kb = innerHeight - vv.height;                          // what the keyboard covers (when not zoomed in)
+    const zoomed = vv.scale > 1.05;
+    if (!zoomed && kb > 80) lock(true);
+    else if (zoomed || kb < 40) lock(false);
+    if (locked) {
+      html.style.setProperty('--nt-vv-top', vv.offsetTop + 'px');
+      html.style.setProperty('--nt-vv-h', vv.height + 'px');
+      if (window.scrollY) window.scrollTo(0, 0);
+      el.style.transform = '';
+    } else {
+      const covered = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+      el.style.transform = covered > 1 ? `translateY(${-covered}px)` : '';
+    }
+    html.style.setProperty('--nt-kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+  };
+  // what you're typing (the caret on a page, or the item you're renaming) stays in view above the bar
+  let revealing = 0;
+  const reveal = () => {
+    revealing = 0;
+    const a = document.activeElement;
+    if (!locked || !a || !main.contains(a) || el.contains(a)) return;
+    let r = null;
+    const sel = getSelection();
+    if (a.isContentEditable && sel.rangeCount) {
+      const range = sel.getRangeAt(0), rects = range.getClientRects();
+      const node = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      r = rects.length ? rects[rects.length - 1] : node?.getBoundingClientRect();
+    }
+    if (!r || (!r.width && !r.height)) r = a.isContentEditable ? null : a.getBoundingClientRect();
+    if (!r) return;
+    const bottom = el.getBoundingClientRect().top - 12, top = main.getBoundingClientRect().top + 8;
+    if (r.bottom > bottom) main.scrollTop += r.bottom - bottom;
+    else if (r.top < top) main.scrollTop -= top - r.top;
+  };
+  const soon = () => { if (locked && !revealing) revealing = requestAnimationFrame(reveal); };
+  document.addEventListener('selectionchange', soon);
+  const frame = () => { place(); raf = locked ? requestAnimationFrame(frame) : 0; };
+  const onChange = () => {
+    const was = locked;
+    place();
+    if (locked && !raf) raf = requestAnimationFrame(frame);
+    if (locked) soon();
+    if (locked !== was) main?.dispatchEvent(new Event('scroll'));   // so anything watching the scroll looks again
+  };
+  vv.addEventListener('resize', onChange);
+  vv.addEventListener('scroll', onChange);
+  onChange();
+  // how tall the bar is (with its suggestions), so messages and the end of the list sit just above it
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null;
   ro?.observe(el); size();
   return () => {
-    vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); ro?.disconnect();
+    vv.removeEventListener('resize', onChange); vv.removeEventListener('scroll', onChange); ro?.disconnect();
+    document.removeEventListener('selectionchange', soon);
+    cancelAnimationFrame(raf); raf = 0; cancelAnimationFrame(revealing); revealing = 0;
+    lock(false);
     el.style.transform = '';
-    for (const v of ['--nt-kb', '--nt-bar-h']) document.documentElement.style.removeProperty(v);
+    for (const v of ['--nt-kb', '--nt-bar-h', '--nt-vv-top', '--nt-vv-h']) html.style.removeProperty(v);
   };
 }

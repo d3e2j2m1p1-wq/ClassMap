@@ -267,8 +267,8 @@ test.describe('on a phone', () => {
     expect(await smallTargets(page, '.nt-page-head')).toEqual([]);
     await page.locator('.nt-back').tap();
     await expect(page.locator('.nt-card').first()).toBeVisible();   // the home screen has drawn
-    const card = await page.locator('.nt-card').first().boundingBox();
-    expect(card.x + card.width).toBeLessThanOrEqual(390);
+    // (it can draw once more straight after, so look again until a card is there to measure)
+    await expect.poll(async () => { const card = await page.locator('.nt-card').first().boundingBox(); return card && card.x + card.width <= 390; }).toBe(true);
     expect(errors).toEqual([]);
   });
 });

@@ -305,6 +305,7 @@ test.describe('on a phone', () => {
     const barBox = await page.locator('.nt-bar').boundingBox();
     expect(barBox.y + barBox.height).toBeGreaterThan(844 - 60);
     await page.locator('.nt-card-main', { hasText: 'Groceries' }).tap();
+    await expect(page.locator('.nt-list-screen')).toBeVisible();      // (typed too soon, it went to the home bar)
     await type(page, '# Costco', 'Milk', 'A very long item name that has to wrap onto a second line on a phone', '# Safeway', 'Bread');
     await bar(page).fill('mi');
     expect(await noSideways(page)).toBe(true);

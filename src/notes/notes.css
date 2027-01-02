@@ -24,6 +24,8 @@ body.light {
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
+/* what's scrolled into view (a new list item) stops above the bar at the bottom, not behind it */
+html { scroll-padding-top: 66px; scroll-padding-bottom: calc(var(--nt-bar-h, 0px) + var(--nt-kb, 0px) + 12px); }
 body.nt-body { min-height: 100vh; min-height: 100dvh; font-family: var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font-family: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -166,6 +168,13 @@ body:not(.light) .nt-heading-btn { color: var(--aqua); }
 .nt-check { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; margin-left: -8px; border: 0; border-radius: 10px; background: transparent;
   font: 700 1.08rem var(--font); color: var(--text); text-align: left; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .nt-check:hover { background: var(--surface2); }
+/* swipe an item left to delete it (listview.js): the row slides over a red Delete */
+.nt-check { touch-action: pan-y; }
+.nt-item { position: relative; }
+.nt-swiping .nt-check { position: relative; z-index: 1; background: var(--bg); }
+.nt-swipe-del { position: absolute; top: 0; bottom: 0; left: -8px; right: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 18px;
+  border-radius: 10px; background: var(--surface2); color: var(--danger); font-weight: 900; transition: background 0.12s, color 0.12s; }
+.nt-swipe-far .nt-swipe-del { background: var(--danger); color: #fff; }
 .nt-circle { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border: 2.5px solid var(--line); border-radius: 50%; color: transparent; background: var(--surface); transition: background 0.12s, color 0.12s; }
 .nt-circle svg { width: 16px; height: 16px; stroke-width: 3; }
 .nt-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -578,3 +587,19 @@ body[data-screen="join"] .nt-main { padding-top: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* ── While the on-screen keyboard is up (followKeyboard in ui.js) ──
+   The page stops scrolling: the body is pinned to the part of the screen you can see, only the notes area
+   scrolls, and the bar sits at the bottom of what you can see, right above the keyboard. */
+html.nt-kb, html.nt-kb body { overflow: hidden; overscroll-behavior: none; }
+html.nt-kb body.nt-body { position: fixed; left: 0; right: 0; top: var(--nt-vv-top, 0px); height: var(--nt-vv-h, 100dvh); min-height: 0; display: flex; flex-direction: column; }
+html.nt-kb .nt-top { position: relative; flex: none; }
+html.nt-kb .nt-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding: 8px 0 calc(var(--nt-bar-h, 100px) + 12px); }
+html.nt-kb .nt-bar-wrap { position: fixed; top: calc(var(--nt-vv-top, 0px) + var(--nt-vv-h, 100dvh)); bottom: auto; transform: translateY(-100%); padding-bottom: 8px; }
+html.nt-kb .nt-list-screen { padding-bottom: calc(var(--nt-bar-h, 120px) + 24px); }
+html.nt-kb .nt-home { padding-bottom: calc(var(--nt-bar-h, 80px) + 24px); }
+html.nt-kb .nt-toolbar-wrap, html.nt-kb .nt-board-bars { top: 6px; }
+@media (max-width: 700px) {
+  html.nt-kb .nt-toolbar-wrap { top: calc(var(--nt-vv-top, 0px) + var(--nt-vv-h, 100dvh)); bottom: auto; transform: translateY(-100%); padding-bottom: 8px; }
+  html.nt-kb .nt-page-screen { padding-bottom: calc(var(--nt-bar-h, 60px) + 24px); }
+}
