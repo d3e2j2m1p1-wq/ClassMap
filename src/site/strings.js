@@ -21,7 +21,7 @@ export const ES = {
   cta1: 'Hacer un mapa de asientos', cta2: 'Ver qué hay dentro',
 
   // panels
-  p0eyebrow: '¿Qué es ClassMap?', p0title: 'Tres herramientas gratis. Una promesa.',
+  p0eyebrow: '¿Qué es ClassMap?', p0title: 'Tres herramientas gratis. Una promesa.', seatMore: 'Cómo funciona el creador de mapas de asientos', fSeatMaker: 'Creador de mapas de asientos gratis',
   p0text: 'Todo funciona en tu navegador y se queda en tu dispositivo. Sin cuenta obligatoria, sin anuncios, y sigue funcionando sin conexión.',
   chipFree: 'Gratis', chipAcct: 'Cuenta opcional', chipOffline: 'Sin conexión', chipLang: 'Español e inglés',
   seat: 'Mapas de asientos', notes: 'Notas', slides: 'Diapositivas', library: 'Biblioteca', pixel: 'Pixel', startHere: 'Empieza aquí',

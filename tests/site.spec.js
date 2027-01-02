@@ -25,13 +25,19 @@ test('back to top: appears after scrolling, and takes you up (home page and a gu
     await page.goto(path);
     const btn = page.locator('.to-top');
     await expect(btn).not.toHaveClass(/show/);
-    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    // jump to the bottom at once (the page scrolls smoothly, and a busy computer could still be scrolling
+    // down when the link is pressed), and wait until it's there
+    const toBottom = async () => {
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2)).toBe(true);
+    };
+    await toBottom();
     await expect(btn).toHaveClass(/show/);
     await btn.click();
-    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 4000 }).toBe(0);
-    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 8000 }).toBe(0);
+    await toBottom();
     await page.locator('.to-top-link').click();
-    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 4000 }).toBe(0);
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 8000 }).toBe(0);
   }
 });
 

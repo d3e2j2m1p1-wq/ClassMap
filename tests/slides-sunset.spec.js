@@ -74,7 +74,7 @@ test('no longer listed: the home page, the Apps page, the apps menu, the guides,
   await page.goto('/');
   await expect(page.locator('#slides')).toHaveCount(0);
   await expect(page.locator('a[href*="slides/"]')).toHaveCount(0);
-  await expect(page).toHaveTitle(/^ClassMap — Free Seating Charts, Notes and a Classroom Library$/);
+  await expect(page).toHaveTitle(/^Free Seating Chart Maker, Notes and a Classroom Library — ClassMap$/);
   await expect(page.locator('#p0-title')).toHaveText('Three free tools. One promise.');
   await page.goto('/apps/');
   await expect(page.locator('#slides')).toHaveCount(0);

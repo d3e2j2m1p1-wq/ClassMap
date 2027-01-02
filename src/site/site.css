@@ -189,3 +189,11 @@ html { scrollbar-width: thin; scrollbar-color: rgba(14,138,158,0.55) transparent
 html::-webkit-scrollbar { width: 10px; height: 10px; }
 html::-webkit-scrollbar-track { background: transparent; }
 html::-webkit-scrollbar-thumb { background: rgba(14,138,158,0.55); background-clip: padding-box; border: 3px solid transparent; border-radius: 99px; }
+
+/* The seating chart maker page (/seating-chart-maker/): a button in the teal header, and a picture of the app */
+.page-head .head-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 22px 0 0; }
+.page-head .head-cta span { color: #EAFBFA; font-size: 0.95rem; font-weight: 700; }
+.doc .shot { margin: 0 0 30px; }
+.doc .shot img { display: block; width: 100%; height: auto; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); }
+.doc .shot figcaption { margin-top: 10px; color: var(--ink-2); font-size: 0.92rem; font-weight: 600; text-align: center; }
+.doc ol > li { margin-bottom: 8px; }

@@ -54,6 +54,7 @@ export default defineConfig({
         privacy: resolve(__dirname, 'privacy/index.html'),    // privacy policy   →  /privacy/
         guides: resolve(__dirname, 'guides/index.html'),      // guides list      →  /guides/
         contact: resolve(__dirname, 'contact/index.html'),    // contact page     →  /contact/
+        seatingmaker: resolve(__dirname, 'seating-chart-maker/index.html'), // the seating chart maker page (for search) → /seating-chart-maker/
         pixel: resolve(__dirname, 'pixel/index.html'),        // ClassMap Pixel   →  /pixel/
         slides: resolve(__dirname, 'slides/index.html'),      // ClassMap Slides  →  /slides/
         library: resolve(__dirname, 'library/index.html'),    // ClassMap Library →  /library/

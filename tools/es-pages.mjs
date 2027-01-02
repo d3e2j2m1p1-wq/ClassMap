@@ -16,6 +16,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://classmap.dev';
 // English page → its Spanish address
 export const PAGES = {
+  '/seating-chart-maker/': '/es/creador-de-mapas-de-asientos/',
   '/guides/': '/es/guias/',
   '/guides/how-to-make-a-seating-chart/': '/es/guias/como-hacer-un-mapa-de-asientos/',
   '/guides/classroom-seating-arrangements/': '/es/guias/distribucion-de-asientos-en-el-aula/',

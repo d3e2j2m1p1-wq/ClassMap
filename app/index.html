@@ -36,7 +36,7 @@
 <!-- Shown only if the app fails to start (styled inline: the stylesheets may not have loaded) -->
 <div id="bootFail" style="display:none;position:fixed;inset:0;z-index:99999;background:#0f1117;color:#e8eaf2;font-family:system-ui,-apple-system,sans-serif;align-items:center;justify-content:center;text-align:center;padding:24px;">
   <div>
-    <h1 style="font-size:20px;font-weight:600;margin:0 0 8px;">ClassMap couldn't start</h1>
+    <p style="font-size:20px;font-weight:600;margin:0 0 8px;">ClassMap couldn't start</p>
     <p style="color:#9aa1b9;margin:0 0 18px;font-size:15px;">Your classes are still saved on this device. Try reloading the page.</p>
     <button onclick="location.reload()" style="background:#4f8ef7;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:15px;cursor:pointer;">Reload</button>
   </div>
@@ -44,6 +44,8 @@
 <script>setTimeout(function () { if (!window.__classmapStarted) { var b = document.getElementById('bootFail'); if (b) b.style.display = 'flex'; } }, 6000);</script>
 
 <!-- HEADER -->
+<!-- the page's heading, for screen readers and search engines (the logo below shows it) -->
+<h1 style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0">ClassMap seating chart maker</h1>
 <header>
   <div class="logo"><img class="logo-wren" src="/art/wren.webp" width="804" height="728" alt="">ClassMap</div>
   <input type="text" class="class-name-input" id="classNameInput" placeholder="Period 1 — Science" value="">

@@ -1162,6 +1162,7 @@ export default {
 "Send this chart to Slides or Notes": "Envía este mapa a Diapositivas o Notas",
 "Send chart to Slides or Notes": "Enviar mapa a Diapositivas o Notas",
 "Send this chart to Notes": "Envía este mapa a Notas",
+"ClassMap seating chart maker": "Creador de mapas de asientos de ClassMap",
 "Send chart to Notes": "Enviar mapa a Notas",
 "Send this chart to": "Enviar este mapa a",
 "From ClassMap…": "De ClassMap…",

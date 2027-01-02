@@ -73,7 +73,7 @@ test('no longer listed: the home page, the apps menu, the sitemap', async ({ pag
   await page.goto('/');
   await expect(page.locator('#pixel')).toHaveCount(0);
   await expect(page.locator('a[href*="pixel/"]')).toHaveCount(0);
-  await expect(page).toHaveTitle(/^ClassMap — Free Seating Charts, Notes and a Classroom Library$/);
+  await expect(page).toHaveTitle(/^Free Seating Chart Maker, Notes and a Classroom Library — ClassMap$/);
   await page.goto('/app/');
   await page.waitForFunction(() => window.__classmapStarted);
   await expect(page.locator('#cmBar .cm-bar-apps a')).toHaveText(['Seating charts', 'Notes', 'Library']);
